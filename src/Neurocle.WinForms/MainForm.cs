@@ -740,9 +740,9 @@ namespace Neurocle.WinForms
                 UpdateZoomText();
             }
             canvas.DiscardUnfinishedShape();
+            imageBrowser.Visible = pages.SelectedTab != datasetPage;
             if (pages.SelectedTab == datasetPage) RefreshDatasetAssignments();
             imageBrowser.RetestContextMenuEnabled = pages.SelectedTab == annotationPage
-                || pages.SelectedTab == datasetPage
                 || pages.SelectedTab == exportPage;
             if (project != null) RefreshImageBrowser();
         }

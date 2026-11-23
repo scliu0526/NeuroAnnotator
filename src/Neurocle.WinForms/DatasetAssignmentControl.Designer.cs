@@ -6,6 +6,8 @@ namespace Neurocle.WinForms
     {
         private System.ComponentModel.IContainer components = null;
         private SelectionPreservingListView list;
+        private System.Windows.Forms.Label fileNameSearchLabel;
+        private System.Windows.Forms.TextBox fileNameSearch;
         private System.Windows.Forms.ComboBox setFilter;
         private System.Windows.Forms.ComboBox classFilter;
         private System.Windows.Forms.ComboBox annotationFilter;
@@ -62,6 +64,8 @@ namespace Neurocle.WinForms
         {
             this.components = new System.ComponentModel.Container();
             this.list = new SelectionPreservingListView();
+            this.fileNameSearchLabel = new System.Windows.Forms.Label();
+            this.fileNameSearch = new System.Windows.Forms.TextBox();
             this.setFilter = new System.Windows.Forms.ComboBox();
             this.classFilter = new System.Windows.Forms.ComboBox();
             this.annotationFilter = new System.Windows.Forms.ComboBox();
@@ -310,6 +314,21 @@ namespace Neurocle.WinForms
             this.filters.Name = "filters";
             this.filters.TabIndex = 2;
             //
+            // fileNameSearchLabel
+            //
+            this.fileNameSearchLabel.AutoSize = true;
+            this.fileNameSearchLabel.Margin = new System.Windows.Forms.Padding(6, 8, 2, 2);
+            this.fileNameSearchLabel.Name = "fileNameSearchLabel";
+            this.fileNameSearchLabel.Text = Strings.ImageSearchPlaceholder;
+            //
+            // fileNameSearch
+            //
+            this.fileNameSearch.AccessibleName = Strings.ImageSearchPlaceholder;
+            this.fileNameSearch.Name = "fileNameSearch";
+            this.fileNameSearch.TabIndex = 0;
+            this.fileNameSearch.Width = 150;
+            this.fileNameSearch.TextChanged += new System.EventHandler(this.FileNameSearch_TextChanged);
+            //
             // setFilterLabel
             //
             this.setFilterLabel.AutoSize = true;
@@ -380,6 +399,8 @@ namespace Neurocle.WinForms
             //
             // filters controls
             //
+            this.filters.Controls.Add(this.fileNameSearchLabel);
+            this.filters.Controls.Add(this.fileNameSearch);
             this.filters.Controls.Add(this.setFilterLabel);
             this.filters.Controls.Add(this.setFilter);
             this.filters.Controls.Add(this.classFilterLabel);

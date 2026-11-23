@@ -48,6 +48,8 @@ namespace Neurocle.WinForms
         /// <param name="args">選取項目變更事件資料。</param>
         private void Filter_SelectedIndexChanged(object sender, EventArgs args) { RefreshRows(); }
 
+        private void FileNameSearch_TextChanged(object sender, EventArgs args) { RefreshRows(); }
+
         /// <summary>
         /// 提供虛擬清單目前索引所需的圖片列。
         /// </summary>
@@ -226,7 +228,9 @@ namespace Neurocle.WinForms
             string className = classFilter.SelectedItem as string;
             string annotation = annotationFilter.SelectedItem as string;
             string retest = retestFilter.SelectedItem as string;
+            string searchTerm = fileNameSearch.Text.Trim();
             IEnumerable<DatasetRow> filtered = rows.Where(row =>
+                (searchTerm.Length == 0 || row.Image.OriginalFileName.IndexOf(searchTerm, StringComparison.OrdinalIgnoreCase) >= 0) &&
                 (set == Strings.DatasetFilterAll || DatasetText(row.Assignment.Status) == set) &&
                 (className == Strings.DatasetFilterAll || row.ClassNames.Any(value => string.Equals(value, className, StringComparison.Ordinal))) &&
                 (annotation == Strings.DatasetFilterAll || (annotation == Strings.DatasetFilterAnnotated) == row.HasAnnotation) &&

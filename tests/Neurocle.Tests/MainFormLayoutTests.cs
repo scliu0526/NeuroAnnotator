@@ -1364,11 +1364,13 @@ namespace Neurocle.Tests
 
                     pages.SelectedTab = Field<TabPage>(form, "datasetPage");
                     System.Windows.Forms.Application.DoEvents();
-                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
-                    Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
+                    Assert.IsFalse(form.ImageBrowser.Visible);
+                    Assert.IsFalse(form.ImageBrowser.RetestContextMenuEnabled);
                     ListView datasetList = Field<ListView>(form.DatasetAssignments, "list");
+                    Assert.IsTrue(datasetList.Visible);
                     Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "資料集"));
                     Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "Retest"));
+                    Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "標註數量"));
                     Assert.IsNotNull(datasetList.ContextMenuStrip);
 
                     pages.SelectedTab = Field<TabPage>(form, "exportPage");
@@ -1380,7 +1382,6 @@ namespace Neurocle.Tests
                     foreach (TabPage page in new[]
                     {
                         Field<TabPage>(form, "annotationPage"),
-                        Field<TabPage>(form, "datasetPage"),
                         Field<TabPage>(form, "exportPage")
                     })
                     {
@@ -1388,6 +1389,8 @@ namespace Neurocle.Tests
                         System.Windows.Forms.Application.DoEvents();
                         CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     }
+                    pages.SelectedTab = Field<TabPage>(form, "datasetPage");
+                    Assert.IsFalse(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "標註數量"));
                 }
             }
             finally

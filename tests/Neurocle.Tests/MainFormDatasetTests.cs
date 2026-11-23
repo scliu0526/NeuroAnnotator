@@ -21,7 +21,7 @@ namespace Neurocle.Tests
     public class MainFormDatasetTests
     {
         [STATestMethod]
-        public void Manual_dataset_buttons_update_both_visible_lists_without_reselecting()
+        public void Manual_dataset_buttons_update_both_lists_without_reselecting()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -190,7 +190,7 @@ namespace Neurocle.Tests
                     Field<Button>(form.DatasetAssignments, "retestButton").PerformClick();
                     AssertRetestRows(browser, assignments, store, set, ids, count);
 
-                    var item = OpenClearMenuItem(browser, Strings.DatasetClearRetest, count);
+                    var item = OpenClearMenuItem(assignments, Strings.DatasetClearRetest, count);
                     (string Caption, string Text) prompt = AnswerNativeConfirmation(item, confirm);
                     Assert.AreEqual(Strings.DatasetClearRetest, prompt.Caption);
                     AssertRetestRows(browser, assignments, store, set, ids, confirm ? 0 : count);
@@ -217,6 +217,90 @@ namespace Neurocle.Tests
                 Assert.AreEqual(expected, assignments.Items[index].SubItems[5].Text);
                 Assert.AreEqual(retest, rows[ids[index]].Retest);
                 Assert.AreEqual(index == 0 ? DatasetAssignmentStatus.Train : DatasetAssignmentStatus.Test, rows[ids[index]].Status);
+            }
+        }
+
+        [STATestMethod]
+        public void Dataset_page_uses_one_searchable_list_for_selection_and_actions()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            Point originalCursor = Cursor.Position;
+            try
+            {
+                string[] paths = new[] { "batch-one.png", "batch-two.png", "elsewhere.png" }
+                    .Select(name => Path.Combine(directory, name)).ToArray();
+                CreateSolidImage(paths[0], Color.Red);
+                CreateSolidImage(paths[1], Color.Blue);
+                CreateSolidImage(paths[2], Color.Green);
+                using (var store = ProjectStore.Create(Path.Combine(directory, "project.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    string[] ids = store.ImportFiles(paths).Select(image => image.Id).ToArray();
+                    AnnotationSet set = store.CreateAnnotationSet("inspection", AnnotationSetType.Cla);
+                    string classId = store.GetClasses(set.Id).Single().Id;
+                    store.SetClaClass(set.Id, ids[0], classId);
+                    store.SetClaClass(set.Id, ids[1], classId);
+                    AnnotationClass excluded = store.AddClass(set.Id, "other", "#123456");
+                    store.SetClaClass(set.Id, ids[2], excluded.Id);
+                    store.SetDatasetAssignments(set.Id, ids.Take(2).ToArray(), DatasetAssignmentStatus.Train);
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    form.ImageBrowser.SelectImages(new[] { ids[2] });
+                    TabControl pages = Field<TabControl>(form, "pages");
+                    int imagesPageLeft = pages.Left;
+                    pages.SelectedTab = Field<TabPage>(form, "datasetPage");
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.IsFalse(form.ImageBrowser.Visible);
+                    Assert.IsTrue(pages.Left < imagesPageLeft);
+                    ListView list = Field<ListView>(form.DatasetAssignments, "list");
+                    TextBox search = form.DatasetAssignments.Controls.Find("fileNameSearch", true).OfType<TextBox>().Single();
+                    search.Text = " BATCH ";
+                    Assert.AreEqual(2, list.VirtualListSize);
+                    Field<ComboBox>(form.DatasetAssignments, "setFilter").SelectedItem = Strings.DatasetTest;
+                    Assert.AreEqual(0, list.VirtualListSize);
+                    Field<ComboBox>(form.DatasetAssignments, "setFilter").SelectedItem = Strings.DatasetFilterAll;
+                    ComboBox classFilter = Field<ComboBox>(form.DatasetAssignments, "classFilter");
+                    classFilter.SelectedItem = excluded.Name;
+                    Assert.AreEqual(0, list.VirtualListSize);
+                    classFilter.SelectedItem = "class1";
+                    ComboBox annotationFilter = Field<ComboBox>(form.DatasetAssignments, "annotationFilter");
+                    annotationFilter.SelectedItem = Strings.DatasetFilterEmpty;
+                    Assert.AreEqual(0, list.VirtualListSize);
+                    annotationFilter.SelectedItem = Strings.DatasetFilterAnnotated;
+                    Field<ComboBox>(form.DatasetAssignments, "retestFilter").SelectedItem = Strings.DatasetFilterRetest;
+                    Assert.AreEqual(0, list.VirtualListSize);
+                    Field<ComboBox>(form.DatasetAssignments, "retestFilter").SelectedItem = Strings.DatasetFilterAll;
+                    Assert.AreEqual(2, list.VirtualListSize);
+
+                    list.SelectedIndices.Add(0);
+                    list.SelectedIndices.Add(1);
+                    CollectionAssert.AreEqual(ids.Take(2).ToArray(), form.DatasetAssignments.SelectedImageIds.ToArray());
+                    OpenClearMenuItem(list, Strings.DatasetClearSet, 2);
+                    CollectionAssert.AreEqual(
+                        new[] { $"{Strings.DatasetClearRetest} (2)", $"{Strings.DatasetClearClass} (2)", $"{Strings.DatasetClearSet} (2)" },
+                        list.ContextMenuStrip.Items.Cast<ToolStripItem>().Select(item => item.Text).ToArray());
+                    list.ContextMenuStrip.Close();
+                    Field<Button>(form.DatasetAssignments, "testButton").PerformClick();
+                    Field<Button>(form.DatasetAssignments, "retestButton").PerformClick();
+                    var assignments = store.GetDatasetAssignments(set.Id).ToDictionary(row => row.ImageId, StringComparer.Ordinal);
+                    foreach (string id in ids.Take(2))
+                    {
+                        Assert.AreEqual(DatasetAssignmentStatus.Test, assignments[id].Status);
+                        Assert.IsTrue(assignments[id].Retest);
+                    }
+                    Assert.AreEqual(DatasetAssignmentStatus.Unassigned, assignments[ids[2]].Status);
+                    Assert.IsFalse(assignments[ids[2]].Retest);
+                    pages.SelectedTab = Field<TabPage>(form, "imagesPage");
+                    Assert.IsTrue(form.ImageBrowser.Visible);
+                    Assert.AreEqual(imagesPageLeft, pages.Left);
+                    CollectionAssert.AreEqual(new[] { ids[2] }, form.ImageBrowser.SelectedImageIds.ToArray());
+                }
+            }
+            finally
+            {
+                Cursor.Position = originalCursor;
+                Directory.Delete(directory, true);
             }
         }
 
