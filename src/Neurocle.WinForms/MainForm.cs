@@ -1543,6 +1543,15 @@ namespace Neurocle.WinForms
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null || imageIds.Count == 0) return;
             project.SetDatasetAssignments(selected.Id, imageIds, status);
+            RefreshDatasetViews();
+        }
+
+        /// <summary>
+        /// 同步圖片摘要與資料集分配的清單。
+        /// </summary>
+        private void RefreshDatasetViews()
+        {
+            RefreshImageBrowser();
             RefreshDatasetAssignments();
         }
 

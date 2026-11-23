@@ -5,6 +5,9 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Neurocle.Application.Projects;
@@ -17,6 +20,217 @@ namespace Neurocle.Tests
     [TestClass]
     public class MainFormDatasetTests
     {
+        [STATestMethod]
+        public void Manual_dataset_buttons_update_both_visible_lists_without_reselecting()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string firstPath = Path.Combine(directory, "first.png");
+                string secondPath = Path.Combine(directory, "second.png");
+                CreateSolidImage(firstPath, Color.Red);
+                CreateSolidImage(secondPath, Color.Blue);
+                using (var store = ProjectStore.Create(Path.Combine(directory, "project.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    ProjectImage[] images = store.ImportFiles(new[] { firstPath, secondPath }).ToArray();
+                    AnnotationSet set = store.CreateAnnotationSet("inspection", AnnotationSetType.Cla);
+                    string classId = store.GetClasses(set.Id).Single().Id;
+                    store.SetClaClass(set.Id, images[0].Id, classId);
+                    store.SetRetest(set.Id, new[] { images[0].Id }, true);
+                    store.SetDatasetAssignments(set.Id, new[] { images[1].Id }, DatasetAssignmentStatus.Test);
+
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    Field<TabControl>(form, "pages").SelectedTab = Field<TabPage>(form, "datasetPage");
+                    System.Windows.Forms.Application.DoEvents();
+                    ListView assignments = Field<ListView>(form.DatasetAssignments, "list");
+                    ListView browser = Field<ListView>(form.ImageBrowser, "list");
+                    Field<ComboBox>(form.DatasetAssignments, "classFilter").SelectedItem = "class1";
+                    assignments.SelectedIndices.Add(0);
+                    var actions = new[]
+                    {
+                        new { Button = "trainButton", Status = DatasetAssignmentStatus.Train, Text = Strings.DatasetTrain },
+                        new { Button = "testButton", Status = DatasetAssignmentStatus.Test, Text = Strings.DatasetTest },
+                        new { Button = "unassignedButton", Status = DatasetAssignmentStatus.Unassigned, Text = Strings.DatasetUnassigned },
+                        new { Button = "notUsedButton", Status = DatasetAssignmentStatus.NotUsed, Text = Strings.DatasetNotUsed }
+                    };
+                    foreach (var action in actions)
+                    {
+                        Field<Button>(form.DatasetAssignments, action.Button).PerformClick();
+
+                        Assert.IsTrue(assignments.Items[0].SubItems.Cast<ListViewItem.ListViewSubItem>().Any(value => value.Text == action.Text));
+                        Assert.IsTrue(browser.Items[0].SubItems.Cast<ListViewItem.ListViewSubItem>().Any(value => value.Text == action.Text), action.Button);
+                        CollectionAssert.AreEqual(new[] { images[0].Id }, form.DatasetAssignments.SelectedImageIds.ToArray());
+                        Assert.AreEqual(classId, store.GetClaClassId(set.Id, images[0].Id));
+                        DatasetAssignment[] snapshot = store.GetDatasetAssignments(set.Id).ToArray();
+                        Assert.AreEqual(action.Status, snapshot.Single(row => row.ImageId == images[0].Id).Status);
+                        Assert.IsTrue(snapshot.Single(row => row.ImageId == images[0].Id).Retest);
+                        Assert.AreEqual(DatasetAssignmentStatus.Test, snapshot.Single(row => row.ImageId == images[1].Id).Status);
+                    }
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
+        [DataRow(1, true)]
+        [DataRow(2, true)]
+        [DataRow(2, false)]
+        public void Clear_dataset_from_the_right_click_menu_updates_only_confirmed_images(int count, bool confirm)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            Point originalCursor = Cursor.Position;
+            try
+            {
+                string[] paths = new[] { "first.png", "second.png", "third.png" }
+                    .Select(name => Path.Combine(directory, name)).ToArray();
+                CreateSolidImage(paths[0], Color.Red);
+                CreateSolidImage(paths[1], Color.Blue);
+                CreateSolidImage(paths[2], Color.Green);
+                using (var store = ProjectStore.Create(Path.Combine(directory, "project.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    ProjectImage[] images = store.ImportFiles(paths).ToArray();
+                    AnnotationSet set = store.CreateAnnotationSet("inspection", AnnotationSetType.Obd);
+                    string[] ids = images.Select(image => image.Id).ToArray();
+                    store.SetDatasetAssignments(set.Id, ids, DatasetAssignmentStatus.Train);
+                    store.SetRetest(set.Id, ids, true);
+                    store.AddObdAnnotation(set.Id, ids[0], store.GetClasses(set.Id).Single().Id, 1, 1, 3, 3);
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    Field<TabControl>(form, "pages").SelectedTab = Field<TabPage>(form, "annotationPage");
+                    System.Windows.Forms.Application.DoEvents();
+                    ListView browser = Field<ListView>(form.ImageBrowser, "list");
+                    browser.SelectedIndices.Clear();
+                    for (int index = 0; index < count; index++) browser.SelectedIndices.Add(index);
+                    string imagePath = Path.Combine(store.ImagesDirectory, images[0].ManagedFileName);
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                    while (form.AnnotationCanvas.LoadedImagePath != imagePath && DateTime.UtcNow < deadline)
+                    {
+                        System.Windows.Forms.Application.DoEvents();
+                        Thread.Sleep(10);
+                    }
+                    Assert.AreEqual(imagePath, form.AnnotationCanvas.LoadedImagePath);
+                    string annotationId = form.AnnotationCanvas.ObdAnnotations.Single().Id;
+
+                    Rectangle bounds = browser.GetItemRect(0);
+                    Point location = browser.PointToScreen(new Point(bounds.Left + 8, bounds.Top + bounds.Height / 2));
+                    Cursor.Position = location;
+                    const int contextMenuMessage = 0x007B;
+                    int coordinates = (location.X & 0xffff) | (location.Y << 16);
+                    SendNativeMessage(browser.Handle, contextMenuMessage, browser.Handle, new IntPtr(coordinates));
+                    ContextMenuStrip menu = browser.ContextMenuStrip;
+                    Assert.IsTrue(menu.Visible);
+                    var item = menu.Items.OfType<ToolStripMenuItem>()
+                        .Single(command => command.Text == $"{Strings.DatasetClearSet} ({count})");
+
+                    (string Caption, string Text) prompt = AnswerNativeConfirmation(item, confirm);
+                    Assert.AreEqual(Strings.DatasetClearSet, prompt.Caption);
+                    StringAssert.Contains(prompt.Text, "清除資料集");
+                    StringAssert.Contains(prompt.Text, $"標註集：{set.Name}");
+                    StringAssert.Contains(prompt.Text, $"圖片數量：{count}");
+                    CollectionAssert.AreEqual(ids.Take(count).ToArray(), form.ImageBrowser.SelectedImageIds.ToArray());
+                    Assert.AreEqual(imagePath, form.AnnotationCanvas.LoadedImagePath);
+                    Assert.AreEqual(annotationId, form.AnnotationCanvas.ObdAnnotations.Single().Id);
+                    ListView assignments = Field<ListView>(form.DatasetAssignments, "list");
+                    for (int index = 0; index < ids.Length; index++)
+                    {
+                        bool cleared = confirm && index < count;
+                        string expected = cleared ? Strings.DatasetUnassigned : Strings.DatasetTrain;
+                        Assert.IsTrue(browser.Items[index].SubItems.Cast<ListViewItem.ListViewSubItem>().Any(cell => cell.Text == expected));
+                        Assert.IsTrue(assignments.Items[index].SubItems.Cast<ListViewItem.ListViewSubItem>().Any(cell => cell.Text == expected));
+                        DatasetAssignment row = store.GetDatasetAssignments(set.Id).Single(value => value.ImageId == ids[index]);
+                        Assert.AreEqual(cleared ? DatasetAssignmentStatus.Unassigned : DatasetAssignmentStatus.Train, row.Status);
+                        Assert.IsTrue(row.Retest);
+                    }
+                }
+            }
+            finally
+            {
+                Cursor.Position = originalCursor;
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static (string Caption, string Text) AnswerNativeConfirmation(ToolStripMenuItem item, bool confirm)
+        {
+            (string Caption, string Text) prompt = default;
+            string unexpectedDialog = null;
+            using (var timer = new System.Windows.Forms.Timer { Interval = 20 })
+            {
+                timer.Tick += (sender, args) =>
+                {
+                    EnumThreadWindows(GetCurrentThreadId(), (window, parameter) =>
+                    {
+                        var windowClass = new StringBuilder(32);
+                        GetClassName(window, windowClass, windowClass.Capacity);
+                        if (windowClass.ToString() != "#32770") return true;
+                        if (prompt.Caption == null)
+                        {
+                            var details = new List<string>();
+                            IntPtr label = IntPtr.Zero;
+                            while ((label = FindWindowEx(window, label, "Static", null)) != IntPtr.Zero)
+                                details.Add(WindowText(label));
+                            prompt = (WindowText(window), string.Join(Environment.NewLine, details));
+                            int buttonId = confirm ? (int)DialogResult.OK : (int)DialogResult.Cancel;
+                            IntPtr button = GetDlgItem(window, buttonId);
+                            if (button != IntPtr.Zero)
+                            {
+                                const int commandMessage = 0x0111;
+                                SendNativeMessage(window, commandMessage, new IntPtr(buttonId), button);
+                                return false;
+                            }
+                        }
+                        unexpectedDialog = WindowText(window);
+                        const int closeMessage = 0x0010;
+                        SendNativeMessage(window, closeMessage, IntPtr.Zero, IntPtr.Zero);
+                        return false;
+                    }, IntPtr.Zero);
+                };
+                timer.Start();
+                item.PerformClick();
+            }
+            Assert.IsNotNull(prompt.Caption, "A native confirmation dialog must open.");
+            Assert.IsNull(unexpectedDialog, "Unexpected native dialog or missing confirmation button.");
+            return prompt;
+        }
+
+        private static string WindowText(IntPtr window)
+        {
+            var text = new StringBuilder(512);
+            GetWindowText(window, text, text.Capacity);
+            return text.ToString();
+        }
+
+        private delegate bool EnumThreadWindowCallback(IntPtr window, IntPtr parameter);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumThreadWindows(uint threadId, EnumThreadWindowCallback callback, IntPtr parameter);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr window, StringBuilder className, int count);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr window, StringBuilder text, int count);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string caption);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetDlgItem(IntPtr parent, int id);
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+        private static extern IntPtr SendNativeMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
         [TestMethod]
         public void Undo_refreshes_dataset_annotation_counts_for_the_selected_set()
         {
