@@ -220,6 +220,108 @@ namespace Neurocle.Tests
             }
         }
 
+        [STATestMethod]
+        [DataRow(AnnotationSetType.Cla)]
+        [DataRow(AnnotationSetType.Obd)]
+        [DataRow(AnnotationSetType.Seg)]
+        public void Clear_class_from_the_right_click_menu_refreshes_current_annotations_without_extra_history(AnnotationSetType type)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            Point originalCursor = Cursor.Position;
+            try
+            {
+                string source = Path.Combine(directory, "source.png");
+                CreateSolidImage(source, Color.Red);
+                using (var store = ProjectStore.Create(Path.Combine(directory, "project.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    ProjectImage image = store.ImportFiles(new[] { source }).Single();
+                    AnnotationSet set = store.CreateAnnotationSet("inspection", type);
+                    AnnotationClass label = store.GetClasses(set.Id).Single();
+                    AnnotationSet otherSet = store.CreateAnnotationSet("other inspection", AnnotationSetType.Cla);
+                    string otherClassId = store.GetClasses(otherSet.Id).Single().Id;
+                    store.SetClaClass(otherSet.Id, image.Id, otherClassId);
+                    store.SetDatasetAssignments(set.Id, new[] { image.Id }, DatasetAssignmentStatus.Train);
+                    store.SetRetest(set.Id, new[] { image.Id }, true);
+                    if (type == AnnotationSetType.Cla) store.SetClaClass(set.Id, image.Id, label.Id);
+                    else if (type == AnnotationSetType.Obd) store.AddObdAnnotation(set.Id, image.Id, label.Id, 1, 1, 3, 3);
+                    else store.AddSegRegion(set.Id, image.Id, label.Id, SegRegionType.Rect, 1, 1, 3, 3);
+
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    Field<TabControl>(form, "pages").SelectedTab = Field<TabPage>(form, "annotationPage");
+                    ComboBox sets = Field<ComboBox>(form, "annotationSets");
+                    sets.SelectedItem = AnnotationSet(sets, set.Id);
+                    ListView browser = Field<ListView>(form.ImageBrowser, "list");
+                    browser.SelectedIndices.Add(0);
+                    string imagePath = Path.Combine(store.ImagesDirectory, image.ManagedFileName);
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                    while (form.AnnotationCanvas.LoadedImagePath != imagePath && DateTime.UtcNow < deadline)
+                    {
+                        System.Windows.Forms.Application.DoEvents();
+                        Thread.Sleep(10);
+                    }
+                    Assert.AreEqual(imagePath, form.AnnotationCanvas.LoadedImagePath);
+                    AssertClearClassDisplay(form, browser, type, label.Name, true);
+
+                    AnswerNativeConfirmation(OpenClearMenuItem(browser, Strings.DatasetClearClass, 1), false);
+                    AssertClearClassDisplay(form, browser, type, label.Name, true);
+                    var prompt = AnswerNativeConfirmation(OpenClearMenuItem(browser, Strings.DatasetClearClass, 1), true);
+                    Assert.AreEqual(Strings.DatasetClearClass, prompt.Caption);
+                    AssertClearClassDisplay(form, browser, type, label.Name, false);
+                    AnswerNativeConfirmation(OpenClearMenuItem(browser, Strings.DatasetClearClass, 1), true);
+                    AssertClearClassDisplay(form, browser, type, label.Name, false);
+
+                    Assert.AreEqual(label.Id, store.GetClasses(set.Id).Single().Id);
+                    Assert.AreEqual(otherClassId, store.GetClaClassId(otherSet.Id, image.Id));
+                    Assert.AreEqual(imagePath, form.AnnotationCanvas.LoadedImagePath);
+                    CollectionAssert.AreEqual(new[] { image.Id }, form.ImageBrowser.SelectedImageIds.ToArray());
+                    DatasetAssignment assignment = store.GetDatasetAssignments(set.Id).Single();
+                    Assert.AreEqual(DatasetAssignmentStatus.Train, assignment.Status);
+                    Assert.IsTrue(assignment.Retest);
+
+                    Assert.IsTrue(store.Undo(set.Id));
+                    if (type == AnnotationSetType.Cla)
+                    {
+                        Assert.IsNull(store.GetClaClassId(set.Id, image.Id));
+                        Assert.IsFalse(store.GetDatasetAssignments(set.Id).Single().Retest);
+                    }
+                    else
+                    {
+                        Assert.AreEqual(1, store.GetImageAnnotationSummaries(set.Id).Single().AnnotationCount);
+                        Assert.IsTrue(store.Undo(set.Id));
+                        Assert.IsFalse(store.GetImageAnnotationSummaries(set.Id).Any(summary => summary.AnnotationCount > 0));
+                    }
+                }
+            }
+            finally
+            {
+                Cursor.Position = originalCursor;
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void AssertClearClassDisplay(MainForm form, ListView browser, AnnotationSetType type, string className, bool hasAnnotation)
+        {
+            string expectedClass = hasAnnotation ? className : string.Empty;
+            Assert.AreEqual(expectedClass, browser.Items[0].SubItems[2].Text);
+            ListView assignments = Field<ListView>(form.DatasetAssignments, "list");
+            Assert.AreEqual(expectedClass, assignments.Items[0].SubItems[3].Text);
+            Assert.AreEqual(hasAnnotation ? Strings.DatasetFilterAnnotated : Strings.DatasetFilterEmpty, assignments.Items[0].SubItems[4].Text);
+            if (type == AnnotationSetType.Cla)
+            {
+                ClassLabelButton button = Field<FlowLayoutPanel>(form, "annotationClasses").Controls.OfType<ClassLabelButton>().Single();
+                Assert.AreEqual(hasAnnotation, button.IsActive);
+                return;
+            }
+            string expectedCount = hasAnnotation ? "1" : string.Empty;
+            Assert.AreEqual(expectedCount, browser.Items[0].SubItems[3].Text);
+            Assert.AreEqual(expectedCount, assignments.Items[0].SubItems[5].Text);
+            int count = type == AnnotationSetType.Obd ? form.AnnotationCanvas.ObdAnnotations.Count : form.AnnotationCanvas.SegRegions.Count;
+            Assert.AreEqual(hasAnnotation ? 1 : 0, count);
+        }
+
         private static ToolStripMenuItem OpenClearMenuItem(ListView browser, string commandName, int count)
         {
             Rectangle bounds = browser.GetItemRect(0);
