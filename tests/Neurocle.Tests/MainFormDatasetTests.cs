@@ -119,17 +119,7 @@ namespace Neurocle.Tests
                     Assert.AreEqual(imagePath, form.AnnotationCanvas.LoadedImagePath);
                     string annotationId = form.AnnotationCanvas.ObdAnnotations.Single().Id;
 
-                    Rectangle bounds = browser.GetItemRect(0);
-                    Point location = browser.PointToScreen(new Point(bounds.Left + 8, bounds.Top + bounds.Height / 2));
-                    Cursor.Position = location;
-                    const int contextMenuMessage = 0x007B;
-                    int coordinates = (location.X & 0xffff) | (location.Y << 16);
-                    SendNativeMessage(browser.Handle, contextMenuMessage, browser.Handle, new IntPtr(coordinates));
-                    ContextMenuStrip menu = browser.ContextMenuStrip;
-                    Assert.IsTrue(menu.Visible);
-                    var item = menu.Items.OfType<ToolStripMenuItem>()
-                        .Single(command => command.Text == $"{Strings.DatasetClearSet} ({count})");
-
+                    var item = OpenClearMenuItem(browser, Strings.DatasetClearSet, count);
                     (string Caption, string Text) prompt = AnswerNativeConfirmation(item, confirm);
                     Assert.AreEqual(Strings.DatasetClearSet, prompt.Caption);
                     StringAssert.Contains(prompt.Text, "清除資料集");
@@ -156,6 +146,91 @@ namespace Neurocle.Tests
                 Cursor.Position = originalCursor;
                 Directory.Delete(directory, true);
             }
+        }
+
+        [STATestMethod]
+        [DataRow(1, true)]
+        [DataRow(2, true)]
+        [DataRow(2, false)]
+        public void Retest_button_and_right_click_clear_update_both_lists_without_reselecting(int count, bool confirm)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            Point originalCursor = Cursor.Position;
+            try
+            {
+                string[] paths = new[] { "first.png", "second.png", "third.png" }
+                    .Select(name => Path.Combine(directory, name)).ToArray();
+                CreateSolidImage(paths[0], Color.Red);
+                CreateSolidImage(paths[1], Color.Blue);
+                CreateSolidImage(paths[2], Color.Green);
+                using (var store = ProjectStore.Create(Path.Combine(directory, "project.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    string[] ids = store.ImportFiles(paths).Select(image => image.Id).ToArray();
+                    AnnotationSet set = store.CreateAnnotationSet("inspection", AnnotationSetType.Cla);
+                    string classId = store.GetClasses(set.Id).Single().Id;
+                    store.SetClaClass(set.Id, ids[0], classId);
+                    store.SetDatasetAssignments(set.Id, new[] { ids[0] }, DatasetAssignmentStatus.Train);
+                    store.SetDatasetAssignments(set.Id, new[] { ids[1], ids[2] }, DatasetAssignmentStatus.Test);
+                    store.SetRetest(set.Id, new[] { ids[2] }, true);
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    Field<TabControl>(form, "pages").SelectedTab = Field<TabPage>(form, "datasetPage");
+                    System.Windows.Forms.Application.DoEvents();
+                    ListView browser = Field<ListView>(form.ImageBrowser, "list");
+                    ListView assignments = Field<ListView>(form.DatasetAssignments, "list");
+                    browser.SelectedIndices.Clear();
+                    for (int index = 0; index < count; index++)
+                    {
+                        browser.SelectedIndices.Add(index);
+                        assignments.SelectedIndices.Add(index);
+                    }
+
+                    Field<Button>(form.DatasetAssignments, "retestButton").PerformClick();
+                    AssertRetestRows(browser, assignments, store, set, ids, count);
+
+                    var item = OpenClearMenuItem(browser, Strings.DatasetClearRetest, count);
+                    (string Caption, string Text) prompt = AnswerNativeConfirmation(item, confirm);
+                    Assert.AreEqual(Strings.DatasetClearRetest, prompt.Caption);
+                    AssertRetestRows(browser, assignments, store, set, ids, confirm ? 0 : count);
+                    Assert.AreEqual(classId, store.GetClaClassId(set.Id, ids[0]));
+                    CollectionAssert.AreEqual(ids.Take(count).ToArray(), form.ImageBrowser.SelectedImageIds.ToArray());
+                    CollectionAssert.AreEqual(ids.Take(count).ToArray(), form.DatasetAssignments.SelectedImageIds.ToArray());
+                }
+            }
+            finally
+            {
+                Cursor.Position = originalCursor;
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void AssertRetestRows(ListView browser, ListView assignments, ProjectStore store, AnnotationSet set, string[] ids, int retestPrefixCount)
+        {
+            var rows = store.GetDatasetAssignments(set.Id).ToDictionary(row => row.ImageId, StringComparer.Ordinal);
+            for (int index = 0; index < ids.Length; index++)
+            {
+                bool retest = index < retestPrefixCount || index == ids.Length - 1;
+                string expected = retest ? Strings.DatasetFilterRetest : Strings.DatasetFilterNoRetest;
+                Assert.AreEqual(expected, browser.Items[index].SubItems[4].Text);
+                Assert.AreEqual(expected, assignments.Items[index].SubItems[5].Text);
+                Assert.AreEqual(retest, rows[ids[index]].Retest);
+                Assert.AreEqual(index == 0 ? DatasetAssignmentStatus.Train : DatasetAssignmentStatus.Test, rows[ids[index]].Status);
+            }
+        }
+
+        private static ToolStripMenuItem OpenClearMenuItem(ListView browser, string commandName, int count)
+        {
+            Rectangle bounds = browser.GetItemRect(0);
+            Point location = browser.PointToScreen(new Point(bounds.Left + 8, bounds.Top + bounds.Height / 2));
+            Cursor.Position = location;
+            const int contextMenuMessage = 0x007B;
+            int coordinates = (location.X & 0xffff) | (location.Y << 16);
+            SendNativeMessage(browser.Handle, contextMenuMessage, browser.Handle, new IntPtr(coordinates));
+            ContextMenuStrip menu = browser.ContextMenuStrip;
+            Assert.IsTrue(menu.Visible);
+            return menu.Items.OfType<ToolStripMenuItem>().Single(command => command.Text == $"{commandName} ({count})");
         }
 
         private static (string Caption, string Text) AnswerNativeConfirmation(ToolStripMenuItem item, bool confirm)

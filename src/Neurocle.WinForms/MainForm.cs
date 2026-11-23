@@ -1565,7 +1565,7 @@ namespace Neurocle.WinForms
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null || imageIds.Count == 0) return;
             project.SetRetest(selected.Id, imageIds, retest);
-            RefreshDatasetAssignments();
+            RefreshDatasetViews();
         }
 
         private void ConfirmAndClearRetest(IReadOnlyList<string> imageIds)
