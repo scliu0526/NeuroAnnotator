@@ -11,7 +11,8 @@ namespace Neurocle.WinForms
         private UiTheme appearance = UiTheme.GraphiteBlue;
         private ThemeButton appearanceSettingsButton;
         private FlowLayoutPanel imageFooter;
-        private Panel annotationFooter;
+        private FlowLayoutPanel annotationFooter;
+        private ThemeButton[] annotationButtons;
 
         private void InitializeAppearance()
         {
@@ -26,6 +27,15 @@ namespace Neurocle.WinForms
             var deleteAll = (ThemeButton)deleteAllImagesButton;
             deleteAll.Glyph = UiGlyph.DeleteAll;
             deleteAll.Destructive = true;
+            fit.Glyph = ((ThemeButton)imageFit).Glyph;
+            newSet.Glyph = addClass.Glyph = UiGlyph.Add;
+            renameSet.Glyph = UiGlyph.Edit;
+            deleteSet.Glyph = UiGlyph.Delete;
+            deleteSet.Destructive = true;
+            importAnnotationButton.Glyph = UiGlyph.ImportFile;
+            annotationButtons = new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass, fit, showAnnotations,
+                obdSelect, obdRectangle, segSelect, segRectangle, segEllipse, segPolygon, segBrush, segLine, segEraser };
+            SetAnnotationsVisible(canvas.AnnotationsVisible);
             imageCanvas.Paint += DrawEmptyImagePreview;
             imageCanvas.ImageLoaded += (path, version, success) => UpdateImageCommands();
             imageBrowser.SelectionChanged += (sender, args) => UpdateImageCommands();
@@ -52,6 +62,18 @@ namespace Neurocle.WinForms
             ((ThemeButton)deleteSelectedImagesButton).ApplyTheme(theme);
             ((ThemeButton)deleteAllImagesButton).ApplyTheme(theme);
             ((ThemeButton)imageFit).ApplyTheme(theme);
+            theme.ColorSurface(annotationPage, theme.Background);
+            theme.ColorSurface(canvas, theme.Input);
+            foreach (Control panel in new Control[] { annotationHeader, annotationFooter, annotationTools, annotationSidebar, annotationClasses, segWidths })
+                theme.ColorSurface(panel, theme.Panel);
+            foreach (Control input in new Control[] { annotationSets, zoom, annotationOpacityValue, segStrokeWidth })
+                theme.ColorSurface(input, theme.Input);
+            foreach (ThemeButton button in annotationButtons) button.ApplyTheme(theme);
+            foreach (ClassLabelButton button in annotationClasses.Controls)
+            {
+                button.Theme = theme;
+                button.Invalidate();
+            }
             pages.Invalidate();
         }
 
@@ -74,6 +96,7 @@ namespace Neurocle.WinForms
             var minimumSize = new Size(0, height);
             if (annotationHeader.MinimumSize != minimumSize) annotationHeader.MinimumSize = minimumSize;
             imageHeader.Height = Math.Max(height, annotationHeader.Height);
+            ResizeImageBrowserForWorkspace();
         }
 
         private void PositionAppearanceSettings()
@@ -114,10 +137,25 @@ namespace Neurocle.WinForms
             if (imageBrowser.Parent != target)
             {
                 target.Controls.Add(imageBrowser);
-                Control header = target == imagesPage ? (Control)imageHeader : target == annotationPage ? annotationHeader : null;
-                if (header != null) target.Controls.SetChildIndex(imageBrowser, target.Controls.GetChildIndex(header));
+                Control dockAnchor = target == imagesPage ? (Control)imageHeader : target == annotationPage ? annotationFooter : null;
+                if (dockAnchor != null) target.Controls.SetChildIndex(imageBrowser, target.Controls.GetChildIndex(dockAnchor));
             }
+            ResizeImageBrowserForWorkspace();
             imageBrowser.Visible = true;
+        }
+
+        private void ResizeImageBrowserForWorkspace()
+        {
+            Control workspace = imageBrowser?.Parent;
+            if (workspace == null) return;
+            int width = ImageBrowserWidth;
+            if (workspace == annotationPage)
+            {
+                int available = workspace.ClientSize.Width - annotationSidebar.Width - annotationTools.Width;
+                int canvasReserve = Math.Min(200, available / 2);
+                width = Math.Max(1, Math.Min(ImageBrowserWidth, available - canvasReserve));
+            }
+            if (width > 0 && imageBrowser.Width != width) imageBrowser.Width = width;
         }
 
         private void UpdateImageCommands()

@@ -12,6 +12,7 @@ namespace Neurocle.WinForms
     {
         public Color ClassColor { get; set; }
         public bool IsActive { get; set; }
+        internal UiTheme Theme { get; set; }
 
         /// <summary>
         /// 繪製類別按鈕背景、類別色塊、名稱及目前選取狀態。
@@ -22,21 +23,26 @@ namespace Neurocle.WinForms
             Graphics graphics = args.Graphics;
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle bounds = new Rectangle(1, 1, Width - 2, Height - 2);
-            Color backgroundColor = IsActive ? SystemColors.Control : BackColor;
+            Color backgroundColor = Theme?.Panel ?? (IsActive ? SystemColors.Control : BackColor);
+            Color accentColor = Theme?.Accent ?? SystemColors.Highlight;
             using (var background = new SolidBrush(backgroundColor)) graphics.FillRectangle(background, ClientRectangle);
             if (IsActive)
             {
-                using (var selection = new SolidBrush(Color.FromArgb(32, SystemColors.Highlight))) graphics.FillRectangle(selection, bounds);
+                using (var selection = new SolidBrush(Color.FromArgb(32, accentColor))) graphics.FillRectangle(selection, bounds);
             }
             if (IsActive)
             {
-                using (var accent = new SolidBrush(SystemColors.Highlight)) graphics.FillRectangle(accent, 0, 0, 3, Height);
+                using (var accent = new SolidBrush(accentColor)) graphics.FillRectangle(accent, 0, 0, 3, Height);
             }
             Rectangle colorBounds = new Rectangle(10, 7, 28, Math.Max(8, Height - 14));
             using (var path = RoundedRectangle(colorBounds, 6))
             using (var fill = new SolidBrush(ClassColor)) graphics.FillPath(fill, path);
-            TextRenderer.DrawText(graphics, Text, Font, new Rectangle(48, 0, Math.Max(0, Width - 56), Height), ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            using (var pen = new Pen(IsActive ? SystemColors.Highlight : SystemColors.ControlDark, IsActive ? 2f : 1f)) graphics.DrawRectangle(pen, bounds);
+            Color textColor = Theme == null ? ForeColor : Enabled ? Theme.Text : Theme.DisabledText;
+            Color borderColor = IsActive ? accentColor : Theme?.Border ?? SystemColors.ControlDark;
+            TextRenderer.DrawText(graphics, Text, Font, new Rectangle(48, 0, Math.Max(0, Width - 56), Height), textColor, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            using (var pen = new Pen(borderColor, IsActive ? 2f : 1f)) graphics.DrawRectangle(pen, bounds);
+            if (Focused && Theme != null && bounds.Width > 6 && bounds.Height > 6)
+                ControlPaint.DrawFocusRectangle(graphics, Rectangle.Inflate(bounds, -3, -3), Theme.Focus, backgroundColor);
         }
 
         /// <summary>

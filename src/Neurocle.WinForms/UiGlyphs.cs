@@ -5,7 +5,8 @@ namespace Neurocle.WinForms
 {
     internal enum UiGlyph
     {
-        None, Settings, Images, Annotation, Dataset, Export, ImportImages, ImportFolder, Delete, DeleteAll, Fit, Check
+        None, Settings, Images, Annotation, Dataset, Export, ImportImages, ImportFolder, Delete, DeleteAll, Fit, Check,
+        Add, Edit, ImportFile, Eye, EyeOff
     }
 
     internal static class UiGlyphs
@@ -74,6 +75,27 @@ namespace Neurocle.WinForms
                             break;
                         case UiGlyph.Check:
                             graphics.DrawLines(pen, new[] { P(4, 12), P(9, 17), P(20, 6) });
+                            break;
+                        case UiGlyph.Add:
+                            graphics.DrawLine(pen, 12, 4, 12, 20);
+                            graphics.DrawLine(pen, 4, 12, 20, 12);
+                            break;
+                        case UiGlyph.Edit:
+                            graphics.DrawLines(pen, new[] { P(4, 21), P(20, 21) });
+                            graphics.DrawPolygon(pen, new[] { P(4, 14), P(16, 2), P(20, 6), P(8, 18), P(4, 18) });
+                            break;
+                        case UiGlyph.ImportFile:
+                            graphics.DrawLines(pen, new[] { P(8, 7), P(8, 3), P(17, 3), P(21, 7), P(21, 21), P(8, 21), P(8, 17) });
+                            graphics.DrawLines(pen, new[] { P(17, 3), P(17, 7), P(21, 7) });
+                            graphics.DrawLine(pen, 2, 12, 13, 12);
+                            graphics.DrawLines(pen, new[] { P(10, 9), P(13, 12), P(10, 15) });
+                            break;
+                        case UiGlyph.Eye:
+                        case UiGlyph.EyeOff:
+                            graphics.DrawBezier(pen, P(2, 12), P(8, 3), P(16, 3), P(22, 12));
+                            graphics.DrawBezier(pen, P(2, 12), P(8, 21), P(16, 21), P(22, 12));
+                            graphics.DrawEllipse(pen, 9, 9, 6, 6);
+                            if (glyph == UiGlyph.EyeOff) graphics.DrawLine(pen, 3, 3, 21, 21);
                             break;
                     }
                 }

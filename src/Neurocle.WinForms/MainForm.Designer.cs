@@ -20,7 +20,7 @@ namespace Neurocle.WinForms
             {
                 if (disposing)
                 {
-                    foreach (Image icon in this.annotationToolIcons) icon.Dispose();
+                    foreach (Image icon in this.annotationToolIcons.Values) icon.Dispose();
                     this.annotationToolIcons.Clear();
                 }
             }
@@ -62,7 +62,7 @@ namespace Neurocle.WinForms
             this.imageHeader = new Panel();
             this.imageControls = new FlowLayoutPanel();
             this.imageFooter = new FlowLayoutPanel();
-            this.annotationFooter = new Panel();
+            this.annotationFooter = new FlowLayoutPanel();
             this.annotationPage = new TabPage(Strings.AnnotationPage);
             this.annotationHeader = new FlowLayoutPanel();
             this.annotationSets = new ComboBox();
@@ -71,20 +71,20 @@ namespace Neurocle.WinForms
             this.annotationClasses = new FlowLayoutPanel();
             this.annotationTools = new FlowLayoutPanel();
             this.annotationToolTips = new ToolTip(this.components);
-            this.newSet = new Button();
-            this.renameSet = new Button();
-            this.deleteSet = new Button();
-            this.importAnnotationButton = new Button();
-            this.addClass = new Button();
-            this.obdSelect = new Button();
-            this.obdRectangle = new Button();
-            this.segRectangle = new Button();
-            this.segEllipse = new Button();
-            this.segPolygon = new Button();
-            this.segBrush = new Button();
-            this.segLine = new Button();
-            this.segEraser = new Button();
-            this.segSelect = new Button();
+            this.newSet = new ThemeButton();
+            this.renameSet = new ThemeButton();
+            this.deleteSet = new ThemeButton();
+            this.importAnnotationButton = new ThemeButton();
+            this.addClass = new ThemeButton();
+            this.obdSelect = new ThemeButton();
+            this.obdRectangle = new ThemeButton();
+            this.segRectangle = new ThemeButton();
+            this.segEllipse = new ThemeButton();
+            this.segPolygon = new ThemeButton();
+            this.segBrush = new ThemeButton();
+            this.segLine = new ThemeButton();
+            this.segEraser = new ThemeButton();
+            this.segSelect = new ThemeButton();
             this.segWidths = new TableLayoutPanel();
             this.segWidthLabel = new Label();
             this.segStrokeWidth = new NumericUpDown();
@@ -92,8 +92,8 @@ namespace Neurocle.WinForms
             this.annotationOpacity = new TrackBar();
             this.annotationOpacityValue = new NumericUpDown();
             this.segOpacityLabel = new Label();
-            this.showAnnotations = new CheckBox();
-            this.fit = new Button();
+            this.showAnnotations = new ThemeButton();
+            this.fit = new ThemeButton();
             this.zoom = new ComboBox();
             this.imageFit = new ThemeButton();
             this.importImagesButton = new ThemeButton();
@@ -214,6 +214,9 @@ namespace Neurocle.WinForms
             this.imageFooter.Controls.AddRange(new Control[] { this.imageFit, this.imageZoom, this.imageZoomText });
             this.annotationFooter.Dock = DockStyle.Bottom;
             this.annotationFooter.Height = 43;
+            this.annotationFooter.Padding = new Padding(4, 3, 4, 0);
+            this.annotationFooter.FlowDirection = FlowDirection.RightToLeft;
+            this.annotationFooter.WrapContents = false;
             this.annotationFooter.Name = "annotationFooter";
             this.imagesPage.Controls.Add(this.imageCanvasHost);
             this.imagesPage.Controls.Add(this.imageFooter);
@@ -232,16 +235,16 @@ namespace Neurocle.WinForms
             this.datasetAnnotationSets.DropDownStyle = ComboBoxStyle.DropDownList;
             this.datasetAnnotationSets.Name = "datasetAnnotationSets";
             this.datasetAnnotationSets.Width = 180;
-            this.newSet.AutoSize = true;
+            this.newSet.Size = new Size(128, 32);
             this.newSet.Name = "newSet";
             this.newSet.Text = Strings.NewAnnotationSet;
-            this.renameSet.AutoSize = true;
+            this.renameSet.Size = new Size(145, 32);
             this.renameSet.Name = "renameSet";
             this.renameSet.Text = Strings.RenameAnnotationSet;
-            this.deleteSet.AutoSize = true;
+            this.deleteSet.Size = new Size(128, 32);
             this.deleteSet.Name = "deleteSet";
             this.deleteSet.Text = Strings.DeleteAnnotationSet;
-            this.importAnnotationButton.AutoSize = true;
+            this.importAnnotationButton.Size = new Size(150, 32);
             this.importAnnotationButton.Enabled = false;
             this.importAnnotationButton.Name = "importAnnotationButton";
             this.importAnnotationButton.Text = Strings.ImportAnnotationJson;
@@ -264,10 +267,9 @@ namespace Neurocle.WinForms
             this.segOpacityLabel.Margin = new Padding(8, 6, 0, 0);
             this.segOpacityLabel.Name = "segOpacityLabel";
             this.segOpacityLabel.Text = Strings.SegOpacity;
-            this.showAnnotations.AutoSize = true;
+            this.showAnnotations.Size = new Size(34, 30);
             this.showAnnotations.Name = "showAnnotations";
-            this.showAnnotations.Text = Strings.ShowAnnotations;
-            this.showAnnotations.Checked = true;
+            this.showAnnotations.AccessibleName = Strings.ShowAnnotations;
             this.segWidths.AutoSize = true;
             this.segWidths.ColumnCount = 3;
             this.segWidths.RowCount = 1;
@@ -295,7 +297,7 @@ namespace Neurocle.WinForms
             this.segWidths.Controls.Add(this.segWidthLabel, 0, 0);
             this.segWidths.Controls.Add(this.segStrokeWidth, 1, 0);
             this.segWidths.Controls.Add(this.segStrokeWidthSlider, 2, 0);
-            this.fit.AutoSize = true;
+            this.fit.Size = new Size(111, 30);
             this.fit.Name = "fit";
             this.fit.Text = Strings.FitToWindow;
             this.zoom.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -308,7 +310,8 @@ namespace Neurocle.WinForms
             this.annotationZoomText.AutoSize = true;
             this.annotationZoomText.Name = "annotationZoomText";
             this.annotationZoomText.Margin = new Padding(8, 6, 0, 0);
-            this.annotationHeader.Controls.AddRange(new Control[] { this.annotationSets, this.newSet, this.renameSet, this.deleteSet, this.importAnnotationButton, this.segOpacityLabel, this.annotationOpacity, this.annotationOpacityValue, this.showAnnotations, this.segWidths, this.fit, this.zoom, this.annotationZoomText });
+            this.annotationHeader.Controls.AddRange(new Control[] { this.annotationSets, this.newSet, this.renameSet, this.deleteSet, this.importAnnotationButton, this.segOpacityLabel, this.annotationOpacity, this.annotationOpacityValue, this.segWidths });
+            this.annotationFooter.Controls.AddRange(new Control[] { this.fit, this.zoom, this.annotationZoomText, this.showAnnotations });
             this.annotationSidebar.Dock = DockStyle.Right;
             this.annotationSidebar.Width = 180;
             this.annotationSidebar.Name = "annotationSidebar";
@@ -317,9 +320,12 @@ namespace Neurocle.WinForms
             this.annotationClasses.FlowDirection = FlowDirection.TopDown;
             this.annotationClasses.WrapContents = false;
             this.annotationClasses.Name = "annotationClasses";
-            this.annotationTools.Dock = DockStyle.Top;
-            this.annotationTools.AutoSize = true;
-            this.annotationTools.WrapContents = true;
+            this.annotationTools.Dock = DockStyle.Right;
+            this.annotationTools.Width = 56;
+            this.annotationTools.AutoScroll = true;
+            this.annotationTools.Padding = new Padding(3, 0, 0, 0);
+            this.annotationTools.FlowDirection = FlowDirection.TopDown;
+            this.annotationTools.WrapContents = false;
             this.annotationTools.Name = "annotationTools";
             this.obdSelect.Name = "obdSelect";
             this.obdSelect.Text = "選取 V";
@@ -341,14 +347,15 @@ namespace Neurocle.WinForms
             this.segEraser.Text = "橡皮擦 E";
             this.annotationTools.Controls.AddRange(new Control[] { this.obdSelect, this.obdRectangle, this.segSelect, this.segRectangle, this.segEllipse, this.segPolygon, this.segBrush, this.segLine, this.segEraser });
             this.addClass.Dock = DockStyle.Top;
+            this.addClass.Height = 32;
             this.addClass.Name = "addClass";
             this.addClass.Text = Strings.AddAnnotationClass;
             this.annotationSidebar.Controls.Add(this.annotationClasses);
-            this.annotationSidebar.Controls.Add(this.annotationTools);
             this.annotationSidebar.Controls.Add(this.addClass);
             this.annotationPage.Controls.Add(this.annotationCanvasHost);
-            this.annotationPage.Controls.Add(this.annotationFooter);
+            this.annotationPage.Controls.Add(this.annotationTools);
             this.annotationPage.Controls.Add(this.annotationSidebar);
+            this.annotationPage.Controls.Add(this.annotationFooter);
             this.annotationPage.Controls.Add(this.annotationHeader);
 
             this.datasetHeader.AutoSize = true;
@@ -412,7 +419,7 @@ namespace Neurocle.WinForms
             this.segStrokeWidthSlider.ValueChanged += new System.EventHandler(this.SegStrokeWidthSlider_ValueChanged);
             this.annotationOpacity.ValueChanged += new System.EventHandler(this.AnnotationOpacity_ValueChanged);
             this.annotationOpacityValue.ValueChanged += new System.EventHandler(this.AnnotationOpacityValue_ValueChanged);
-            this.showAnnotations.CheckedChanged += new System.EventHandler(this.ShowAnnotations_CheckedChanged);
+            this.showAnnotations.Click += new System.EventHandler(this.ShowAnnotations_Click);
             this.fit.Click += new System.EventHandler(this.Fit_Click);
             this.imageFit.Click += new System.EventHandler(this.ImageFit_Click);
             this.zoom.SelectedIndexChanged += new System.EventHandler(this.Zoom_SelectedIndexChanged);
@@ -421,7 +428,6 @@ namespace Neurocle.WinForms
             this.exportSelected.Click += new System.EventHandler(this.ExportSelected_Click);
             this.exportAll.Click += new System.EventHandler(this.ExportAll_Click);
             this.pages.SelectedIndexChanged += new System.EventHandler(this.Pages_SelectedIndexChanged);
-            this.imageBrowser.Resize += new System.EventHandler(this.ImageBrowser_Resize);
             this.annotationPage.Resize += new System.EventHandler(this.AnnotationPage_Resize);
             this.annotationHeader.SizeChanged += new System.EventHandler(this.AnnotationHeader_SizeChanged);
             this.FormClosing += new FormClosingEventHandler(this.MainForm_FormClosing);

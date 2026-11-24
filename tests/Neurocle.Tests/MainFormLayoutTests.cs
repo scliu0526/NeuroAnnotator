@@ -23,6 +23,109 @@ namespace Neurocle.Tests
     public class MainFormLayoutTests
     {
         [STATestMethod]
+        public void Annotation_workspace_keeps_vertical_tools_and_footer_geometry_across_themes()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var store = ProjectStore.Create(Path.Combine(directory, "inspection.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    AnnotationSet cla = store.CreateAnnotationSet("Classes", AnnotationSetType.Cla);
+                    AnnotationSet obd = store.CreateAnnotationSet("Objects", AnnotationSetType.Obd);
+                    AnnotationSet seg = store.CreateAnnotationSet("Regions", AnnotationSetType.Seg);
+                    string source = Path.Combine(directory, "inspection.png");
+                    CreateSolidImage(source, Color.SteelBlue, 100);
+                    ProjectImage image = store.ImportFiles(new[] { source }).Single();
+                    store.SetClaClass(cla.Id, image.Id, store.GetClasses(cla.Id).Single().Id);
+                    store.AddObdAnnotation(obd.Id, image.Id, store.GetClasses(obd.Id).Single().Id, 10, 10, 30, 30);
+                    store.AddSegRegion(seg.Id, image.Id, store.GetClasses(seg.Id).Single().Id, SegRegionType.Rect, 20, 20, 30, 30);
+                    form.WindowState = FormWindowState.Normal;
+                    form.ClientSize = new Size(1440, 860);
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    var pages = form.Controls.OfType<TabControl>().Single();
+                    pages.SelectedIndex = 1;
+                    form.ImageBrowser.SelectImages(new[] { image.Id });
+                    WaitForImage(form.AnnotationCanvas, Path.Combine(store.ImagesDirectory, image.ManagedFileName));
+                    ComboBox sets = Field<ComboBox>(form, "annotationSets");
+                    FlowLayoutPanel tools = Field<FlowLayoutPanel>(form, "annotationTools");
+                    Control classPanel = Field<Control>(form, "annotationSidebar");
+                    Control canvasHost = CanvasHost(form.AnnotationCanvas);
+                    Control footer = Field<Control>(form, "annotationFooter");
+                    ThemeButton eye = Field<ThemeButton>(form, "showAnnotations");
+                    ThemeButton fit = Field<ThemeButton>(form, "fit");
+                    Assert.AreEqual(Field<ThemeButton>(form, "imageFit").Glyph, fit.Glyph);
+                    Assert.AreSame(Field<ThemeButton>(form, "obdSelect").Image, Field<ThemeButton>(form, "segSelect").Image);
+                    Assert.AreSame(Field<ThemeButton>(form, "obdRectangle").Image, Field<ThemeButton>(form, "segRectangle").Image);
+                    Assert.AreSame(footer, eye.Parent);
+                    Assert.IsTrue(canvasHost.Bottom <= footer.Top);
+
+                    sets.SelectedItem = AnnotationSet(sets, cla.Id);
+                    Assert.IsFalse(tools.Visible);
+                    Assert.AreEqual(classPanel.Left, canvasHost.Right);
+                    sets.SelectedItem = AnnotationSet(sets, obd.Id);
+                    Assert.IsTrue(tools.Visible);
+                    CollectionAssert.AreEqual(new[] { "obdSelect", "obdRectangle" }, tools.Controls.Cast<Control>().Select(control => control.Name).ToArray());
+                    sets.SelectedItem = AnnotationSet(sets, seg.Id);
+                    CollectionAssert.AreEqual(new[] { "segSelect", "segRectangle", "segEllipse", "segPolygon", "segBrush", "segLine", "segEraser" },
+                        tools.Controls.Cast<Control>().Select(control => control.Name).ToArray());
+                    Assert.AreEqual(canvasHost.Right, tools.Left);
+                    Assert.AreEqual(tools.Right, classPanel.Left);
+                    Assert.AreEqual(1, tools.Controls.Cast<Control>().Select(control => control.Left).Distinct().Count());
+                    ThemeButton activeTool = tools.Controls.OfType<ThemeButton>().Single(button => button.Primary);
+                    Invoke(activeTool, "OnMouseEnter", EventArgs.Empty);
+                    AssertActiveToolBorder(activeTool);
+                    Invoke(activeTool, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 5, 5, 0));
+                    AssertActiveToolBorder(activeTool);
+                    Invoke(activeTool, "OnMouseLeave", EventArgs.Empty);
+
+                    Button settings = Field<Button>(form, "appearanceSettingsButton");
+                    foreach (AnnotationSet set in new[] { cla, obd, seg })
+                    {
+                        sets.SelectedItem = AnnotationSet(sets, set.Id);
+                        Control[] workspace = Descendants<Control>(pages.TabPages[1]).ToArray();
+                        Rectangle[] baseline = workspace.Select(control => control.Bounds).ToArray();
+                        UiGlyph[] glyphs = workspace.OfType<ThemeButton>().Select(button => button.Glyph).ToArray();
+                        Image[] toolIcons = tools.Controls.OfType<ThemeButton>().Select(button => button.Image).ToArray();
+                        var columns = Field<ListView>(form.ImageBrowser, "list").Columns.Cast<ColumnHeader>().ToArray();
+                        var columnLayout = columns.Select(column => (column.Width, column.TextAlign, column.DisplayIndex)).ToArray();
+                        foreach (UiTheme theme in new[] { UiTheme.MistWhiteBlue, UiTheme.HighContrast, UiTheme.GraphiteBlue })
+                        {
+                            SelectAppearance(form, settings, theme.Key, true, form.BackColor);
+                            Assert.AreEqual(theme.Input, form.AnnotationCanvas.BackColor);
+                            CollectionAssert.AreEqual(baseline, workspace.Select(control => control.Bounds).ToArray());
+                            CollectionAssert.AreEqual(glyphs, workspace.OfType<ThemeButton>().Select(button => button.Glyph).ToArray());
+                            CollectionAssert.AreEqual(toolIcons, tools.Controls.OfType<ThemeButton>().Select(button => button.Image).ToArray());
+                            CollectionAssert.AreEqual(columnLayout, columns.Select(column => (column.Width, column.TextAlign, column.DisplayIndex)).ToArray());
+                        }
+                    }
+                    form.ClientSize = new Size(640, 360);
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.IsTrue(canvasHost.Width > 0);
+                    AssertControlsAreUsable(footer.Controls.Cast<Control>(), footer);
+                    Assert.AreEqual(canvasHost.Right, tools.Left);
+                    Assert.AreEqual(tools.Right, classPanel.Left);
+                    Assert.IsTrue(classPanel.Right <= pages.TabPages[1].ClientSize.Width);
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void AssertActiveToolBorder(ThemeButton button)
+        {
+            using (var bitmap = new Bitmap(button.Width, button.Height))
+            {
+                button.DrawToBitmap(bitmap, button.ClientRectangle);
+                Assert.AreEqual(UiTheme.GraphiteBlue.Focus.ToArgb(), bitmap.GetPixel(0, button.Height / 2).ToArgb());
+            }
+        }
+
+        [STATestMethod]
         public void Annotation_tool_icons_remain_valid_until_their_buttons_are_disposed()
         {
             using (var form = new MainForm(new ProjectLifecycle()))
@@ -1877,7 +1980,7 @@ namespace Neurocle.Tests
                     FlowLayoutPanel tools = Field<FlowLayoutPanel>(form, "annotationTools");
                     Control[] obdTools = tools.Controls.Cast<Control>().ToArray();
                     CollectionAssert.AreEquivalent(new[] { "obdSelect", "obdRectangle" }, obdTools.Select(control => control.Name).ToArray());
-                    AssertControlsAreUsable(obdTools, sidebar);
+                    AssertControlsAreUsable(obdTools, tools);
                     ((Button)obdTools.Single(control => control.Name == "obdRectangle")).PerformClick();
                     Assert.IsFalse(form.AnnotationCanvas.ObdSelectMode);
 
@@ -1886,9 +1989,9 @@ namespace Neurocle.Tests
                     Control[] segTools = tools.Controls.Cast<Control>().ToArray();
                     FlowLayoutPanel classes = Field<FlowLayoutPanel>(form, "annotationClasses");
                     CollectionAssert.AreEquivalent(new[] { "segSelect", "segRectangle", "segEllipse", "segPolygon", "segBrush", "segLine", "segEraser" }, segTools.Select(control => control.Name).ToArray());
-                    Assert.IsFalse(tools.AutoScroll, "Annotation tools must wrap without their own scrollbars.");
+                    Assert.IsFalse(tools.VerticalScroll.Visible, "A full-height toolbar must fit without a scrollbar.");
                     Assert.IsFalse(classes.AutoScroll, "Class labels must be shown without their own scrollbars.");
-                    AssertControlsAreUsable(segTools, sidebar);
+                    AssertControlsAreUsable(segTools, tools);
                     AssertControlsAreUsable(classes.Controls.Cast<Control>(), classes);
                     AssertControlsAreUsable(new Control[] { Field<TrackBar>(form, "annotationOpacity") }, annotationHeader);
                     AssertControlsAreUsable(Descendants<TrackBar>(annotationHeader), annotationHeader);
@@ -1920,11 +2023,14 @@ namespace Neurocle.Tests
                     TabPage annotations = form.Controls.OfType<TabControl>().Single().TabPages[1];
                     Control sidebar = Field<Control>(form, "annotationSidebar");
                     ImageBrowserControl imageBrowser = Field<ImageBrowserControl>(form, "imageBrowser");
+                    Control footer = Field<Control>(form, "annotationFooter");
                     FlowLayoutPanel header = annotations.Controls.OfType<FlowLayoutPanel>().Single(panel => panel.Dock == DockStyle.Top);
 
                     Assert.AreEqual(500, imageBrowser.Width, "Image browser width must stay in device pixels at {0:P0} DPI.", scale);
                     Assert.IsTrue(header.Bottom <= annotations.ClientSize.Height, "Header exceeds page height at {0:P0} DPI.", scale);
                     Assert.IsTrue(sidebar.Right <= annotations.ClientSize.Width, "Sidebar exceeds page width at {0:P0} DPI.", scale);
+                    foreach (Control command in footer.Controls)
+                        Assert.IsTrue(footer.ClientRectangle.Contains(command.Bounds), "{0} is clipped at {1:P0} DPI.", command.Name, scale);
                     Assert.IsTrue(CanvasHost(form.AnnotationCanvas).Top >= header.Bottom, "Canvas overlaps header at {0:P0} DPI.", scale);
                     Assert.IsTrue(CanvasHost(form.AnnotationCanvas).Right <= sidebar.Left,
                         "Canvas overlaps sidebar at {0:P0} DPI (image browser width {1}, canvas right {2}, sidebar left {3}, page width {4}).",
@@ -2090,7 +2196,7 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
-        public void Annotation_visibility_checkbox_and_bracket_shortcut_sync_across_images_and_sets_and_reset_on_project_open()
+        public void Annotation_visibility_eye_and_bracket_shortcut_sync_across_images_and_sets_and_reset_on_project_open()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
             string projectPath = Path.Combine(directory, "project.neurocle");
@@ -2129,30 +2235,31 @@ namespace Neurocle.Tests
                     Invoke(form, "ApplyImageSelection", new ImageSelectedEventArgs(images[0], Path.Combine(activeStore.ImagesDirectory, images[0].ManagedFileName)));
                     WaitForImage(form.ImageCanvas, Path.Combine(activeStore.ImagesDirectory, images[0].ManagedFileName));
                     WaitForImage(form.AnnotationCanvas, Path.Combine(activeStore.ImagesDirectory, images[0].ManagedFileName));
-                    CheckBox showAnnotations = Field<CheckBox>(form, "showAnnotations");
-                    Assert.IsTrue(showAnnotations.Checked);
+                    ThemeButton showAnnotations = Field<ThemeButton>(form, "showAnnotations");
+                    Assert.AreEqual(UiGlyph.Eye, showAnnotations.Glyph);
                     Assert.IsTrue(form.AnnotationCanvas.AnnotationsVisible);
 
-                    showAnnotations.Checked = false;
+                    showAnnotations.PerformClick();
+                    Assert.AreEqual(UiGlyph.EyeOff, showAnnotations.Glyph);
                     Assert.IsFalse(form.AnnotationCanvas.AnnotationsVisible);
                     Assert.IsFalse(form.ImageCanvas.AnnotationsVisible);
                     TextBox search = Field<TextBox>(form.ImageBrowser, "search");
                     search.Focus();
                     RaiseKey(form, new KeyEventArgs(Keys.OemOpenBrackets));
-                    Assert.IsFalse(showAnnotations.Checked, "The shortcut should not intercept a text input.");
+                    Assert.AreEqual(UiGlyph.EyeOff, showAnnotations.Glyph, "The shortcut should not intercept a text input.");
                     showAnnotations.Focus();
                     RaiseKey(form, new KeyEventArgs(Keys.OemOpenBrackets));
-                    Assert.IsTrue(showAnnotations.Checked);
+                    Assert.AreEqual(UiGlyph.Eye, showAnnotations.Glyph);
                     Assert.IsTrue(form.AnnotationCanvas.AnnotationsVisible);
-                    showAnnotations.Checked = false;
+                    showAnnotations.PerformClick();
 
                     Invoke(form, "ApplyImageSelection", new ImageSelectedEventArgs(images[1], Path.Combine(activeStore.ImagesDirectory, images[1].ManagedFileName)));
                     WaitForImage(form.ImageCanvas, Path.Combine(activeStore.ImagesDirectory, images[1].ManagedFileName));
                     WaitForImage(form.AnnotationCanvas, Path.Combine(activeStore.ImagesDirectory, images[1].ManagedFileName));
-                    Assert.IsFalse(showAnnotations.Checked, "Changing images should preserve the display toggle.");
+                    Assert.AreEqual(UiGlyph.EyeOff, showAnnotations.Glyph, "Changing images should preserve the display toggle.");
                     ComboBox sets = Field<ComboBox>(form, "annotationSets");
                     sets.SelectedItem = AnnotationSet(sets, secondSet.Id);
-                    Assert.IsFalse(showAnnotations.Checked, "Changing annotation sets should preserve the display toggle.");
+                    Assert.AreEqual(UiGlyph.EyeOff, showAnnotations.Glyph, "Changing annotation sets should preserve the display toggle.");
                     activeStore.ExportAnnotationJson(firstSet.Id, afterExport);
                     string beforeJson = Regex.Replace(File.ReadAllText(beforeExport), "\"time\":\"[^\"]+\"", "\"time\":\"\"");
                     string afterJson = Regex.Replace(File.ReadAllText(afterExport), "\"time\":\"[^\"]+\"", "\"time\":\"\"");
@@ -2164,7 +2271,7 @@ namespace Neurocle.Tests
 
                     replacement = ProjectStore.Create(nextProjectPath);
                     Invoke(form, "ReplaceProject", replacement);
-                    Assert.IsTrue(showAnnotations.Checked, "Opening another project should restore the default visible state.");
+                    Assert.AreEqual(UiGlyph.Eye, showAnnotations.Glyph, "Opening another project should restore the default visible state.");
                     Assert.IsTrue(form.AnnotationCanvas.AnnotationsVisible);
                     form.Close();
                 }
@@ -6307,15 +6414,12 @@ namespace Neurocle.Tests
 
         private static void AssertToolButtonIsActive(Button button)
         {
-            Assert.AreEqual(SystemColors.GradientActiveCaption.ToArgb(), button.BackColor.ToArgb());
-            Assert.AreEqual(2, button.FlatAppearance.BorderSize);
-            Assert.AreEqual(SystemColors.Highlight.ToArgb(), button.FlatAppearance.BorderColor.ToArgb());
+            Assert.IsTrue(((ThemeButton)button).Primary);
         }
 
         private static void AssertToolButtonIsInactive(Button button)
         {
-            Assert.AreEqual(SystemColors.Control.ToArgb(), button.BackColor.ToArgb());
-            Assert.AreEqual(1, button.FlatAppearance.BorderSize);
+            Assert.IsFalse(((ThemeButton)button).Primary);
         }
 
         private static void CreateSolidImage(string path, Color color, int size = 10)
