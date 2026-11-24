@@ -477,6 +477,132 @@ namespace Neurocle.Tests
             Assert.AreEqual(hasAnnotation ? 1 : 0, count);
         }
 
+        [STATestMethod]
+        public void Split_buttons_are_enabled_only_with_available_images_in_their_scope()
+        {
+            using (var form = new Form())
+            using (var assignments = new DatasetAssignmentControl())
+            {
+                form.ClientSize = new Size(1200, 650);
+                assignments.Dock = DockStyle.Fill;
+                form.Controls.Add(assignments);
+                form.Show();
+                ListView list = Field<ListView>(assignments, "list");
+                Button selected = Field<Button>(assignments, "splitSelectedButton");
+                Button all = Field<Button>(assignments, "splitAllButton");
+                Assert.IsFalse(selected.Enabled);
+                Assert.IsFalse(all.Enabled);
+
+                var missing = new ProjectImage("missing", "missing.png", "missing.png", "missing", 10, 10, 1, true);
+                var available = new ProjectImage("available", "available.png", "available.png", "available", 10, 10, 2);
+                var missingRow = new DatasetRow(missing, new DatasetAssignment("set", missing.Id, DatasetAssignmentStatus.Unassigned, false), new string[0], 0);
+                var availableRow = new DatasetRow(available, new DatasetAssignment("set", available.Id, DatasetAssignmentStatus.Unassigned, false), new string[0], 0);
+                assignments.LoadRows(new[] { missingRow });
+                list.SelectedIndices.Add(0);
+                Assert.IsFalse(selected.Enabled);
+                Assert.IsFalse(all.Enabled);
+
+                assignments.LoadRows(new[] { missingRow, availableRow });
+                Assert.IsFalse(selected.Enabled);
+                Assert.IsTrue(all.Enabled);
+                list.SelectedIndices.Add(1);
+                Assert.IsTrue(selected.Enabled);
+                Field<TextBox>(assignments, "fileNameSearch").Text = "no-match";
+                Assert.AreEqual(0, list.VirtualListSize);
+                Assert.IsFalse(selected.Enabled);
+                Assert.IsTrue(all.Enabled);
+            }
+        }
+
+        [STATestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Random_split_respects_scope_cancel_and_refreshes_both_lists(bool splitAll)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                Color[] colors = { Color.Red, Color.Blue, Color.Green, Color.Yellow, Color.Orange, Color.Purple };
+                string[] paths = colors.Select((color, index) =>
+                {
+                    string path = Path.Combine(directory, $"image-{index}.png");
+                    CreateSolidImage(path, color);
+                    return path;
+                }).ToArray();
+                using (var store = ProjectStore.Create(Path.Combine(directory, "project.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    ProjectImage[] images = store.ImportFiles(paths).ToArray();
+                    AnnotationSet set = store.CreateAnnotationSet("inspection", AnnotationSetType.Cla);
+                    string classId = store.GetClasses(set.Id).Single().Id;
+                    store.SetClaClass(set.Id, images[0].Id, classId);
+                    store.SetRetest(set.Id, new[] { images[0].Id }, true);
+                    store.SetDatasetAssignments(set.Id, new[] { images[2].Id }, DatasetAssignmentStatus.NotUsed);
+                    File.Delete(Path.Combine(store.ImagesDirectory, images[2].ManagedFileName));
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    Field<TabControl>(form, "pages").SelectedTab = Field<TabPage>(form, "datasetPage");
+                    ListView list = Field<ListView>(form.DatasetAssignments, "list");
+                    if (splitAll)
+                    {
+                        Field<TextBox>(form.DatasetAssignments, "fileNameSearch").Text = "no-match";
+                        Assert.AreEqual(0, list.VirtualListSize);
+                    }
+                    else
+                    {
+                        for (int index = 0; index < 3; index++) list.SelectedIndices.Add(index);
+                    }
+                    Field<NumericUpDown>(form.DatasetAssignments, "trainPercent").Value = 60;
+                    Button split = Field<Button>(form.DatasetAssignments, splitAll ? "splitAllButton" : "splitSelectedButton");
+                    Assert.IsTrue(split.Enabled);
+                    string title = splitAll ? Strings.DatasetSplitAll : Strings.DatasetSplitSelected;
+                    int eligibleCount = splitAll ? 5 : 2;
+                    string expectedPrompt = string.Format(splitAll ? Strings.DatasetSplitAllConfirm : Strings.DatasetSplitSelectedConfirm, eligibleCount);
+
+                    var canceled = AnswerNativeDialogs(split.PerformClick, new[] { DialogResult.Cancel }).Single();
+                    Assert.AreEqual(title, canceled.Caption);
+                    StringAssert.Contains(canceled.Text, expectedPrompt);
+                    Assert.AreEqual(5, store.GetDatasetAssignments(set.Id).Count(value => value.Status == DatasetAssignmentStatus.Unassigned));
+
+                    DatasetAssignmentStatus?[] browserAtWarning = null;
+                    DatasetAssignmentStatus[] datasetAtWarning = null;
+                    var accepted = AnswerNativeDialogs(split.PerformClick, new[] { DialogResult.OK, DialogResult.None }, index =>
+                    {
+                        if (index != 1) return;
+                        browserAtWarning = form.ImageBrowser.Rows.Select(row => row.DatasetStatus).ToArray();
+                        datasetAtWarning = form.DatasetAssignments.Rows.Select(row => row.Assignment.Status).ToArray();
+                    });
+                    Assert.AreEqual(title, accepted[0].Caption);
+                    Assert.AreEqual(Strings.DatasetSplitWarning, accepted[1].Caption);
+                    StringAssert.Contains(accepted[1].Text, Strings.DatasetSplitCannotMeet);
+                    var assignments = store.GetDatasetAssignments(set.Id).ToDictionary(row => row.ImageId, StringComparer.Ordinal);
+                    Assert.AreEqual(splitAll ? 2 : 0, assignments.Values.Count(row => row.Status == DatasetAssignmentStatus.Train));
+                    Assert.AreEqual(splitAll ? 3 : 2, assignments.Values.Count(row => row.Status == DatasetAssignmentStatus.Test));
+                    Assert.AreEqual(DatasetAssignmentStatus.NotUsed, assignments[images[2].Id].Status);
+                    Assert.IsTrue(assignments[images[0].Id].Retest);
+                    Assert.AreEqual(classId, store.GetClaClassId(set.Id, images[0].Id));
+                    CollectionAssert.AreEqual(images.Select(image => (DatasetAssignmentStatus?)assignments[image.Id].Status).ToArray(), browserAtWarning);
+                    CollectionAssert.AreEqual(images.Select(image => assignments[image.Id].Status).ToArray(), datasetAtWarning);
+                    foreach (ImageListRow row in form.ImageBrowser.Rows)
+                        Assert.AreEqual(assignments[row.Image.Id].Status, row.DatasetStatus);
+                    foreach (DatasetRow row in form.DatasetAssignments.Rows)
+                        Assert.AreEqual(assignments[row.Image.Id].Status, row.Assignment.Status);
+                    if (splitAll) Assert.AreEqual(0, list.VirtualListSize);
+                    else
+                    {
+                        Assert.AreEqual(Strings.DatasetTest, list.Items[0].SubItems[2].Text);
+                        Assert.AreEqual(Strings.DatasetTest, list.Items[1].SubItems[2].Text);
+                        Assert.AreEqual(Strings.DatasetUnassigned, list.Items[3].SubItems[2].Text);
+                    }
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
         private static ToolStripMenuItem OpenClearMenuItem(ListView browser, string commandName, int count)
         {
             Rectangle bounds = browser.GetItemRect(0);
@@ -492,8 +618,15 @@ namespace Neurocle.Tests
 
         private static (string Caption, string Text) AnswerNativeConfirmation(ToolStripMenuItem item, bool confirm)
         {
-            (string Caption, string Text) prompt = default;
+            return AnswerNativeDialogs(item.PerformClick, new[] { confirm ? DialogResult.OK : DialogResult.Cancel }).Single();
+        }
+
+        private static IReadOnlyList<(string Caption, string Text)> AnswerNativeDialogs(Action command, DialogResult[] answers, Action<int> inspect = null)
+        {
+            var prompts = new List<(string Caption, string Text)>();
+            var handledWindows = new HashSet<IntPtr>();
             string unexpectedDialog = null;
+            Exception inspectionFailure = null;
             using (var timer = new System.Windows.Forms.Timer { Interval = 20 })
             {
                 timer.Tick += (sender, args) =>
@@ -502,35 +635,43 @@ namespace Neurocle.Tests
                     {
                         var windowClass = new StringBuilder(32);
                         GetClassName(window, windowClass, windowClass.Capacity);
-                        if (windowClass.ToString() != "#32770") return true;
-                        if (prompt.Caption == null)
+                        if (windowClass.ToString() != "#32770" || !IsWindowVisible(window) || !handledWindows.Add(window)) return true;
+                        const int closeMessage = 0x0010;
+                        if (prompts.Count < answers.Length)
                         {
                             var details = new List<string>();
                             IntPtr label = IntPtr.Zero;
                             while ((label = FindWindowEx(window, label, "Static", null)) != IntPtr.Zero)
                                 details.Add(WindowText(label));
-                            prompt = (WindowText(window), string.Join(Environment.NewLine, details));
-                            int buttonId = confirm ? (int)DialogResult.OK : (int)DialogResult.Cancel;
+                            int index = prompts.Count;
+                            int buttonId = (int)answers[index];
+                            prompts.Add((WindowText(window), string.Join(Environment.NewLine, details)));
+                            try { inspect?.Invoke(index); }
+                            catch (Exception exception) { inspectionFailure = exception; }
+                            if (buttonId == (int)DialogResult.None)
+                            {
+                                if (PostNativeMessage(window, closeMessage, IntPtr.Zero, IntPtr.Zero)) return false;
+                            }
                             IntPtr button = GetDlgItem(window, buttonId);
                             if (button != IntPtr.Zero)
                             {
                                 const int commandMessage = 0x0111;
-                                SendNativeMessage(window, commandMessage, new IntPtr(buttonId), button);
-                                return false;
+                                if (PostNativeMessage(window, commandMessage, new IntPtr(buttonId), button)) return false;
                             }
                         }
                         unexpectedDialog = WindowText(window);
-                        const int closeMessage = 0x0010;
                         SendNativeMessage(window, closeMessage, IntPtr.Zero, IntPtr.Zero);
                         return false;
                     }, IntPtr.Zero);
                 };
                 timer.Start();
-                item.PerformClick();
+                command();
             }
-            Assert.IsNotNull(prompt.Caption, "A native confirmation dialog must open.");
-            Assert.IsNull(unexpectedDialog, "Unexpected native dialog or missing confirmation button.");
-            return prompt;
+            Assert.AreEqual(answers.Length, prompts.Count, "All expected native dialogs must open.");
+            Assert.IsNull(unexpectedDialog, "Unexpected native dialog or missing confirmation button: " + unexpectedDialog
+                + ". Captured: " + string.Join(", ", prompts.Select(prompt => prompt.Caption)));
+            if (inspectionFailure != null) throw inspectionFailure;
+            return prompts;
         }
 
         private static string WindowText(IntPtr window)
@@ -562,6 +703,12 @@ namespace Neurocle.Tests
 
         [DllImport("user32.dll", EntryPoint = "SendMessageW")]
         private static extern IntPtr SendNativeMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+        private static extern bool PostNativeMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
         [TestMethod]
         public void Undo_refreshes_dataset_annotation_counts_for_the_selected_set()

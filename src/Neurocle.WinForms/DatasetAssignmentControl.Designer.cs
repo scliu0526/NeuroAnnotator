@@ -248,6 +248,7 @@ namespace Neurocle.WinForms
             this.splitSelectedButton.Click += new System.EventHandler(this.SplitSelectedButton_Click);
             // splitAllButton
             this.splitAllButton.AutoSize = true;
+            this.splitAllButton.Enabled = false;
             this.splitAllButton.Name = "splitAllButton";
             this.splitAllButton.TabIndex = 10;
             this.splitAllButton.Text = Strings.DatasetSplitAll;

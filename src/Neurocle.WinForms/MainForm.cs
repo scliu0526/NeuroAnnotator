@@ -1621,7 +1621,7 @@ namespace Neurocle.WinForms
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null) return;
             DatasetSplitPlan plan = project.AutoSplitDataset(selected.Id, trainPercent, imageIds);
-            RefreshDatasetAssignments();
+            RefreshDatasetViews();
             if (plan.Warnings.Count > 0) MessageBox.Show(Strings.DatasetSplitCannotMeet, Strings.DatasetSplitWarning, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 

@@ -19,6 +19,7 @@ namespace Neurocle.WinForms
         private readonly List<DatasetRow> visibleRows = new List<DatasetRow>();
         private string classFilterAnnotationSetId;
         private bool updatingClassFilter;
+        private bool restoringSelection;
         private IReadOnlyList<string> contextImageIds = new string[0];
 
         /// <summary>
@@ -67,7 +68,10 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">選取項目變更的清單。</param>
         /// <param name="args">選取項目變更事件資料。</param>
-        private void List_SelectedIndexChanged(object sender, EventArgs args) { UpdateSplitButtons(); }
+        private void List_SelectedIndexChanged(object sender, EventArgs args)
+        {
+            if (!restoringSelection) UpdateSplitButtons();
+        }
 
         /// <summary>
         /// Shift 點選完成後，以最終選取集合更新切分所選按鈕。
@@ -116,9 +120,10 @@ namespace Neurocle.WinForms
         /// <param name="args">按鈕點擊事件資料。</param>
         private void SplitSelectedButton_Click(object sender, EventArgs args)
         {
-            int count = SelectedImageIds.Count(id => rows.Any(row => row.Image.Id == id && !row.Image.IsMissing));
+            string[] imageIds = SelectedAvailableRows().Select(row => row.Image.Id).ToArray();
+            int count = imageIds.Length;
             if (count > 0 && MessageBox.Show(string.Format(Strings.DatasetSplitSelectedConfirm, count), Strings.DatasetSplitSelected, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
-                AutoSplitSelectedRequested?.Invoke(SelectedImageIds, (int)trainPercent.Value);
+                AutoSplitSelectedRequested?.Invoke(imageIds, (int)trainPercent.Value);
         }
 
         /// <summary>
@@ -129,7 +134,7 @@ namespace Neurocle.WinForms
         private void SplitAllButton_Click(object sender, EventArgs args)
         {
             int count = rows.Count(row => !row.Image.IsMissing);
-            if (MessageBox.Show(string.Format(Strings.DatasetSplitAllConfirm, count), Strings.DatasetSplitAll, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
+            if (count > 0 && MessageBox.Show(string.Format(Strings.DatasetSplitAllConfirm, count), Strings.DatasetSplitAll, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
                 AutoSplitAllRequested?.Invoke((int)trainPercent.Value);
         }
 
@@ -217,6 +222,7 @@ namespace Neurocle.WinForms
             if (!showAnnotationCount && list.Columns.Contains(annotationCountColumn)) list.Columns.Remove(annotationCountColumn);
             rows.Clear();
             rows.AddRange(values ?? Enumerable.Empty<DatasetRow>());
+            splitAllButton.Enabled = rows.Any(row => !row.Image.IsMissing);
             string selectedClass = classFilterAnnotationSetId == annotationSetId && classFilter.SelectedIndex > 0
                 ? classFilter.SelectedItem as string
                 : null;
@@ -258,10 +264,18 @@ namespace Neurocle.WinForms
                 (retest == Strings.DatasetFilterAll || (retest == Strings.DatasetFilterRetest) == row.Assignment.Retest));
             visibleRows.Clear();
             visibleRows.AddRange(filtered);
-            list.VirtualListSize = visibleRows.Count;
-            list.SelectedIndices.Clear();
-            foreach (int index in visibleRows.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index))
-                list.SelectedIndices.Add(index);
+            restoringSelection = true;
+            try
+            {
+                list.VirtualListSize = visibleRows.Count;
+                list.SelectedIndices.Clear();
+                for (int index = 0; index < visibleRows.Count; index++)
+                    if (selectedIds.Contains(visibleRows[index].Image.Id)) list.SelectedIndices.Add(index);
+            }
+            finally
+            {
+                restoringSelection = false;
+            }
             list.Invalidate();
             UpdateSplitButtons();
         }
@@ -271,7 +285,15 @@ namespace Neurocle.WinForms
         /// </summary>
         private void UpdateSplitButtons()
         {
-            if (splitSelectedButton != null) splitSelectedButton.Enabled = list.SelectedIndices.Count > 0;
+            if (splitSelectedButton != null) splitSelectedButton.Enabled = SelectedAvailableRows().Any();
+        }
+
+        private IEnumerable<DatasetRow> SelectedAvailableRows()
+        {
+            return list.SelectedIndices.Cast<int>()
+                .Where(index => index >= 0 && index < visibleRows.Count)
+                .Select(index => visibleRows[index])
+                .Where(row => !row.Image.IsMissing);
         }
 
         /// <summary>
