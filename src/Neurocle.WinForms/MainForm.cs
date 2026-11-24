@@ -1422,28 +1422,27 @@ namespace Neurocle.WinForms
             if (imageIds.Length == 0 && selectedImageId != null) imageIds = new[] { selectedImageId };
             if (imageIds.Length == 0) return;
 
-            Dictionary<string, string> displayNames = imageBrowser.Rows.ToDictionary(row => row.Image.Id, row => row.Image.OriginalFileName, StringComparer.Ordinal);
-            var failures = new List<string>();
-            int succeededCount = 0;
-            foreach (string imageId in imageIds)
+            if (imageIds.Length == 1)
             {
-                try
+                RunAnnotationCommand(() =>
                 {
-                    project.SetClaClass(selected.Id, imageId, value.Id);
-                    succeededCount++;
-                }
-                catch (System.Exception exception)
-                {
-                    string fileName;
-                    string reason = string.IsNullOrWhiteSpace(exception.Message) ? Strings.ProjectOperationFailed : exception.Message;
-                    failures.Add((displayNames.TryGetValue(imageId, out fileName) ? fileName : imageId) + ": " + reason);
-                }
+                    project.SetClaClass(selected.Id, imageIds[0], value.Id);
+                    RefreshAnnotationClasses();
+                });
+                return;
             }
 
-            RefreshAnnotationClasses();
-            if (failures.Count > 0)
+            bool hadFailure = false;
+            foreach (string imageId in imageIds)
             {
-                using (var dialog = new ClaBatchResultDialog(succeededCount, failures)) dialog.ShowDialog(this);
+                try { project.SetClaClass(selected.Id, imageId, value.Id); }
+                catch (Exception) { hadFailure = true; }
+            }
+            RefreshAnnotationClasses();
+            if (hadFailure)
+            {
+                try { diagnosticLog.Write(DiagnosticEvent.OperationFailed); }
+                catch (DiagnosticLogException exception) { System.Diagnostics.Trace.TraceWarning("CLA batch diagnostic write failed: {0}", exception.Failure); }
             }
         }
 

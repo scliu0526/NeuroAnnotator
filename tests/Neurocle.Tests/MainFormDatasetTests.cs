@@ -787,11 +787,11 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
-        public void Cla_batch_assignment_continues_after_failures_and_reports_copyable_results()
+        public void Cla_batch_assignment_refreshes_successful_rows_without_opening_a_results_window()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
             string path = Path.Combine(directory, "project.neurocle");
-            string[] sources = { Path.Combine(directory, "first.png"), Path.Combine(directory, "second.png"), Path.Combine(directory, "third.png") };
+            string[] sources = { Path.Combine(directory, "first.png"), Path.Combine(directory, "second.png"), Path.Combine(directory, "third.png"), Path.Combine(directory, "unselected.png") };
             ProjectStore store = null;
             Directory.CreateDirectory(directory);
             try
@@ -809,62 +809,52 @@ namespace Neurocle.Tests
                 store = ProjectStore.Open(path);
                 CreateClaAssignmentTrigger(store, "FailSecondClaAssignment", images[1].Id);
 
-                using (var form = new MainForm(new ProjectLifecycle()))
+                using (var form = new MainForm(new ProjectLifecycle(), new DiagnosticLog(Path.Combine(directory, "logs"))))
                 {
                     Invoke(form, "ReplaceProject", store);
                     form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 1;
                     System.Windows.Forms.Application.DoEvents();
                     ListView list = Field<ListView>(form.ImageBrowser, "list");
-                    for (int index = 0; index < images.Length; index++) list.SelectedIndices.Add(index);
+                    string[] selection = images.Take(3).Select(image => image.Id).ToArray();
+                    form.ImageBrowser.SelectImages(selection);
                     System.Windows.Forms.Application.DoEvents();
-                    CollectionAssert.AreEquivalent(images.Select(image => image.Id).ToArray(), form.ImageBrowser.SelectedImageIds.ToArray());
+                    CollectionAssert.AreEquivalent(selection, form.ImageBrowser.SelectedImageIds.ToArray());
                     Assert.AreEqual(images[0].Id, Field<string>(form, "selectedImageId"), "The first selected image must remain the current canvas image.");
 
-                    string partialSummary = null;
-                    string partialDetails = null;
-                    string copiedDetails = null;
-                    ClickClassAndInspectResult(form, target.Name, dialog =>
-                    {
-                        partialSummary = dialog.Controls.Find("claBatchSummary", true).OfType<Label>().Single().Text;
-                        TextBox details = dialog.Controls.Find("failureDetails", true).OfType<TextBox>().Single();
-                        partialDetails = details.Text;
-                        Click(dialog.Controls.Find("copyFailures", true).OfType<Button>().Single());
-                        copiedDetails = Clipboard.GetText();
-                        Click(dialog.Controls.Find("close", true).OfType<Button>().Single());
-                    });
-
-                    StringAssert.Contains(partialSummary, "成功：2 張；失敗：1 張");
-                    StringAssert.Contains(partialDetails, "second.png");
-                    StringAssert.Contains(partialDetails, "injected CLA batch failure");
-                    Assert.AreEqual(partialDetails, copiedDetails, "The failure details must be copyable.");
+                    ClickClassWithoutResultWindow(form, target.Name);
+                    CollectionAssert.AreEqual(new[] { target.Name, original.Name, target.Name, original.Name },
+                        Enumerable.Range(0, list.VirtualListSize).Select(index => list.Items[index].SubItems[2].Text).ToArray());
                     Assert.AreEqual(target.Id, store.GetClaClassId(set.Id, images[0].Id));
                     Assert.AreEqual(original.Id, store.GetClaClassId(set.Id, images[1].Id), "The failed image must keep its prior class.");
                     Assert.AreEqual(target.Id, store.GetClaClassId(set.Id, images[2].Id), "Processing must continue after the failed image.");
-                    CollectionAssert.AreEquivalent(images.Select(image => image.Id).ToArray(), form.ImageBrowser.SelectedImageIds.ToArray());
+                    Assert.AreEqual(original.Id, store.GetClaClassId(set.Id, images[3].Id), "An unselected row must keep its class.");
+                    CollectionAssert.AreEquivalent(selection, form.ImageBrowser.SelectedImageIds.ToArray());
                     CollectionAssert.AreEqual(new[] { target.Name }, form.ImageBrowser.Rows.Single(row => row.Image.Id == images[0].Id).ClassNames.ToArray());
                     Assert.IsFalse(store.CanUndo(set.Id));
                     Assert.IsFalse(store.CanRedo(set.Id));
 
                     DropClaAssignmentTrigger(store);
                     CreateClaAssignmentTrigger(store, "FailAllClaAssignments", null);
-                    string failureSummary = null;
-                    string failureDetails = null;
-                    ClickClassAndInspectResult(form, rejectedTarget.Name, dialog =>
-                    {
-                        failureSummary = dialog.Controls.Find("claBatchSummary", true).OfType<Label>().Single().Text;
-                        failureDetails = dialog.Controls.Find("failureDetails", true).OfType<TextBox>().Single().Text;
-                        Click(dialog.Controls.Find("close", true).OfType<Button>().Single());
-                    });
-                    StringAssert.Contains(failureSummary, "成功：0 張；失敗：3 張");
-                    foreach (ProjectImage image in images) StringAssert.Contains(failureDetails, image.OriginalFileName);
+                    ClickClassWithoutResultWindow(form, rejectedTarget.Name);
+                    CollectionAssert.AreEqual(new[] { target.Name, original.Name, target.Name, original.Name },
+                        Enumerable.Range(0, list.VirtualListSize).Select(index => list.Items[index].SubItems[2].Text).ToArray());
                     Assert.AreEqual(target.Id, store.GetClaClassId(set.Id, images[0].Id));
                     Assert.AreEqual(original.Id, store.GetClaClassId(set.Id, images[1].Id));
                     Assert.AreEqual(target.Id, store.GetClaClassId(set.Id, images[2].Id));
 
                     DropClaAssignmentTrigger(store);
-                    ClickClass(form, target.Name);
-                    Assert.AreEqual(0, System.Windows.Forms.Application.OpenForms.OfType<ClaBatchResultDialog>().Count(), "An all-success batch must not show a result summary.");
-                    foreach (ProjectImage image in images) Assert.AreEqual(target.Id, store.GetClaClassId(set.Id, image.Id));
+                    ClickClassWithoutResultWindow(form, target.Name);
+                    CollectionAssert.AreEqual(new[] { target.Name, target.Name, target.Name, original.Name },
+                        Enumerable.Range(0, list.VirtualListSize).Select(index => list.Items[index].SubItems[2].Text).ToArray());
+                    foreach (string imageId in selection) Assert.AreEqual(target.Id, store.GetClaClassId(set.Id, imageId));
+                    Assert.AreEqual(original.Id, store.GetClaClassId(set.Id, images[3].Id));
+
+                    form.ImageBrowser.SelectImages(new[] { images[0].Id });
+                    ClickClassWithoutResultWindow(form, original.Name);
+                    Assert.AreEqual(original.Name, list.Items[0].SubItems[2].Text);
+                    Assert.AreEqual(original.Id, store.GetClaClassId(set.Id, images[0].Id));
+                    Assert.AreEqual(target.Id, store.GetClaClassId(set.Id, images[1].Id));
                 }
             }
             finally
@@ -1156,28 +1146,27 @@ namespace Neurocle.Tests
             Click(classes.Controls.OfType<Button>().Single(button => button.Text == className));
         }
 
-        private static void ClickClassAndInspectResult(MainForm form, string className, Action<ClaBatchResultDialog> inspect)
+        private static void ClickClassWithoutResultWindow(MainForm form, string className)
         {
-            Exception failure = null;
-            bool foundDialog = false;
+            var dialogs = new List<string>();
             using (var timer = new System.Windows.Forms.Timer { Interval = 25 })
             {
                 timer.Tick += (sender, args) =>
                 {
-                    ClaBatchResultDialog dialog = System.Windows.Forms.Application.OpenForms.OfType<ClaBatchResultDialog>().FirstOrDefault();
-                    if (dialog == null) return;
-                    foundDialog = true;
-                    timer.Stop();
-                    try { inspect(dialog); }
-                    catch (Exception exception) { failure = exception; }
-                    finally { dialog.Close(); }
+                    foreach (Form dialog in System.Windows.Forms.Application.OpenForms.Cast<Form>().Where(window => window.Owner == form).ToArray())
+                    {
+                        dialogs.Add(dialog.Text);
+                        dialog.Close();
+                    }
                 };
                 timer.Start();
-                ClickClass(form, className);
-                timer.Stop();
+                AnswerNativeDialogs(() =>
+                {
+                    ClickClass(form, className);
+                    System.Windows.Forms.Application.DoEvents();
+                }, Array.Empty<DialogResult>());
             }
-            Assert.IsTrue(foundDialog, "The CLA failure result dialog did not open.");
-            if (failure != null) throw failure;
+            CollectionAssert.AreEqual(Array.Empty<string>(), dialogs, "CLA assignment must not open a result window.");
         }
 
         private static void CreateSolidImage(string path, Color color)
