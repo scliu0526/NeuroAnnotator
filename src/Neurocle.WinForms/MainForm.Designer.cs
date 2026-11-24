@@ -11,13 +11,19 @@ namespace Neurocle.WinForms
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (disposing && this.components != null) this.components.Dispose();
+            try
             {
-                if (this.components != null) this.components.Dispose();
-                foreach (Image icon in this.annotationToolIcons) icon.Dispose();
-                this.annotationToolIcons.Clear();
+                base.Dispose(disposing);
             }
-            base.Dispose(disposing);
+            finally
+            {
+                if (disposing)
+                {
+                    foreach (Image icon in this.annotationToolIcons) icon.Dispose();
+                    this.annotationToolIcons.Clear();
+                }
+            }
         }
 
         private void InitializeComponent()
@@ -51,9 +57,12 @@ namespace Neurocle.WinForms
             this.annotationCanvasHost = new CanvasScrollHost(this.canvas);
             this.datasetAssignments = new DatasetAssignmentControl();
             this.pages = new TabControl();
+            this.appearanceSettingsButton = new ThemeButton();
             this.imagesPage = new TabPage(Strings.ImagesPage);
             this.imageHeader = new Panel();
             this.imageControls = new FlowLayoutPanel();
+            this.imageFooter = new FlowLayoutPanel();
+            this.annotationFooter = new Panel();
             this.annotationPage = new TabPage(Strings.AnnotationPage);
             this.annotationHeader = new FlowLayoutPanel();
             this.annotationSets = new ComboBox();
@@ -86,14 +95,14 @@ namespace Neurocle.WinForms
             this.showAnnotations = new CheckBox();
             this.fit = new Button();
             this.zoom = new ComboBox();
-            this.imageFit = new Button();
-            this.importImagesButton = new Button();
-            this.importFolderButton = new Button();
+            this.imageFit = new ThemeButton();
+            this.importImagesButton = new ThemeButton();
+            this.importFolderButton = new ThemeButton();
             this.imageZoom = new ComboBox();
             this.annotationZoomText = new Label();
             this.imageZoomText = new Label();
-            this.deleteSelectedImagesButton = new Button();
-            this.deleteAllImagesButton = new Button();
+            this.deleteSelectedImagesButton = new ThemeButton();
+            this.deleteAllImagesButton = new ThemeButton();
             this.datasetPage = new TabPage(Strings.DatasetPage);
             this.datasetHeader = new FlowLayoutPanel();
             this.datasetSetLabel = new Label();
@@ -127,7 +136,7 @@ namespace Neurocle.WinForms
             this.menu.TabIndex = 0;
 
             this.status.AutoSize = true;
-            this.status.Dock = DockStyle.Top;
+            this.status.Dock = DockStyle.Bottom;
             this.status.Name = "status";
             this.status.Padding = new Padding(24, 8, 0, 8);
             this.status.TabIndex = 1;
@@ -151,6 +160,16 @@ namespace Neurocle.WinForms
             this.pages.Dock = DockStyle.Fill;
             this.pages.Name = "pages";
             this.pages.TabIndex = 3;
+            this.pages.DrawMode = TabDrawMode.OwnerDrawFixed;
+            this.pages.SizeMode = TabSizeMode.Fixed;
+            this.pages.ItemSize = new Size(134, 36);
+            this.pages.DrawItem += new DrawItemEventHandler(this.Pages_DrawItem);
+            this.pages.Layout += new LayoutEventHandler(this.Pages_Layout);
+            this.appearanceSettingsButton.Name = "appearanceSettingsButton";
+            this.appearanceSettingsButton.AccessibleName = "外觀設定";
+            this.appearanceSettingsButton.Size = new Size(40, 30);
+            this.appearanceSettingsButton.TabIndex = 4;
+            this.appearanceSettingsButton.Click += new System.EventHandler(this.AppearanceSettings_Click);
             this.imageHeader.Dock = DockStyle.Top;
             this.imageHeader.Height = 56;
             this.imageHeader.Name = "imageHeader";
@@ -158,15 +177,15 @@ namespace Neurocle.WinForms
             this.imageControls.Name = "imageControls";
             this.imageControls.Padding = new Padding(4, 2, 4, 2);
             this.imageControls.WrapContents = true;
-            this.imageFit.AutoSize = true;
+            this.imageFit.Size = new Size(111, 30);
             this.imageFit.Name = "imageFit";
             this.imageFit.Text = Strings.FitToWindow;
-            this.importImagesButton.AutoSize = true;
+            this.importImagesButton.Size = new Size(134, 32);
             this.importImagesButton.Enabled = false;
             this.importImagesButton.Name = "importImagesButton";
             this.importImagesButton.Text = Strings.ImportImages;
             this.importImagesButton.UseVisualStyleBackColor = true;
-            this.importFolderButton.AutoSize = true;
+            this.importFolderButton.Size = new Size(138, 32);
             this.importFolderButton.Enabled = false;
             this.importFolderButton.Name = "importFolderButton";
             this.importFolderButton.Text = Strings.ImportFolder;
@@ -177,15 +196,28 @@ namespace Neurocle.WinForms
             this.imageZoomText.AutoSize = true;
             this.imageZoomText.Name = "imageZoomText";
             this.imageZoomText.Margin = new Padding(8, 6, 0, 0);
-            this.deleteSelectedImagesButton.AutoSize = true;
+            this.deleteSelectedImagesButton.Size = new Size(152, 32);
             this.deleteSelectedImagesButton.Name = "deleteSelectedImages";
             this.deleteSelectedImagesButton.Text = Strings.DeleteSelectedImages;
-            this.deleteAllImagesButton.AutoSize = true;
+            this.deleteAllImagesButton.Size = new Size(152, 32);
             this.deleteAllImagesButton.Name = "deleteAllImages";
             this.deleteAllImagesButton.Text = Strings.DeleteAllImages;
-            this.imageControls.Controls.AddRange(new Control[] { this.importImagesButton, this.importFolderButton, this.imageFit, this.imageZoom, this.imageZoomText, this.deleteSelectedImagesButton, this.deleteAllImagesButton });
+            this.deleteSelectedImagesButton.Margin = new Padding(11, 3, 3, 3);
+            this.imageControls.Controls.AddRange(new Control[] { this.importImagesButton, this.importFolderButton, this.deleteSelectedImagesButton, this.deleteAllImagesButton });
             this.imageHeader.Controls.Add(this.imageControls);
+            this.imageFooter.Dock = DockStyle.Bottom;
+            this.imageFooter.Height = 43;
+            this.imageFooter.Padding = new Padding(4, 3, 4, 0);
+            this.imageFooter.FlowDirection = FlowDirection.RightToLeft;
+            this.imageFooter.WrapContents = false;
+            this.imageFooter.Name = "imageFooter";
+            this.imageFooter.Controls.AddRange(new Control[] { this.imageFit, this.imageZoom, this.imageZoomText });
+            this.annotationFooter.Dock = DockStyle.Bottom;
+            this.annotationFooter.Height = 43;
+            this.annotationFooter.Name = "annotationFooter";
             this.imagesPage.Controls.Add(this.imageCanvasHost);
+            this.imagesPage.Controls.Add(this.imageFooter);
+            this.imagesPage.Controls.Add(this.imageBrowser);
             this.imagesPage.Controls.Add(this.imageHeader);
 
             this.annotationHeader.AutoSize = true;
@@ -315,6 +347,7 @@ namespace Neurocle.WinForms
             this.annotationSidebar.Controls.Add(this.annotationTools);
             this.annotationSidebar.Controls.Add(this.addClass);
             this.annotationPage.Controls.Add(this.annotationCanvasHost);
+            this.annotationPage.Controls.Add(this.annotationFooter);
             this.annotationPage.Controls.Add(this.annotationSidebar);
             this.annotationPage.Controls.Add(this.annotationHeader);
 
@@ -401,9 +434,10 @@ namespace Neurocle.WinForms
 
             this.MainMenuStrip = this.menu;
             this.Controls.Add(this.pages);
-            this.Controls.Add(this.imageBrowser);
             this.Controls.Add(this.status);
             this.Controls.Add(this.menu);
+            this.Controls.Add(this.appearanceSettingsButton);
+            this.appearanceSettingsButton.BringToFront();
             this.AutoScaleMode = AutoScaleMode.Dpi;
             this.MinimumSize = new Size(640, 360);
             this.Name = "MainForm";

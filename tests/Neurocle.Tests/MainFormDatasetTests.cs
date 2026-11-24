@@ -248,12 +248,12 @@ namespace Neurocle.Tests
                     form.Show();
                     form.ImageBrowser.SelectImages(new[] { ids[2] });
                     TabControl pages = Field<TabControl>(form, "pages");
-                    int imagesPageLeft = pages.Left;
+                    int imageCanvasLeft = form.ImageCanvas.PointToScreen(Point.Empty).X;
                     pages.SelectedTab = Field<TabPage>(form, "datasetPage");
                     System.Windows.Forms.Application.DoEvents();
                     Assert.IsFalse(form.ImageBrowser.Visible);
-                    Assert.IsTrue(pages.Left < imagesPageLeft);
                     ListView list = Field<ListView>(form.DatasetAssignments, "list");
+                    Assert.IsTrue(list.PointToScreen(Point.Empty).X < imageCanvasLeft);
                     TextBox search = form.DatasetAssignments.Controls.Find("fileNameSearch", true).OfType<TextBox>().Single();
                     search.Text = " BATCH ";
                     Assert.AreEqual(2, list.VirtualListSize);
@@ -293,7 +293,7 @@ namespace Neurocle.Tests
                     Assert.IsFalse(assignments[ids[2]].Retest);
                     pages.SelectedTab = Field<TabPage>(form, "imagesPage");
                     Assert.IsTrue(form.ImageBrowser.Visible);
-                    Assert.AreEqual(imagesPageLeft, pages.Left);
+                    Assert.AreSame(pages.SelectedTab, form.ImageBrowser.Parent);
                     CollectionAssert.AreEqual(new[] { ids[2] }, form.ImageBrowser.SelectedImageIds.ToArray());
                 }
             }

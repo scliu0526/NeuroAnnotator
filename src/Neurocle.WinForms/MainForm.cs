@@ -191,6 +191,7 @@ namespace Neurocle.WinForms
             WindowState = FormWindowState.Maximized;
             activeCanvas = imageCanvas;
             InitializeRuntimeBehavior();
+            InitializeAppearance();
         }
 
         /// <summary>
@@ -740,7 +741,7 @@ namespace Neurocle.WinForms
                 UpdateZoomText();
             }
             canvas.DiscardUnfinishedShape();
-            imageBrowser.Visible = pages.SelectedTab != datasetPage;
+            ArrangeImageBrowser();
             if (pages.SelectedTab == datasetPage) RefreshDatasetAssignments();
             imageBrowser.RetestContextMenuEnabled = pages.SelectedTab == annotationPage
                 || pages.SelectedTab == exportPage;
@@ -1020,6 +1021,7 @@ namespace Neurocle.WinForms
         /// <param name="iconResource">工具圖示資源名稱。</param>
         private void ConfigureAnnotationToolButton(Button button, string toolName, string shortcut, string iconResource)
         {
+            components.Add(button);
             button.Text = string.Empty;
             button.Size = new Size(32, 32);
             button.Margin = new Padding(2);
@@ -1510,6 +1512,7 @@ namespace Neurocle.WinForms
             if (selected == null)
             {
                 imageBrowser.LoadImages(project.GetImages(), GetImagesDirectory(project.ProjectPath));
+                UpdateImageCommands();
                 return;
             }
             var classes = project.GetClasses(selected.Id).ToDictionary(value => value.Id, value => value.Name, StringComparer.Ordinal);
@@ -1531,6 +1534,7 @@ namespace Neurocle.WinForms
                     assignment.Status, assignment.Retest, showDataset, showDataset);
             });
             imageBrowser.LoadRows(rows, GetImagesDirectory(project.ProjectPath));
+            UpdateImageCommands();
         }
 
         /// <summary>
@@ -2463,8 +2467,7 @@ namespace Neurocle.WinForms
             missingImagesMenuItem.Enabled = projectChangeAllowed;
             importQueueMenuItem.Enabled = project != null;
             importAnnotationButton.Enabled = project != null && SelectedAnnotationSet != null && !importInProgress && !annotationSetLocked;
-            deleteSelectedImagesButton.Enabled = !importInProgress;
-            deleteAllImagesButton.Enabled = !importInProgress;
+            UpdateImageCommands();
             exportSelected.Enabled = !importInProgress;
             exportAll.Enabled = !importInProgress;
             datasetAssignments.Enabled = !annotationSetLocked;

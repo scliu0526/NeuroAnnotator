@@ -23,6 +23,180 @@ namespace Neurocle.Tests
     public class MainFormLayoutTests
     {
         [STATestMethod]
+        public void Annotation_tool_icons_remain_valid_until_their_buttons_are_disposed()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                Button button = Field<Button>(form, "segBrush");
+                Image icon = button.Image;
+                int framesDuringDisposal = 0;
+                button.Disposed += (sender, args) => framesDuringDisposal = icon.FrameDimensionsList.Length;
+
+                form.Dispose();
+
+                Assert.IsTrue(framesDuringDisposal > 0);
+                Assert.ThrowsException<ArgumentException>(() => { _ = icon.FrameDimensionsList; });
+            }
+        }
+
+        [STATestMethod]
+        public void Appearance_keeps_image_page_geometry_and_previews_until_applied()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                form.WindowState = FormWindowState.Normal;
+                form.ClientSize = new Size(1280, 750);
+                form.Show();
+                System.Windows.Forms.Application.DoEvents();
+                Button settings = form.Controls.Find("appearanceSettingsButton", true).OfType<Button>().Single();
+                Button import = form.Controls.Find("importImagesButton", true).OfType<Button>().Single();
+                Button delete = form.Controls.Find("deleteSelectedImages", true).OfType<Button>().Single();
+                Assert.IsFalse(import.Enabled);
+                Assert.IsFalse(delete.Enabled);
+                Assert.IsTrue(settings.Enabled);
+                TabControl pages = Descendants<TabControl>(form).Single();
+                Assert.IsTrue(settings.Left > pages.Left + pages.GetTabRect(pages.TabCount - 1).Right);
+                ListView list = Field<ListView>(form.ImageBrowser, "list");
+                Control[] workspace = Descendants<Control>(pages.TabPages[0]).Concat(new Control[] { settings, pages }).ToArray();
+                Rectangle[] baseline = workspace.Select(control => control.Bounds).ToArray();
+                UiGlyph[] glyphs = workspace.OfType<ThemeButton>().Select(button => button.Glyph).ToArray();
+                ColumnHeader[] columns = list.Columns.Cast<ColumnHeader>().ToArray();
+                var columnLayout = columns.Select(column => (column.Width, column.TextAlign, column.DisplayIndex)).ToArray();
+                Color original = form.BackColor;
+                AssertButtonStates((ThemeButton)import);
+
+                SelectAppearance(form, settings, "mistWhiteBlue", false, original);
+                Assert.AreEqual(original, form.BackColor);
+                foreach (UiTheme theme in new[] { UiTheme.MistWhiteBlue, UiTheme.HighContrast, UiTheme.GraphiteBlue })
+                {
+                    SelectAppearance(form, settings, theme.Key, true, form.BackColor);
+                    Assert.AreEqual(theme.Background, form.BackColor);
+                    CollectionAssert.AreEqual(baseline, workspace.Select(control => control.Bounds).ToArray());
+                    CollectionAssert.AreEqual(glyphs, workspace.OfType<ThemeButton>().Select(button => button.Glyph).ToArray());
+                    CollectionAssert.AreEqual(columnLayout, list.Columns.Cast<ColumnHeader>()
+                        .Select(column => (column.Width, column.TextAlign, column.DisplayIndex)).ToArray());
+                }
+                CollectionAssert.AreEqual(new[] { "序號", "檔名" }, list.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+            }
+        }
+
+        [STATestMethod]
+        public void Images_page_enables_commands_for_empty_project_single_and_multiple_selection()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var store = ProjectStore.Create(Path.Combine(directory, "inspection.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    form.Show();
+                    Invoke(form, "ReplaceProject", store);
+                    Button import = Field<Button>(form, "importImagesButton");
+                    Button delete = Field<Button>(form, "deleteSelectedImagesButton");
+                    Button deleteAll = Field<Button>(form, "deleteAllImagesButton");
+                    Button fit = Field<Button>(form, "imageFit");
+                    Assert.IsTrue(import.Enabled);
+                    Assert.IsFalse(delete.Enabled);
+                    Assert.IsFalse(deleteAll.Enabled);
+                    Assert.IsFalse(fit.Enabled);
+
+                    string first = Path.Combine(directory, "first.png");
+                    string second = Path.Combine(directory, "second.png");
+                    CreateSolidImage(first, Color.Red);
+                    CreateSolidImage(second, Color.Blue);
+                    ProjectImage[] images = store.ImportFiles(new[] { first, second }).ToArray();
+                    Invoke(form, "RefreshImageBrowser");
+                    Assert.IsTrue(deleteAll.Enabled);
+                    Assert.IsFalse(delete.Enabled);
+                    form.ImageBrowser.SelectImages(new[] { images[0].Id });
+                    WaitForImage(form.ImageCanvas, Path.Combine(store.ImagesDirectory, images[0].ManagedFileName));
+                    Assert.IsTrue(delete.Enabled);
+                    Assert.IsTrue(fit.Enabled);
+                    CollectionAssert.AreEqual(new[] { images[0].Id }, form.ImageBrowser.SelectedImageIds.ToArray());
+
+                    form.ImageBrowser.SelectImages(images.Select(image => image.Id).ToArray());
+                    CollectionAssert.AreEqual(images.Select(image => image.Id).ToArray(), form.ImageBrowser.SelectedImageIds.ToArray());
+                    Assert.IsTrue(delete.Enabled);
+                    Assert.IsTrue(fit.Enabled);
+                    Field<ListView>(form.ImageBrowser, "list").SelectedIndices.Clear();
+                    Assert.IsFalse(delete.Enabled);
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void AssertButtonStates(ThemeButton button)
+        {
+            // Exercise the same pointer and keyboard callbacks that trigger the painted states.
+            button.Enabled = true;
+            Color normal = ReadButtonBackground(button);
+            Invoke(button, "OnMouseEnter", EventArgs.Empty);
+            Color hover = ReadButtonBackground(button);
+            Invoke(button, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 5, 5, 0));
+            Color pressed = ReadButtonBackground(button);
+            Assert.AreNotEqual(normal, hover);
+            Assert.AreNotEqual(hover, pressed);
+            Invoke(button, "OnMouseLeave", EventArgs.Empty);
+            button.Focus();
+            Assert.IsTrue(button.Focused);
+            using (var focused = new Bitmap(button.Width, button.Height))
+            {
+                button.DrawToBitmap(focused, button.ClientRectangle);
+                Assert.AreEqual(UiTheme.GraphiteBlue.Focus.ToArgb(), focused.GetPixel(3, 3).ToArgb());
+            }
+            button.Enabled = false;
+            Assert.AreNotEqual(normal, ReadButtonBackground(button));
+        }
+
+        private static Color ReadButtonBackground(Button button)
+        {
+            using (var bitmap = new Bitmap(button.Width, button.Height))
+            {
+                button.DrawToBitmap(bitmap, button.ClientRectangle);
+                return bitmap.GetPixel(button.Width - 8, button.Height / 2);
+            }
+        }
+
+        private static void SelectAppearance(Form form, Button settings, string choice, bool apply, Color original)
+        {
+            bool opened = false;
+            Exception failure = null;
+            using (var timer = new System.Windows.Forms.Timer { Interval = 20 })
+            {
+                timer.Tick += (sender, args) =>
+                {
+                    Form dialog = System.Windows.Forms.Application.OpenForms.Cast<Form>().FirstOrDefault(candidate => candidate.Owner == form);
+                    if (dialog == null) return;
+                    timer.Stop();
+                    opened = true;
+                    try
+                    {
+                        Control card = dialog.Controls.Find(choice, true).Single();
+                        Color before = dialog.BackColor;
+                        if (card is Button button) button.PerformClick();
+                        else ((RadioButton)card).Checked = true;
+                        Assert.AreNotEqual(before, dialog.BackColor);
+                        Assert.AreEqual(original, form.BackColor);
+                        dialog.Controls.Find(apply ? "applyAppearance" : "cancelAppearance", true).OfType<Button>().Single().PerformClick();
+                    }
+                    catch (Exception exception)
+                    {
+                        failure = exception;
+                        dialog.Close();
+                    }
+                };
+                timer.Start();
+                settings.PerformClick();
+            }
+            Assert.IsTrue(opened);
+            if (failure != null) throw failure;
+        }
+
+        [STATestMethod]
         public void Obd_and_seg_selection_marquees_have_black_dashes_and_leave_the_image_unfilled()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
@@ -1584,7 +1758,7 @@ namespace Neurocle.Tests
         }
 
         [TestMethod]
-        public void Page_tabs_are_below_the_menu_and_status()
+        public void Page_tabs_fit_between_the_menu_and_status()
         {
             using (var form = new MainForm(new ProjectLifecycle()))
             {
@@ -1595,8 +1769,8 @@ namespace Neurocle.Tests
                 var pages = form.Controls.OfType<TabControl>().Single();
                 var status = form.Controls.OfType<Label>().Single();
                 Assert.AreEqual(4, pages.TabPages.Count);
-                Assert.IsTrue(status.Top >= form.MainMenuStrip.Bottom, "Status overlaps the menu.");
-                Assert.IsTrue(pages.Top >= status.Bottom, "Page tabs overlap the menu or status.");
+                Assert.IsTrue(pages.Top >= form.MainMenuStrip.Bottom, "Page tabs overlap the menu.");
+                Assert.IsTrue(pages.Bottom <= status.Top, "Page tabs overlap the status.");
                 Assert.IsTrue(pages.Height > pages.GetTabRect(0).Bottom, "Page tabs do not fit in the viewport.");
             }
         }
@@ -1611,9 +1785,11 @@ namespace Neurocle.Tests
                 form.PerformLayout();
 
                 var pages = form.Controls.OfType<TabControl>().Single();
-                Assert.IsTrue(form.Controls.Contains(form.ImageBrowser));
+                Assert.AreSame(pages.TabPages[0], form.ImageBrowser.Parent);
                 Assert.IsTrue(pages.TabPages[0].Controls.Contains(CanvasHost(form.ImageCanvas)));
                 Assert.IsTrue(pages.TabPages[1].Controls.Contains(CanvasHost(form.AnnotationCanvas)));
+                pages.SelectedIndex = 1;
+                Assert.AreSame(pages.TabPages[1], form.ImageBrowser.Parent);
 
                 form.AnnotationCanvas.SetZoomPercent(150);
                 Assert.AreEqual(form.AnnotationCanvas.Zoom, form.ImageCanvas.Zoom, 0.0001d);
@@ -1656,12 +1832,17 @@ namespace Neurocle.Tests
                 store = ProjectStore.Create(path);
                 AnnotationSet obd = store.CreateAnnotationSet("boxes", AnnotationSetType.Obd);
                 AnnotationSet seg = store.CreateAnnotationSet("regions", AnnotationSetType.Seg);
+                string imagePath = Path.Combine(directory, "full-hd.png");
+                CreateSolidImage(imagePath, Color.SteelBlue);
+                ProjectImage image = store.ImportFiles(new[] { imagePath }).Single();
                 using (var form = new MainForm(new ProjectLifecycle()))
                 {
                     Invoke(form, "ReplaceProject", store);
+                    form.WindowState = FormWindowState.Normal;
                     form.Size = new Size(1920, 1080);
                     form.Show();
                     System.Windows.Forms.Application.DoEvents();
+                    form.ImageBrowser.SelectImages(new[] { image.Id });
                     TabControl pages = form.Controls.OfType<TabControl>().Single();
                     TabPage images = pages.TabPages[0];
                     TabPage annotations = pages.TabPages[1];
@@ -1672,7 +1853,11 @@ namespace Neurocle.Tests
                     ComboBox sets = Field<ComboBox>(form, "annotationSets");
 
                     Assert.IsTrue(form.ClientSize.Height < form.Height, "The test must use a 1920x1080 window rather than a 1920x1080 client area.");
-                    Assert.AreEqual(form.ImageCanvas.Height, form.AnnotationCanvas.Height);
+                    int imageHeight = form.ImageCanvas.Height;
+                    string imageGeometry = $"image page: {images.Bounds}, header: {imageHeader.Bounds}, footer: {Field<Control>(form, "imageFooter").Bounds}, host: {CanvasHost(form.ImageCanvas).Bounds}";
+                    pages.SelectedIndex = 1;
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.AreEqual(imageHeight, form.AnnotationCanvas.Height, $"{imageGeometry}. annotation page: {annotations.Bounds}, header: {annotationHeader.Bounds}, footer: {Field<Control>(form, "annotationFooter").Bounds}, host: {CanvasHost(form.AnnotationCanvas).Bounds}");
                     Assert.IsTrue(form.AnnotationCanvas.Height >= annotations.ClientSize.Height * 0.75d);
                     Assert.IsTrue(imageHeader.Bottom <= CanvasHost(form.ImageCanvas).Top);
                     Assert.IsTrue(annotationHeader.Bottom <= CanvasHost(form.AnnotationCanvas).Top);

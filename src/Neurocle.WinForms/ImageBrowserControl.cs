@@ -27,6 +27,7 @@ namespace Neurocle.WinForms
         // 避免重新整理清單時觸發使用者選取通知。
         private bool refreshing;
         private IReadOnlyList<string> contextImageIds = new string[0];
+        private UiTheme appearance;
         private readonly ContextMenuStrip imageMenu = new ContextMenuStrip();
         private readonly ToolStripMenuItem clearRetestItem = new ToolStripMenuItem(Strings.DatasetClearRetest);
         private readonly ToolStripMenuItem clearClassItem = new ToolStripMenuItem(Strings.DatasetClearClass);
@@ -34,6 +35,7 @@ namespace Neurocle.WinForms
 
         // 通知主視窗目前清單所選圖片及其受管理檔案路徑。
         public event EventHandler<ImageSelectedEventArgs> ImageSelected;
+        internal event EventHandler SelectionChanged;
         public event Action<IReadOnlyList<string>> ClearRetestRequested;
         public event Action<IReadOnlyList<string>> ClearClassRequested;
         // 通知主視窗要求清除所選圖片的資料集狀態。
@@ -47,6 +49,7 @@ namespace Neurocle.WinForms
 
         // 取得目前選取圖片的識別碼。
         public IReadOnlyList<string> SelectedImageIds { get { return list.SelectedIndices.Cast<int>().Select(index => visible[index].Image.Id).ToArray(); } }
+        internal int SelectedImageCount { get { return list.SelectedIndices.Count; } }
         // 取得尚未篩選與排序的圖片列。
         internal IReadOnlyList<ImageListRow> Rows { get { return source; } }
 
@@ -142,7 +145,12 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">選取項目已變更的圖片清單。</param>
         /// <param name="args">選取項目變更事件資料。</param>
-        private void List_SelectedIndexChanged(object sender, EventArgs args) { ShowSelectionAsync(); }
+        private void List_SelectedIndexChanged(object sender, EventArgs args)
+        {
+            if (refreshing) return;
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+            ShowSelectionAsync();
+        }
 
         /// <summary>
         /// 依點擊欄位切換圖片清單的排序欄位與方向。
@@ -229,6 +237,57 @@ namespace Neurocle.WinForms
             foreach (int selectedIndex in visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index))
                 list.SelectedIndices.Add(selectedIndex);
             list.Invalidate();
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        internal void ApplyAppearance(UiTheme theme)
+        {
+            appearance = theme;
+            theme.ColorSurface(this, theme.Panel);
+            theme.ColorSurface(list, theme.Input);
+            theme.ColorSurface(search, theme.Input);
+            if (!list.OwnerDraw)
+            {
+                list.DrawColumnHeader += DrawImageHeader;
+                list.DrawSubItem += DrawImageCell;
+                list.GotFocus += (sender, args) => list.Invalidate();
+                list.LostFocus += (sender, args) => list.Invalidate();
+                list.OwnerDraw = true;
+            }
+            list.Invalidate();
+        }
+
+        private void DrawImageHeader(object sender, DrawListViewColumnHeaderEventArgs args)
+        {
+            UiTheme.Fill(args.Graphics, appearance.Panel, args.Bounds);
+            DrawImageListText(args.Graphics, args.Header.Text, args.Bounds, appearance.Text);
+        }
+
+        private void DrawImageCell(object sender, DrawListViewSubItemEventArgs args)
+        {
+            bool selected = (args.ItemState & ListViewItemStates.Selected) != 0;
+            Color text = selected ? appearance.AccentText : appearance.Text;
+            UiTheme.Fill(args.Graphics, selected ? appearance.Accent : appearance.Input, args.Bounds);
+            Rectangle bounds = args.Bounds;
+            if (args.ColumnIndex == 1)
+            {
+                int icon = 14 * DeviceDpi / 96;
+                int padding = 5 * DeviceDpi / 96;
+                UiGlyphs.Draw(args.Graphics, UiGlyph.Images, new Rectangle(bounds.Left + padding, bounds.Top + (bounds.Height - icon) / 2, icon, icon), text);
+                bounds.X += icon + padding;
+                bounds.Width = Math.Max(0, bounds.Width - icon - padding);
+            }
+            DrawImageListText(args.Graphics, args.SubItem.Text, bounds, text);
+            if (list.Focused && (args.ItemState & ListViewItemStates.Focused) != 0)
+                ControlPaint.DrawFocusRectangle(args.Graphics, args.Bounds, text, selected ? appearance.Accent : appearance.Input);
+        }
+
+        private void DrawImageListText(Graphics graphics, string text, Rectangle bounds, Color color)
+        {
+            bounds.Inflate(-4 * DeviceDpi / 96, 0);
+            if (bounds.Width <= 0) return;
+            TextRenderer.DrawText(graphics, text, list.Font, bounds, color,
+                TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
 
         /// <summary>
