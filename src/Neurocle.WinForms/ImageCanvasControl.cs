@@ -1183,6 +1183,11 @@ namespace Neurocle.WinForms
             bool crosshair = !ring && ((!SegEnabled && ObdEnabled && !ObdSelectMode) || (SegEnabled && SegTool.HasValue && SegTool != SegToolKind.Select));
             if (!ring && !crosshair) return;
             PointF center = toolCursor;
+            if (crosshair && !SegEnabled)
+            {
+                DrawSolidToolCrosshair(graphics, center);
+                return;
+            }
             using (var pen = new Pen(Color.White, 1f))
             using (var outline = new Pen(Color.Black, 1f))
             {
@@ -1223,6 +1228,19 @@ namespace Neurocle.WinForms
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// 在指標中心繪製細白邊的黑色實心十字。
+        /// </summary>
+        private static void DrawSolidToolCrosshair(Graphics graphics, PointF center)
+        {
+            float x = (float)Math.Round(center.X);
+            float y = (float)Math.Round(center.Y);
+            graphics.FillRectangle(Brushes.White, x - 7, y - 2, 15, 5);
+            graphics.FillRectangle(Brushes.White, x - 2, y - 7, 5, 15);
+            graphics.FillRectangle(Brushes.Black, x - 6, y - 1, 13, 3);
+            graphics.FillRectangle(Brushes.Black, x - 1, y - 6, 3, 13);
         }
 
         private static void DrawCursorMinus(Graphics graphics, Pen foreground, Pen shadow, float x, float y)

@@ -3716,6 +3716,7 @@ namespace Neurocle.Tests
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
             string imagePath = Path.Combine(directory, "source.png");
+            string obdImagePath = Path.Combine(directory, "obd-source.png");
             Directory.CreateDirectory(directory);
             try
             {
@@ -3723,6 +3724,8 @@ namespace Neurocle.Tests
                 {
                     using (Graphics graphics = Graphics.FromImage(source)) graphics.Clear(Color.Black);
                     source.Save(imagePath, ImageFormat.Png);
+                    using (Graphics graphics = Graphics.FromImage(source)) graphics.Clear(Color.SlateGray);
+                    source.Save(obdImagePath, ImageFormat.Png);
                 }
                 using (var canvas = new ImageCanvasControl { Size = new Size(100, 100) })
                 {
@@ -3731,18 +3734,26 @@ namespace Neurocle.Tests
                     Assert.AreEqual(Cursors.Arrow, canvas.Cursor, "The system pointer should remain visible without an image.");
                     canvas.SegEnabled = false;
                     canvas.CreateControl();
-                    canvas.LoadImage(imagePath);
-                    WaitForImage(canvas, imagePath);
+                    canvas.LoadImage(obdImagePath);
+                    WaitForImage(canvas, obdImagePath);
                     canvas.ObdEnabled = true;
                     canvas.ObdSelectMode = false;
                     RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, 50, 50, 0));
                     Assert.AreNotEqual(Cursors.Arrow, canvas.Cursor, "OBD rectangle mode should hide the system cursor and draw the small crosshair.");
                     Assert.AreNotEqual(Cursors.Cross.Handle, canvas.Cursor.Handle, "The system crosshair should not overlap the custom crosshair.");
-                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 44, 50).ToArgb(), "OBD rectangle mode should show a centered crosshair.");
+                    Assert.AreEqual(Color.Black.ToArgb(), RenderPixel(canvas, 50, 50).ToArgb(), "The crosshair must have a solid black center.");
+                    foreach (Point arm in new[] { new Point(44, 50), new Point(56, 50), new Point(50, 44), new Point(50, 56) })
+                        Assert.AreEqual(Color.Black.ToArgb(), RenderPixel(canvas, arm.X, arm.Y).ToArgb(), "The crosshair arms must be solid black.");
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 44, 48).ToArgb(), "The horizontal arm must have a thin white edge.");
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 48, 44).ToArgb(), "The vertical arm must have a thin white edge.");
+                    Assert.AreEqual(Color.SlateGray.ToArgb(), RenderPixel(canvas, 44, 47).ToArgb(), "The cursor must leave the surrounding image visible.");
 
                     canvas.ObdSelectMode = true;
                     Assert.AreEqual(Cursors.Arrow, canvas.Cursor);
+                    Assert.AreEqual(Color.SlateGray.ToArgb(), RenderPixel(canvas, 50, 50).ToArgb(), "Select mode must remove the drawn crosshair.");
                     canvas.ObdEnabled = false;
+                    canvas.LoadImage(imagePath);
+                    WaitForImage(canvas, imagePath);
                     canvas.SegEnabled = true;
                     canvas.SegStrokeWidth = 12;
                     canvas.SegTool = ImageCanvasControl.SegToolKind.Brush;
