@@ -1497,7 +1497,7 @@ namespace Neurocle.WinForms
                 string[] classNames = (summary == null ? new string[0] : summary.ClassIds).Where(classes.ContainsKey).Select(classId => classes[classId]).ToArray();
                 rows.Add(new DatasetRow(image, assignment, classNames, summary == null ? 0 : summary.AnnotationCount));
             }
-            datasetAssignments.LoadRows(rows, selected.Type != AnnotationSetType.Cla);
+            datasetAssignments.LoadRows(rows, selected.Type != AnnotationSetType.Cla, classes.Values, selected.Id);
         }
 
         /// <summary>

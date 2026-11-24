@@ -305,6 +305,77 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Dataset_class_filter_preserves_only_visible_selected_images_and_resets_for_another_set()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            Point originalCursor = Cursor.Position;
+            try
+            {
+                string firstPath = Path.Combine(directory, "batch-one.png");
+                string secondPath = Path.Combine(directory, "batch-two.png");
+                string outsideSearchPath = Path.Combine(directory, "outside.png");
+                CreateSolidImage(firstPath, Color.Red);
+                CreateSolidImage(secondPath, Color.Blue);
+                CreateSolidImage(outsideSearchPath, Color.Green);
+                using (var store = ProjectStore.Create(Path.Combine(directory, "project.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    string[] ids = store.ImportFiles(new[] { firstPath, secondPath, outsideSearchPath }).Select(image => image.Id).ToArray();
+                    AnnotationSet first = store.CreateAnnotationSet("first", AnnotationSetType.Cla);
+                    AnnotationSet second = store.CreateAnnotationSet("second", AnnotationSetType.Cla);
+                    AnnotationClass sharedName = store.GetClasses(first.Id).Single();
+                    AnnotationClass unused = store.AddClass(first.Id, "unused", "#123456");
+                    store.SetClaClass(first.Id, ids[0], sharedName.Id);
+                    store.SetClaClass(first.Id, ids[1], sharedName.Id);
+                    store.SetClaClass(second.Id, ids[0], store.GetClasses(second.Id).Single().Id);
+
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    TabControl pages = Field<TabControl>(form, "pages");
+                    TabPage datasetPage = Field<TabPage>(form, "datasetPage");
+                    pages.SelectedTab = datasetPage;
+                    ComboBox sets = Field<ComboBox>(form, "datasetAnnotationSets");
+                    sets.SelectedItem = AnnotationSet(sets, first.Id);
+                    ComboBox filter = Field<ComboBox>(form.DatasetAssignments, "classFilter");
+                    ListView list = Field<ListView>(form.DatasetAssignments, "list");
+                    CollectionAssert.AreEquivalent(new[] { Strings.DatasetFilterAll, sharedName.Name, unused.Name }, filter.Items.Cast<string>().ToArray());
+                    filter.SelectedItem = unused.Name;
+                    Assert.AreEqual(0, list.VirtualListSize);
+                    filter.SelectedItem = sharedName.Name;
+                    TextBox search = Field<TextBox>(form.DatasetAssignments, "fileNameSearch");
+                    search.Text = "batch";
+                    list.SelectedIndices.Add(0);
+                    list.SelectedIndices.Add(1);
+
+                    pages.SelectedTab = Field<TabPage>(form, "annotationPage");
+                    form.ImageBrowser.SelectImages(new[] { ids[0] });
+                    ListView browser = Field<ListView>(form.ImageBrowser, "list");
+                    AnswerNativeConfirmation(OpenClearMenuItem(browser, Strings.DatasetClearClass, 1), true);
+                    CollectionAssert.AreEqual(new[] { ids[1] }, form.DatasetAssignments.SelectedImageIds.ToArray());
+                    Assert.AreEqual(1, list.VirtualListSize);
+                    Assert.AreEqual(sharedName.Name, filter.SelectedItem);
+                    Assert.AreEqual("batch", search.Text);
+
+                    pages.SelectedTab = datasetPage;
+                    AnswerNativeConfirmation(OpenClearMenuItem(list, Strings.DatasetClearClass, 1), true);
+                    Assert.AreEqual(0, list.VirtualListSize);
+                    Assert.AreEqual(0, form.DatasetAssignments.SelectedImageIds.Count);
+                    Assert.AreEqual(sharedName.Name, filter.SelectedItem);
+                    sets.SelectedItem = AnnotationSet(sets, second.Id);
+                    Assert.AreEqual(Strings.DatasetFilterAll, filter.SelectedItem);
+                    Assert.AreEqual(2, list.VirtualListSize);
+                    Assert.AreEqual("batch", search.Text);
+                }
+            }
+            finally
+            {
+                Cursor.Position = originalCursor;
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         [DataRow(AnnotationSetType.Cla)]
         [DataRow(AnnotationSetType.Obd)]
         [DataRow(AnnotationSetType.Seg)]

@@ -17,6 +17,8 @@ namespace Neurocle.WinForms
         private readonly List<DatasetRow> rows = new List<DatasetRow>();
         // 保存套用篩選條件後的可見資料集列。
         private readonly List<DatasetRow> visibleRows = new List<DatasetRow>();
+        private string classFilterAnnotationSetId;
+        private bool updatingClassFilter;
         private IReadOnlyList<string> contextImageIds = new string[0];
 
         /// <summary>
@@ -46,7 +48,10 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">引發事件的篩選欄位。</param>
         /// <param name="args">選取項目變更事件資料。</param>
-        private void Filter_SelectedIndexChanged(object sender, EventArgs args) { RefreshRows(); }
+        private void Filter_SelectedIndexChanged(object sender, EventArgs args)
+        {
+            if (!updatingClassFilter) RefreshRows();
+        }
 
         private void FileNameSearch_TextChanged(object sender, EventArgs args) { RefreshRows(); }
 
@@ -203,17 +208,33 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="values">要載入的值集合。</param>
         /// <param name="showAnnotationCount">是否顯示標註數量欄位。</param>
-        public void LoadRows(IEnumerable<DatasetRow> values, bool showAnnotationCount = false)
+        /// <param name="classNames">目前標註集的類別名稱。</param>
+        /// <param name="annotationSetId">目前標註集的識別碼。</param>
+        public void LoadRows(IEnumerable<DatasetRow> values, bool showAnnotationCount = false,
+            IEnumerable<string> classNames = null, string annotationSetId = null)
         {
             if (showAnnotationCount && !list.Columns.Contains(annotationCountColumn)) list.Columns.Insert(5, annotationCountColumn);
             if (!showAnnotationCount && list.Columns.Contains(annotationCountColumn)) list.Columns.Remove(annotationCountColumn);
             rows.Clear();
             rows.AddRange(values ?? Enumerable.Empty<DatasetRow>());
-            string selectedClass = classFilter.SelectedItem as string;
-            classFilter.Items.Clear();
-            classFilter.Items.Add(Strings.DatasetFilterAll);
-            foreach (string value in rows.SelectMany(row => row.ClassNames).Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.Ordinal)) classFilter.Items.Add(value);
-            classFilter.SelectedItem = classFilter.Items.Contains(selectedClass) ? selectedClass : Strings.DatasetFilterAll;
+            string selectedClass = classFilterAnnotationSetId == annotationSetId && classFilter.SelectedIndex > 0
+                ? classFilter.SelectedItem as string
+                : null;
+            classFilterAnnotationSetId = annotationSetId;
+            string[] names = (classNames ?? rows.SelectMany(row => row.ClassNames))
+                .Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            updatingClassFilter = true;
+            try
+            {
+                classFilter.Items.Clear();
+                classFilter.Items.Add(Strings.DatasetFilterAll);
+                classFilter.Items.AddRange(names);
+                classFilter.SelectedIndex = Array.IndexOf(names, selectedClass) + 1;
+            }
+            finally
+            {
+                updatingClassFilter = false;
+            }
             RefreshRows();
         }
 
@@ -225,14 +246,14 @@ namespace Neurocle.WinForms
             if (list == null) return;
             var selectedIds = new HashSet<string>(list.SelectedIndices.Cast<int>().Where(index => index >= 0 && index < visibleRows.Count).Select(index => visibleRows[index].Image.Id), StringComparer.Ordinal);
             string set = setFilter.SelectedItem as string;
-            string className = classFilter.SelectedItem as string;
+            string className = classFilter.SelectedIndex > 0 ? classFilter.SelectedItem as string : null;
             string annotation = annotationFilter.SelectedItem as string;
             string retest = retestFilter.SelectedItem as string;
             string searchTerm = fileNameSearch.Text.Trim();
             IEnumerable<DatasetRow> filtered = rows.Where(row =>
                 (searchTerm.Length == 0 || row.Image.OriginalFileName.IndexOf(searchTerm, StringComparison.OrdinalIgnoreCase) >= 0) &&
                 (set == Strings.DatasetFilterAll || DatasetText(row.Assignment.Status) == set) &&
-                (className == Strings.DatasetFilterAll || row.ClassNames.Any(value => string.Equals(value, className, StringComparison.Ordinal))) &&
+                (className == null || row.ClassNames.Any(value => string.Equals(value, className, StringComparison.Ordinal))) &&
                 (annotation == Strings.DatasetFilterAll || (annotation == Strings.DatasetFilterAnnotated) == row.HasAnnotation) &&
                 (retest == Strings.DatasetFilterAll || (retest == Strings.DatasetFilterRetest) == row.Assignment.Retest));
             visibleRows.Clear();
