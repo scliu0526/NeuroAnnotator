@@ -4207,6 +4207,60 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Seg_width_tools_use_the_approved_ring_and_badge_with_stationary_ctrl()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            string imagePath = Path.Combine(directory, "source.png");
+            Directory.CreateDirectory(directory);
+            try
+            {
+                CreateFilledImage(imagePath, Color.SlateGray, 100);
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 1;
+                    ImageCanvasControl canvas = form.AnnotationCanvas;
+                    canvas.SegEnabled = true;
+                    canvas.LoadImage(imagePath);
+                    WaitForImage(canvas, imagePath);
+                    Keys modifiers = Keys.None;
+                    canvas.ModifierKeysProvider = () => modifiers;
+                    var invalidated = new List<Rectangle>();
+                    canvas.Invalidated += (sender, args) => invalidated.Add(args.InvalidRect);
+                    foreach (ImageCanvasControl.SegToolKind tool in new[] { ImageCanvasControl.SegToolKind.Brush, ImageCanvasControl.SegToolKind.Line, ImageCanvasControl.SegToolKind.Eraser })
+                    {
+                        canvas.SegTool = tool;
+                        canvas.SegStrokeWidth = 15;
+                        canvas.SetZoomPercent(100);
+                        Point cursor = ImagePointToScreen(canvas, 50, 50);
+                        RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, cursor.X, cursor.Y, 0));
+                        var badge = new Point(cursor.X + 8, cursor.Y + 8);
+                        bool eraser = tool == ImageCanvasControl.SegToolKind.Eraser;
+                        Assert.AreEqual(Color.SlateGray.ToArgb(), RenderPixel(canvas, cursor.X, cursor.Y).ToArgb(), "The ring interior must remain clear for {0}.", tool);
+                        Assert.AreEqual(Color.Black.ToArgb(), RenderPixel(canvas, badge.X, badge.Y - 5).ToArgb());
+                        Assert.AreEqual(Color.Black.ToArgb(), RenderPixel(canvas, badge.X - 2, badge.Y).ToArgb());
+                        Assert.AreEqual((eraser ? Color.White : Color.Black).ToArgb(), RenderPixel(canvas, badge.X, badge.Y - 2).ToArgb());
+
+                        invalidated.Clear();
+                        modifiers = Keys.Control;
+                        RaiseKey(form, new KeyEventArgs(Keys.Control | Keys.ControlKey));
+                        Assert.IsTrue(invalidated.Any(bounds => bounds.Contains(new Rectangle(badge.X - 5, badge.Y - 5, 11, 11))), "Ctrl must repaint the badge while the pointer is stationary.");
+                        Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, badge.X, badge.Y - 2).ToArgb());
+                        modifiers = Keys.None;
+                        RaiseKeyUp(form, new KeyEventArgs(Keys.ControlKey));
+                        Assert.AreEqual((eraser ? Color.White : Color.Black).ToArgb(), RenderPixel(canvas, badge.X, badge.Y - 2).ToArgb());
+
+                        canvas.SegStrokeWidth = 20;
+                        Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, cursor.X - 10, cursor.Y).ToArgb(), "Changing the width must resize the {0} ring.", tool);
+                        canvas.SetZoomPercent(200);
+                        Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, cursor.X - 20, cursor.Y).ToArgb(), "Zoom must resize the {0} ring without pointer movement.", tool);
+                    }
+                }
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [STATestMethod]
         public void Seg_shape_tools_match_the_obd_crosshair_and_show_a_stationary_ctrl_badge()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));

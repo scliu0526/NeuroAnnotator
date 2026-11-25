@@ -1194,41 +1194,26 @@ namespace Neurocle.WinForms
                 {
                     float x = (float)Math.Round(center.X);
                     float y = (float)Math.Round(center.Y);
-                    DrawCursorMinusBadge(graphics, LocateCrosshairBadge(x, y, polygonStartMarker));
+                    DrawCursorBadge(graphics, LocateCursorBadge(x, y, 8, polygonStartMarker), erase: true);
                 }
                 return;
             }
-            using (var pen = new Pen(Color.White, 1f))
-            using (var outline = new Pen(Color.Black, 1f))
-            {
-                if (ring)
-                {
-                    float diameter = Math.Max(1f, (float)(SegStrokeWidth * viewport.Zoom));
-                    RectangleF bounds = new RectangleF(center.X - diameter / 2f, center.Y - diameter / 2f, diameter, diameter);
-                    graphics.DrawEllipse(outline, bounds.X - 1f, bounds.Y - 1f, bounds.Width + 2f, bounds.Height + 2f);
-                    graphics.DrawEllipse(pen, bounds);
-                    string symbol = (CurrentModifierKeys & Keys.Control) == Keys.Control || SegTool == SegToolKind.Eraser ? "−" : "+";
-                    float x = center.X + diameter / 2f + 2f, y = center.Y + diameter / 2f + 2f;
-                    if (symbol == "−") DrawCursorMinus(graphics, pen, outline, x, y);
-                    else
-                    {
-                        using (var font = new Font(Font.FontFamily, 9f, FontStyle.Bold))
-                        using (var brush = new SolidBrush(Color.White))
-                        using (var shadow = new SolidBrush(Color.Black))
-                        {
-                            graphics.DrawString(symbol, font, shadow, x + 1f, y + 1f);
-                            graphics.DrawString(symbol, font, brush, x, y);
-                        }
-                    }
-                }
-            }
+            float radius = Math.Max(1f, (float)(SegStrokeWidth * viewport.Zoom)) / 2f;
+            var ringBounds = new RectangleF(center.X - radius, center.Y - radius, radius * 2f, radius * 2f);
+            graphics.DrawEllipse(Pens.White, ringBounds);
+            ringBounds.Inflate(1f, 1f);
+            graphics.DrawEllipse(Pens.Black, ringBounds);
+            bool erase = SegTool == SegToolKind.Eraser || (CurrentModifierKeys & Keys.Control) == Keys.Control;
+            int badgeOffset = Math.Max(5, (int)Math.Round((radius + 4f) / Math.Sqrt(2d)));
+            PointF badge = LocateCursorBadge((float)Math.Round(center.X), (float)Math.Round(center.Y), badgeOffset);
+            DrawCursorBadge(graphics, badge, erase);
         }
 
-        private PointF LocateCrosshairBadge(float x, float y, PointF? polygonStartMarker)
+        private PointF LocateCursorBadge(float x, float y, int spacing, PointF? polygonStartMarker = null)
         {
-            int offsetX = x + 13 < ClientSize.Width ? 8 : -8;
-            int offsetY = y + 13 < ClientSize.Height ? 8 : -8;
-            var badge = new PointF(x + offsetX, y + offsetY);
+            int offsetX = x + spacing + 5 < ClientSize.Width ? spacing : -spacing;
+            int offsetY = y + spacing + 5 < ClientSize.Height ? spacing : -spacing;
+            var badge = new PointF(Math.Max(5, Math.Min(ClientSize.Width - 6, x + offsetX)), Math.Max(5, Math.Min(ClientSize.Height - 6, y + offsetY)));
             if (!polygonStartMarker.HasValue || !CursorMarkersOverlap(badge, polygonStartMarker.Value)) return badge;
 
             // 靠近起點時，先嘗試十字相鄰的其他角落，再沿畫布內側拉開兩個標記。
@@ -1267,20 +1252,15 @@ namespace Neurocle.WinForms
         }
 
         /// <summary>
-        /// 繪製白底黑邊的 Ctrl 擦除標記。
+        /// 繪製白底黑邊的新增或擦除標記。
         /// </summary>
-        private static void DrawCursorMinusBadge(Graphics graphics, PointF center)
+        private static void DrawCursorBadge(Graphics graphics, PointF center, bool erase)
         {
             var bounds = new RectangleF(center.X - 5, center.Y - 5, 10, 10);
             graphics.FillEllipse(Brushes.White, bounds);
             graphics.DrawEllipse(Pens.Black, bounds);
             graphics.DrawLine(Pens.Black, center.X - 2, center.Y, center.X + 2, center.Y);
-        }
-
-        private static void DrawCursorMinus(Graphics graphics, Pen foreground, Pen shadow, float x, float y)
-        {
-            graphics.DrawLine(shadow, x + 1f, y + 4f, x + 7f, y + 4f);
-            graphics.DrawLine(foreground, x, y + 3f, x + 6f, y + 3f);
+            if (!erase) graphics.DrawLine(Pens.Black, center.X, center.Y - 2, center.X, center.Y + 2);
         }
 
         /// <summary>
