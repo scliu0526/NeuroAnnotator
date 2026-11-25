@@ -3814,13 +3814,13 @@ namespace Neurocle.Tests
                     canvas.SetZoomPercent(100);
                     canvas.SegTool = ImageCanvasControl.SegToolKind.Rect;
                     RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, 50, 50, 0));
-                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 44, 50).ToArgb());
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 44, 48).ToArgb());
                     RaiseEvent(canvas, "OnMouseLeave", EventArgs.Empty);
                     Assert.AreEqual(Cursors.Arrow, canvas.Cursor, "Leaving the canvas should restore the system pointer.");
                     canvas.SetZoomPercent(125);
-                    Assert.AreEqual(Color.Black.ToArgb(), RenderPixel(canvas, 44, 50).ToArgb(), "Zooming after pointer leave should not restore a stale cursor.");
+                    Assert.AreEqual(Color.Black.ToArgb(), RenderPixel(canvas, 44, 48).ToArgb(), "Zooming after pointer leave should not restore a stale cursor.");
                     RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, 50, 50, 0));
-                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 44, 50).ToArgb(), "Moving back over the canvas should restore its cursor.");
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 44, 48).ToArgb(), "Moving back over the canvas should restore its cursor.");
 
                     canvas.SegTool = ImageCanvasControl.SegToolKind.Select;
                     Assert.AreEqual(Cursors.Arrow, canvas.Cursor);
@@ -4207,22 +4207,22 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
-        public void Main_form_ctrl_key_immediately_repaints_stationary_seg_cursor()
+        public void Seg_shape_tools_match_the_obd_crosshair_and_show_a_stationary_ctrl_badge()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
             string imagePath = Path.Combine(directory, "source.png");
             Directory.CreateDirectory(directory);
             try
             {
-                CreateFilledImage(imagePath, Color.Black, 100);
+                CreateFilledImage(imagePath, Color.SlateGray, 100);
                 using (var form = new MainForm(new ProjectLifecycle()))
                 {
                     form.Show();
                     System.Windows.Forms.Application.DoEvents();
                     form.Controls.OfType<TabControl>().Single().SelectedIndex = 1;
                     ImageCanvasControl canvas = form.AnnotationCanvas;
-                    canvas.SegEnabled = true;
-                    canvas.SegTool = ImageCanvasControl.SegToolKind.Rect;
+                    canvas.ObdEnabled = true;
+                    canvas.ObdSelectMode = false;
                     canvas.LoadImage(imagePath);
                     WaitForImage(canvas, imagePath);
 
@@ -4230,21 +4230,40 @@ namespace Neurocle.Tests
                     canvas.ModifierKeysProvider = () => modifiers;
                     Point cursor = ImagePointToScreen(canvas, 50, 50);
                     RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, cursor.X, cursor.Y, 0));
-                    var invalidated = new List<Rectangle>();
-                    canvas.Invalidated += (sender, args) => invalidated.Add(args.InvalidRect);
+                    using (var obd = new Bitmap(canvas.Width, canvas.Height))
+                    using (var seg = new Bitmap(canvas.Width, canvas.Height))
+                    {
+                        canvas.DrawToBitmap(obd, canvas.ClientRectangle);
+                        canvas.ObdEnabled = false;
+                        canvas.SegEnabled = true;
+                        var invalidated = new List<Rectangle>();
+                        canvas.Invalidated += (sender, args) => invalidated.Add(args.InvalidRect);
+                        Point badge = new Point(cursor.X + 8, cursor.Y + 8);
+                        foreach (ImageCanvasControl.SegToolKind tool in new[] { ImageCanvasControl.SegToolKind.Polygon, ImageCanvasControl.SegToolKind.Rect, ImageCanvasControl.SegToolKind.Ellipse })
+                        {
+                            canvas.SegTool = tool;
+                            canvas.DrawToBitmap(seg, canvas.ClientRectangle);
+                            for (int x = cursor.X - 7; x <= cursor.X + 7; x++)
+                            for (int y = cursor.Y - 7; y <= cursor.Y + 7; y++)
+                                Assert.AreEqual(obd.GetPixel(x, y), seg.GetPixel(x, y), "{0} must use the OBD cursor silhouette.", tool);
+                            Assert.AreEqual(Color.SlateGray.ToArgb(), seg.GetPixel(badge.X, badge.Y).ToArgb());
 
-                    modifiers = Keys.Control;
-                    RaiseKey(form, new KeyEventArgs(Keys.Control | Keys.ControlKey));
+                            invalidated.Clear();
+                            modifiers = Keys.Control;
+                            RaiseKey(form, new KeyEventArgs(Keys.Control | Keys.ControlKey));
+                            Assert.AreEqual(1, invalidated.Count, "Pressing Ctrl must repaint without pointer movement.");
+                            Assert.IsTrue(invalidated[0].Contains(new Rectangle(badge.X - 5, badge.Y - 5, 11, 11)));
+                            canvas.DrawToBitmap(seg, canvas.ClientRectangle);
+                            Assert.AreEqual(Color.Black.ToArgb(), seg.GetPixel(badge.X, badge.Y).ToArgb(), "The badge must contain a black minus.");
+                            Assert.AreEqual(Color.White.ToArgb(), seg.GetPixel(badge.X, badge.Y - 2).ToArgb(), "The badge must have a white background.");
+                            Assert.AreEqual(Color.Black.ToArgb(), seg.GetPixel(badge.X, badge.Y - 5).ToArgb(), "The badge must have a black outline.");
 
-                    Assert.AreEqual(1, invalidated.Count, "Pressing Ctrl through the main window must repaint a stationary SEG cursor immediately.");
-                    Assert.IsTrue(invalidated[0].Contains(cursor), "The immediate Ctrl repaint must cover the stationary cursor.");
-                    Rectangle symbolBounds = new Rectangle(cursor.X + 7, cursor.Y + 4, 16, 16);
-                    Assert.IsTrue(CountNonBlackPixels(canvas, symbolBounds) > 0, "Pressing Ctrl must immediately display the SEG erase minus without pointer movement.");
-
-                    modifiers = Keys.None;
-                    RaiseKeyUp(form, new KeyEventArgs(Keys.ControlKey));
-                    Assert.AreEqual(2, invalidated.Count, "Releasing Ctrl through the main window must restore the stationary SEG cursor immediately.");
-                    Assert.AreEqual(0, CountNonBlackPixels(canvas, symbolBounds), "Releasing Ctrl must immediately remove the SEG erase minus.");
+                            modifiers = Keys.None;
+                            RaiseKeyUp(form, new KeyEventArgs(Keys.ControlKey));
+                            Assert.AreEqual(2, invalidated.Count, "Releasing Ctrl must repaint without pointer movement.");
+                            Assert.AreEqual(Color.SlateGray.ToArgb(), RenderPixel(canvas, badge.X, badge.Y).ToArgb());
+                        }
+                    }
                     form.Close();
                 }
             }
@@ -4636,7 +4655,7 @@ namespace Neurocle.Tests
                     canvas.CreateControl();
                     canvas.LoadImage(imagePath);
                     WaitForImage(canvas, imagePath);
-                    Point start = ImagePointToScreen(canvas, 20, 20);
+                    Point start = ImagePointToScreen(canvas, 30, 30);
                     Point next = ImagePointToScreen(canvas, 50, 20);
                     Point cursor = ImagePointToScreen(canvas, 50, 40);
 
@@ -4649,8 +4668,18 @@ namespace Neurocle.Tests
                         Assert.AreEqual(Color.Black.ToArgb(), rendered.GetPixel(start.X + 4, start.Y).ToArgb(), "The polygon start marker should have a black outline.");
                     }
 
+                    canvas.ModifierKeysProvider = () => Keys.Control;
+                    canvas.SetControlModifierState(true);
+                    RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, start.X - 8, start.Y - 8, 0));
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, start.X, start.Y).ToArgb(), "The start marker must remain visible when the default badge would overlap it.");
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, start.X - 16, start.Y - 2).ToArgb(), "The badge must move left when it would cover the start marker.");
+                    canvas.ModifierKeysProvider = () => Keys.None;
+                    canvas.SetControlModifierState(false);
+
                     RaiseMouse(canvas, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, next.X, next.Y, 0));
                     RaiseMouse(canvas, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 0, next.X, next.Y, 0));
+                    RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, start.X + 8, start.Y, 0));
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, start.X, start.Y).ToArgb(), "Two points cannot close a polygon.");
                     RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, cursor.X, cursor.Y, 0));
                     using (var rendered = new Bitmap(canvas.Width, canvas.Height))
                     {
@@ -4662,14 +4691,41 @@ namespace Neurocle.Tests
                     Point third = ImagePointToScreen(canvas, 50, 50);
                     RaiseMouse(canvas, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, third.X, third.Y, 0));
                     RaiseMouse(canvas, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 0, third.X, third.Y, 0));
-                    Point closeCursor = ImagePointToScreen(canvas, 21, 20);
+                    RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, start.X + 9, start.Y, 0));
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, start.X, start.Y).ToArgb(), "The preview must not snap at nine screen pixels.");
+                    RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, start.X + 8, start.Y, 0));
+                    Assert.AreEqual(Color.Blue.ToArgb(), RenderPixel(canvas, start.X, start.Y).ToArgb(), "The preview must snap at eight screen pixels.");
+                    Point closeCursor = new Point(start.X + 1, start.Y);
                     RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, closeCursor.X, closeCursor.Y, 0));
+                    canvas.ModifierKeysProvider = () => Keys.Control;
+                    canvas.SetControlModifierState(true);
                     using (var rendered = new Bitmap(canvas.Width, canvas.Height))
                     {
                         canvas.DrawToBitmap(rendered, canvas.ClientRectangle);
                         Assert.AreEqual(Color.Blue.ToArgb(), rendered.GetPixel(start.X, start.Y).ToArgb(), "The closure-ready marker should use the annotation class color.");
                         Assert.AreEqual(Color.Blue.ToArgb(), rendered.GetPixel(start.X + 3, start.Y + 3).ToArgb(), "The closure-ready marker should grow to about 10 screen pixels.");
+                        Assert.AreEqual(Color.White.ToArgb(), rendered.GetPixel(closeCursor.X + 8, closeCursor.Y + 6).ToArgb(), "The Ctrl badge must remain visible alongside the closure marker.");
                     }
+
+                    canvas.DiscardUnfinishedShape();
+                    RaiseMouse(canvas, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 16, 14, 0));
+                    RaiseMouse(canvas, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 0, 16, 14, 0));
+                    RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, 2, 2, 0));
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 16, 14).ToArgb(), "The start marker must remain visible at a corner.");
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 38, 8).ToArgb(), "The Ctrl badge must remain visible when neither side can be flipped.");
+
+                    canvas.DiscardUnfinishedShape();
+                    foreach (Point vertex in new[] { new Point(7, 7), new Point(36, 7), new Point(36, 30) })
+                    {
+                        RaiseMouse(canvas, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, vertex.X, vertex.Y, 0));
+                        RaiseMouse(canvas, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 0, vertex.X, vertex.Y, 0));
+                    }
+                    var invalidated = new List<Rectangle>();
+                    canvas.Invalidated += (sender, args) => invalidated.Add(args.InvalidRect);
+                    RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.None, 0, 2, 2, 0));
+                    Assert.AreEqual(Color.Blue.ToArgb(), RenderPixel(canvas, 7, 7).ToArgb(), "The corner start marker must still show closure readiness.");
+                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 38, 8).ToArgb(), "The displaced badge must remain visible beside the closure marker.");
+                    Assert.IsTrue(invalidated.Any(bounds => bounds.Contains(new Rectangle(33, 5, 11, 11))), "The displaced badge must fit inside the repaint region.");
                 }
             }
             finally

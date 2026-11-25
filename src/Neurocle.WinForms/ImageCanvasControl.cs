@@ -1050,11 +1050,13 @@ namespace Neurocle.WinForms
                     }
                 }
             }
+            PointF? polygonStartMarker = null;
+            bool canClosePolygon = false;
             if (segPath.Count > 0)
             {
                 PointF[] points = segPath.Select(viewport.ImageToScreen).ToArray();
                 float width = SegTool == SegToolKind.Polygon ? 3f : SegTool == SegToolKind.Brush || SegTool == SegToolKind.Eraser ? Math.Max(1f, (float)(segPathStrokeWidth * viewport.Zoom)) : 1f;
-                bool canClosePolygon = SegTool == SegToolKind.Polygon && segPath.Count >= 3 && DistanceInScreenPixels(segPath[0], segCursor) <= 8f;
+                canClosePolygon = SegTool == SegToolKind.Polygon && segPath.Count >= 3 && DistanceInScreenPixels(segPath[0], segCursor) <= 8f;
                 using (var pen = new Pen(PreviewTrackColor, width))
                 {
                     pen.LineJoin = LineJoin.Round;
@@ -1072,18 +1074,7 @@ namespace Neurocle.WinForms
                         using (var fill = new SolidBrush(PreviewTrackColor)) args.Graphics.FillEllipse(fill, points[0].X - diameter / 2f, points[0].Y - diameter / 2f, diameter, diameter);
                     }
                 }
-                if (SegTool == SegToolKind.Polygon)
-                {
-                    PointF start = points[0];
-                    float diameter = canClosePolygon ? 10f : 8f;
-                    using (var fill = new SolidBrush(canClosePolygon ? previewColor : Color.White))
-                    using (var outline = new Pen(Color.Black, 1f))
-                    {
-                        RectangleF marker = new RectangleF(start.X - diameter / 2f, start.Y - diameter / 2f, diameter, diameter);
-                        args.Graphics.FillEllipse(fill, marker);
-                        args.Graphics.DrawEllipse(outline, marker);
-                    }
-                }
+                if (SegTool == SegToolKind.Polygon) polygonStartMarker = points[0];
             }
             if (segLineStart.HasValue && SegTool == SegToolKind.Line)
             {
@@ -1094,7 +1085,19 @@ namespace Neurocle.WinForms
                     args.Graphics.DrawLine(pen, viewport.ImageToScreen(segLineStart.Value), viewport.ImageToScreen(segCursor));
                 }
             }
-            DrawToolCursor(args.Graphics);
+            DrawToolCursor(args.Graphics, polygonStartMarker);
+            if (polygonStartMarker.HasValue)
+            {
+                // 閉合標記與十字重疊時仍需可辨認。
+                PointF start = polygonStartMarker.Value;
+                float diameter = canClosePolygon ? 10f : 8f;
+                var marker = new RectangleF(start.X - diameter / 2f, start.Y - diameter / 2f, diameter, diameter);
+                using (var fill = new SolidBrush(canClosePolygon ? previewColor : Color.White))
+                {
+                    args.Graphics.FillEllipse(fill, marker);
+                    args.Graphics.DrawEllipse(Pens.Black, marker);
+                }
+            }
             DrawCanvasThumbnail(args.Graphics);
         }
 
@@ -1176,16 +1179,23 @@ namespace Neurocle.WinForms
         /// 依目前標註工具繪製滑鼠位置的筆刷、線型或橡皮擦預覽。
         /// </summary>
         /// <param name="graphics">供繪圖使用的圖形表面。</param>
-        private void DrawToolCursor(Graphics graphics)
+        /// <param name="polygonStartMarker">畫筆起點在畫布上的位置。</param>
+        private void DrawToolCursor(Graphics graphics, PointF? polygonStartMarker)
         {
             if (!hasToolCursor || (!ObdEnabled && !SegEnabled)) return;
             bool ring = SegEnabled && (SegTool == SegToolKind.Brush || SegTool == SegToolKind.Line || SegTool == SegToolKind.Eraser);
             bool crosshair = !ring && ((!SegEnabled && ObdEnabled && !ObdSelectMode) || (SegEnabled && SegTool.HasValue && SegTool != SegToolKind.Select));
             if (!ring && !crosshair) return;
             PointF center = toolCursor;
-            if (crosshair && !SegEnabled)
+            if (crosshair)
             {
                 DrawSolidToolCrosshair(graphics, center);
+                if (SegEnabled && (CurrentModifierKeys & Keys.Control) == Keys.Control)
+                {
+                    float x = (float)Math.Round(center.X);
+                    float y = (float)Math.Round(center.Y);
+                    DrawCursorMinusBadge(graphics, LocateCrosshairBadge(x, y, polygonStartMarker));
+                }
                 return;
             }
             using (var pen = new Pen(Color.White, 1f))
@@ -1211,23 +1221,36 @@ namespace Neurocle.WinForms
                         }
                     }
                 }
-                else
-                {
-                    graphics.DrawLine(outline, center.X - 6f, center.Y, center.X - 2f, center.Y);
-                    graphics.DrawLine(outline, center.X + 2f, center.Y, center.X + 6f, center.Y);
-                    graphics.DrawLine(outline, center.X, center.Y - 6f, center.X, center.Y - 2f);
-                    graphics.DrawLine(outline, center.X, center.Y + 2f, center.X, center.Y + 6f);
-                    graphics.DrawLine(pen, center.X - 6f, center.Y, center.X - 2f, center.Y);
-                    graphics.DrawLine(pen, center.X + 2f, center.Y, center.X + 6f, center.Y);
-                    graphics.DrawLine(pen, center.X, center.Y - 6f, center.X, center.Y - 2f);
-                    graphics.DrawLine(pen, center.X, center.Y + 2f, center.X, center.Y + 6f);
-                    if (SegEnabled && (CurrentModifierKeys & Keys.Control) == Keys.Control)
-                    {
-                        float x = center.X + 8f, y = center.Y + 5f;
-                        DrawCursorMinus(graphics, pen, outline, x, y);
-                    }
-                }
             }
+        }
+
+        private PointF LocateCrosshairBadge(float x, float y, PointF? polygonStartMarker)
+        {
+            int offsetX = x + 13 < ClientSize.Width ? 8 : -8;
+            int offsetY = y + 13 < ClientSize.Height ? 8 : -8;
+            var badge = new PointF(x + offsetX, y + offsetY);
+            if (!polygonStartMarker.HasValue || !CursorMarkersOverlap(badge, polygonStartMarker.Value)) return badge;
+
+            // 靠近起點時，先嘗試十字相鄰的其他角落，再沿畫布內側拉開兩個標記。
+            var alternatives = new[]
+            {
+                new PointF(x - offsetX, y + offsetY), new PointF(x + offsetX, y - offsetY),
+                new PointF(x - offsetX, y - offsetY), new PointF(x + offsetX * 4.5F, y + offsetY),
+                new PointF(x + offsetX, y + offsetY * 4.5F)
+            };
+            foreach (PointF candidate in alternatives)
+            {
+                if (candidate.X >= 5 && candidate.X + 5 < ClientSize.Width && candidate.Y >= 5 && candidate.Y + 5 < ClientSize.Height
+                    && !CursorMarkersOverlap(candidate, polygonStartMarker.Value)) return candidate;
+            }
+            return badge;
+        }
+
+        private static bool CursorMarkersOverlap(PointF first, PointF second)
+        {
+            float dx = first.X - second.X;
+            float dy = first.Y - second.Y;
+            return dx * dx + dy * dy < 100;
         }
 
         /// <summary>
@@ -1241,6 +1264,17 @@ namespace Neurocle.WinForms
             graphics.FillRectangle(Brushes.White, x - 2, y - 7, 5, 15);
             graphics.FillRectangle(Brushes.Black, x - 6, y - 1, 13, 3);
             graphics.FillRectangle(Brushes.Black, x - 1, y - 6, 3, 13);
+        }
+
+        /// <summary>
+        /// 繪製白底黑邊的 Ctrl 擦除標記。
+        /// </summary>
+        private static void DrawCursorMinusBadge(Graphics graphics, PointF center)
+        {
+            var bounds = new RectangleF(center.X - 5, center.Y - 5, 10, 10);
+            graphics.FillEllipse(Brushes.White, bounds);
+            graphics.DrawEllipse(Pens.Black, bounds);
+            graphics.DrawLine(Pens.Black, center.X - 2, center.Y, center.X + 2, center.Y);
         }
 
         private static void DrawCursorMinus(Graphics graphics, Pen foreground, Pen shadow, float x, float y)
@@ -1817,7 +1851,7 @@ namespace Neurocle.WinForms
         {
             float radius = SegEnabled && (SegTool == SegToolKind.Brush || SegTool == SegToolKind.Line || SegTool == SegToolKind.Eraser)
                 ? (float)(SegStrokeWidth * viewport.Zoom / 2d + 14f)
-                : 20f;
+                : SegEnabled && SegTool == SegToolKind.Polygon ? 42f : 20f;
             return Rectangle.Round(new RectangleF(center.X - radius, center.Y - radius, radius * 2f, radius * 2f));
         }
 
