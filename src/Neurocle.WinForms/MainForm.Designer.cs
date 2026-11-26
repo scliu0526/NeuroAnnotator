@@ -66,7 +66,7 @@ namespace Neurocle.WinForms
             this.annotationPage = new TabPage(Strings.AnnotationPage);
             this.annotationHeader = new FlowLayoutPanel();
             this.annotationSets = new ComboBox();
-            this.datasetAnnotationSets = new ComboBox();
+            this.datasetAnnotationSets = new WorkspaceComboBox();
             this.annotationSidebar = new Panel();
             this.annotationClasses = new FlowLayoutPanel();
             this.annotationTools = new FlowLayoutPanel();

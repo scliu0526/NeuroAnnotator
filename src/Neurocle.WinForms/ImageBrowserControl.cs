@@ -29,6 +29,7 @@ namespace Neurocle.WinForms
         private IReadOnlyList<string> contextImageIds = new string[0];
         private UiTheme appearance;
         private readonly ContextMenuStrip imageMenu = new ContextMenuStrip();
+        private readonly Font clearMenuFont = new Font("Microsoft JhengHei UI", 15F);
         private readonly ToolStripMenuItem clearRetestItem = new ToolStripMenuItem(Strings.DatasetClearRetest);
         private readonly ToolStripMenuItem clearClassItem = new ToolStripMenuItem(Strings.DatasetClearClass);
         private readonly ToolStripMenuItem clearSetItem = new ToolStripMenuItem(Strings.DatasetClearSet);
@@ -103,6 +104,7 @@ namespace Neurocle.WinForms
         public ImageBrowserControl()
         {
             InitializeComponent();
+            Disposed += (sender, args) => { imageMenu.Dispose(); clearMenuFont.Dispose(); };
             imageMenu.Items.Add(clearRetestItem);
             imageMenu.Items.Add(clearClassItem);
             imageMenu.Items.Add(clearSetItem);
@@ -114,7 +116,7 @@ namespace Neurocle.WinForms
 
         private void ImageMenu_Opening(object sender, System.ComponentModel.CancelEventArgs args)
         {
-            Point location = list.PointToClient(Cursor.Position);
+            Point location = list.ContextMenuPoint ?? list.PointToClient(Cursor.Position);
             ListViewItem item = list.HitTest(location).Item;
             if (item == null || !item.Selected)
             {
@@ -243,6 +245,7 @@ namespace Neurocle.WinForms
         internal void ApplyAppearance(UiTheme theme)
         {
             appearance = theme;
+            WorkspaceMenuRenderer.ApplyClearCommands(imageMenu, clearRetestItem, clearClassItem, clearSetItem, theme, clearMenuFont, DeviceDpi);
             theme.ColorSurface(this, theme.Panel);
             theme.ColorSurface(list, theme.Input);
             theme.ColorSurface(search, theme.Input);
@@ -348,9 +351,19 @@ namespace Neurocle.WinForms
     internal class SelectionPreservingListView : ListView
     {
         private const int RightButtonDownMessage = 0x0204;
+        private const int ContextMenuMessage = 0x007B;
+        internal Point? ContextMenuPoint { get; private set; }
 
         protected override void WndProc(ref Message message)
         {
+            if (message.Msg == ContextMenuMessage && message.LParam != new IntPtr(-1))
+            {
+                long coordinates = message.LParam.ToInt64();
+                ContextMenuPoint = PointToClient(new Point((short)coordinates, (short)(coordinates >> 16)));
+                try { base.WndProc(ref message); }
+                finally { ContextMenuPoint = null; }
+                return;
+            }
             if (message.Msg == RightButtonDownMessage)
             {
                 long coordinates = message.LParam.ToInt64();

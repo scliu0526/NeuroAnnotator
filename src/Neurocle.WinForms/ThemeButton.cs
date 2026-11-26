@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace Neurocle.WinForms
@@ -13,6 +14,13 @@ namespace Neurocle.WinForms
         internal UiGlyph Glyph { get; set; }
         internal bool Primary { get; set; }
         internal bool Destructive { get; set; }
+        internal bool ShowBorder { get; set; } = true;
+        internal int GlyphSize { get; set; } = 20;
+        internal float TextSize { get; set; }
+        internal bool ShowSeparator { get; set; }
+        internal bool UseParentSurface { get; set; }
+        internal bool OverlayOnCanvas { get; set; }
+        internal bool CenterContent { get; set; }
 
         internal void ApplyTheme(UiTheme value)
         {
@@ -23,25 +31,47 @@ namespace Neurocle.WinForms
         protected override void OnPaint(PaintEventArgs e)
         {
             Rectangle bounds = ClientRectangle;
-            Color background = !Enabled ? theme.Disabled
-                : pressing ? theme.Pressed : hovering ? theme.Hover : Primary ? theme.Accent : theme.Panel;
+            Color background = !Enabled ? UseParentSurface ? theme.Background : theme.Disabled
+                : pressing ? theme.Pressed : hovering ? theme.Hover : Primary ? theme.Accent : UseParentSurface ? theme.Background : theme.Panel;
+            if (OverlayOnCanvas && theme == UiTheme.MistWhiteBlue && !Enabled) background = Color.FromArgb(158, 160, 163);
             Color foreground = !Enabled ? theme.DisabledText : Primary && !hovering && !pressing ? theme.AccentText : theme.Text;
-            UiTheme.Fill(e.Graphics, background, bounds);
-            if (bounds.Width > 1 && bounds.Height > 1)
+            bool outline = ShowBorder || (theme == UiTheme.MistWhiteBlue && !UseParentSurface);
+            if (outline && bounds.Width > 1 && bounds.Height > 1)
             {
-                using (var pen = new Pen(Enabled && Primary ? theme.Focus : theme.Border))
-                    e.Graphics.DrawRectangle(pen, 0, 0, bounds.Width - 1, bounds.Height - 1);
+                UiTheme.Fill(e.Graphics, Parent?.BackColor ?? theme.Background, bounds);
+                var frame = new Rectangle(0, 0, bounds.Width - 1, bounds.Height - 1);
+                int radius = (theme == UiTheme.MistWhiteBlue ? 8 : 5) * DeviceDpi / 96;
+                SmoothingMode smoothing = e.Graphics.SmoothingMode;
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (GraphicsPath path = UiTheme.RoundedFrame(frame, radius))
+                using (var fill = new SolidBrush(background))
+                using (var edge = new Pen(Enabled && Primary ? theme.Focus : theme.Border))
+                {
+                    e.Graphics.FillPath(fill, path);
+                    e.Graphics.DrawPath(edge, path);
+                }
+                e.Graphics.SmoothingMode = smoothing;
             }
+            else UiTheme.Fill(e.Graphics, background, bounds);
             if (Focused && bounds.Width > 7 && bounds.Height > 7)
             {
                 using (var pen = new Pen(theme.Focus, 2f))
                     e.Graphics.DrawRectangle(pen, 3, 3, bounds.Width - 7, bounds.Height - 7);
             }
-            int iconSize = 20 * DeviceDpi / 96;
+            if (ShowSeparator && bounds.Height > 20)
+                using (var separator = new Pen(theme.Border))
+                    e.Graphics.DrawLine(separator, bounds.Right - 1, 11, bounds.Right - 1, bounds.Bottom - 11);
+            int iconSize = GlyphSize * DeviceDpi / 96;
             int inset = 9 * DeviceDpi / 96;
+            int glyphWidth = Glyph == UiGlyph.None ? 0 : iconSize + inset;
+            using var sizedFont = TextSize > 0 ? new Font(Font.FontFamily, TextSize) : null;
+            Font font = sizedFont ?? Font;
+            int textWidth = CenterContent ? TextRenderer.MeasureText(Text, font, Size.Empty, TextFormatFlags.NoPadding).Width : 0;
+            int start = CenterContent ? System.Math.Max(inset, (bounds.Width - glyphWidth - textWidth) / 2) : inset;
+            Graphics graphics = e.Graphics;
             if (Glyph != UiGlyph.None)
-                UiGlyphs.Draw(e.Graphics, Glyph,
-                    new Rectangle(Text.Length == 0 ? (bounds.Width - iconSize) / 2 : inset, (bounds.Height - iconSize) / 2, iconSize, iconSize),
+                UiGlyphs.Draw(graphics, Glyph,
+                    new Rectangle(Text.Length == 0 ? (bounds.Width - iconSize) / 2 : start, (bounds.Height - iconSize) / 2, iconSize, iconSize),
                     Enabled && Destructive ? theme.Danger : foreground);
             else if (Image != null)
             {
@@ -55,13 +85,14 @@ namespace Neurocle.WinForms
                         new[] { foreground.R / 255f, foreground.G / 255f, foreground.B / 255f, 0f, 1f }
                     });
                     tint.SetColorMatrix(matrix);
-                    e.Graphics.DrawImage(Image, iconBounds, 0, 0, Image.Width, Image.Height, GraphicsUnit.Pixel, tint);
+                    graphics.DrawImage(Image, iconBounds, 0, 0, Image.Width, Image.Height, GraphicsUnit.Pixel, tint);
                 }
             }
             if (Text.Length == 0) return;
-            int start = Glyph == UiGlyph.None ? inset : iconSize + 2 * inset;
-            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(start, 0, System.Math.Max(0, bounds.Width - start - inset), bounds.Height),
-                foreground, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            int textStart = start + glyphWidth;
+            TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+            if (CenterContent) flags |= TextFormatFlags.NoPadding;
+            TextRenderer.DrawText(graphics, Text, font, new Rectangle(textStart, 0, System.Math.Max(0, bounds.Width - textStart - inset), bounds.Height), foreground, flags);
         }
 
         protected override void OnMouseEnter(System.EventArgs e) { hovering = true; Invalidate(); base.OnMouseEnter(e); }

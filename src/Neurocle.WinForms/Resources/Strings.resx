@@ -146,7 +146,7 @@
   <data name="DatasetFilterSet" xml:space="preserve"><value>資料集：</value></data>
   <data name="DatasetFilterClass" xml:space="preserve"><value>類別：</value></data>
   <data name="DatasetFilterAnnotation" xml:space="preserve"><value>標註：</value></data>
-  <data name="DatasetFilterRetest" xml:space="preserve"><value>Retest：</value></data>
+  <data name="DatasetFilterRetest" xml:space="preserve"><value>Retest</value></data>
   <data name="DatasetFilterAll" xml:space="preserve"><value>全部</value></data>
   <data name="DatasetFilterAnnotated" xml:space="preserve"><value>有標註</value></data>
   <data name="DatasetFilterEmpty" xml:space="preserve"><value>無標註</value></data>

@@ -28,6 +28,7 @@ namespace Neurocle.WinForms
         public DatasetAssignmentControl()
         {
             InitializeComponent();
+            InitializeWorkspaceAppearance();
         }
 
         /// <summary>
@@ -147,7 +148,7 @@ namespace Neurocle.WinForms
 
         private void DatasetMenu_Opening(object sender, System.ComponentModel.CancelEventArgs args)
         {
-            Point location = list.PointToClient(Cursor.Position);
+            Point location = list.ContextMenuPoint ?? list.PointToClient(Cursor.Position);
             ListViewItem item = list.HitTest(location).Item;
             if (item == null || !item.Selected)
             {
@@ -218,8 +219,12 @@ namespace Neurocle.WinForms
         public void LoadRows(IEnumerable<DatasetRow> values, bool showAnnotationCount = false,
             IEnumerable<string> classNames = null, string annotationSetId = null)
         {
-            if (showAnnotationCount && !list.Columns.Contains(annotationCountColumn)) list.Columns.Insert(5, annotationCountColumn);
-            if (!showAnnotationCount && list.Columns.Contains(annotationCountColumn)) list.Columns.Remove(annotationCountColumn);
+            if (showAnnotationCount != list.Columns.Contains(annotationCountColumn))
+            {
+                if (showAnnotationCount) list.Columns.Insert(5, annotationCountColumn);
+                else list.Columns.Remove(annotationCountColumn);
+                SizeListColumns(force: true);
+            }
             rows.Clear();
             rows.AddRange(values ?? Enumerable.Empty<DatasetRow>());
             splitAllButton.Enabled = rows.Any(row => !row.Image.IsMissing);
@@ -277,6 +282,7 @@ namespace Neurocle.WinForms
                 restoringSelection = false;
             }
             list.Invalidate();
+            if (emptyResults != null) emptyResults.Visible = rows.Count > 0 && visibleRows.Count == 0;
             UpdateSplitButtons();
         }
 

@@ -54,6 +54,9 @@
     <Compile Include="UiTheme.cs" />
     <Compile Include="UiGlyphs.cs" />
     <Compile Include="ThemeButton.cs" />
+    <Compile Include="WorkspaceComboBox.cs" />
+    <Compile Include="WorkspaceMenuRenderer.cs" />
+    <Compile Include="DatasetAssignmentControl.Appearance.cs" />
     <Compile Include="AppearanceDialog.cs" />
     <Compile Include="MainForm.Appearance.cs">
       <DependentUpon>MainForm.cs</DependentUpon>

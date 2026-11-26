@@ -39,6 +39,7 @@ namespace Neurocle.WinForms
             imageCanvas.Paint += DrawEmptyImagePreview;
             imageCanvas.ImageLoaded += (path, version, success) => UpdateImageCommands();
             imageBrowser.SelectionChanged += (sender, args) => UpdateImageCommands();
+            datasetAssignments.AttachProjectHeader(datasetHeader, datasetSetLabel, datasetAnnotationSets);
             ApplyAppearance(appearance);
             UpdateImageCommands();
             PositionAppearanceSettings();
@@ -56,6 +57,9 @@ namespace Neurocle.WinForms
             theme.ColorSurface(imageZoom, theme.Input);
             theme.ColorSurface(imageCanvas, theme.Input);
             imageBrowser.ApplyAppearance(theme);
+            theme.ColorSurface(datasetPage, theme.Background);
+            datasetAssignments.ApplyAppearance(theme);
+            datasetAnnotationSets.ApplyTheme(theme);
             appearanceSettingsButton.ApplyTheme(theme);
             ((ThemeButton)importImagesButton).ApplyTheme(theme);
             ((ThemeButton)importFolderButton).ApplyTheme(theme);

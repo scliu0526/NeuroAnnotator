@@ -6,7 +6,8 @@ namespace Neurocle.WinForms
     internal enum UiGlyph
     {
         None, Settings, Images, Annotation, Dataset, Export, ImportImages, ImportFolder, Delete, DeleteAll, Fit, Check,
-        Add, Edit, ImportFile, Eye, EyeOff
+        Add, Subtract, Edit, ImportFile, Eye, EyeOff, Brand, Search, Unassigned, Blocked, Flag, Shuffle, Zip, Json, Close,
+        ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation
     }
 
     internal static class UiGlyphs
@@ -28,6 +29,15 @@ namespace Neurocle.WinForms
                             graphics.DrawPolygon(pen, new[] { P(9, 2), P(15, 2), P(16, 5), P(19, 5), P(22, 10), P(20, 12), P(22, 14), P(19, 19), P(16, 19), P(15, 22), P(9, 22), P(8, 19), P(5, 19), P(2, 14), P(4, 12), P(2, 10), P(5, 5), P(8, 5) });
                             graphics.DrawEllipse(pen, 9, 9, 6, 6);
                             break;
+                        case UiGlyph.Brand:
+                            graphics.DrawPolygon(pen, new[] { P(12, 1), P(22, 7), P(22, 17), P(12, 23), P(2, 17), P(2, 7) });
+                            graphics.DrawLines(pen, new[] { P(7, 7), P(12, 4), P(18, 8), P(18, 15), P(14, 18), P(14, 11), P(7, 7) });
+                            graphics.DrawLines(pen, new[] { P(5, 11), P(10, 14), P(10, 20) });
+                            break;
+                        case UiGlyph.Search:
+                            graphics.DrawEllipse(pen, 3, 3, 12, 12);
+                            graphics.DrawLine(pen, 13, 13, 21, 21);
+                            break;
                         case UiGlyph.Images:
                         case UiGlyph.ImportImages:
                             graphics.DrawRectangle(pen, 2, 4, 20, 16);
@@ -39,24 +49,61 @@ namespace Neurocle.WinForms
                                 graphics.DrawLine(pen, 17, 4, 21, 4);
                             }
                             break;
+                        case UiGlyph.ClearAnnotation:
                         case UiGlyph.Annotation:
                             graphics.DrawPolygon(pen, new[] { P(3, 16), P(16, 3), P(21, 8), P(8, 21), P(3, 21) });
                             graphics.DrawLine(pen, 13, 6, 18, 11);
+                            if (glyph == UiGlyph.ClearAnnotation)
+                            {
+                                graphics.DrawEllipse(pen, 15, 15, 8, 8);
+                                graphics.DrawLine(pen, 17.5F, 17.5F, 20.5F, 20.5F);
+                                graphics.DrawLine(pen, 20.5F, 17.5F, 17.5F, 20.5F);
+                            }
                             break;
                         case UiGlyph.Dataset:
+                        case UiGlyph.Unassigned:
                             graphics.DrawPolygon(pen, new[] { P(2, 8), P(12, 3), P(22, 8), P(12, 13) });
                             graphics.DrawLines(pen, new[] { P(2, 12), P(12, 17), P(22, 12) });
                             graphics.DrawLines(pen, new[] { P(2, 16), P(12, 21), P(22, 16) });
+                            if (glyph == UiGlyph.Unassigned)
+                            {
+                                graphics.DrawEllipse(pen, 15, 15, 7, 7);
+                                graphics.DrawLine(pen, 17, 18.5F, 20, 18.5F);
+                            }
+                            break;
+                        case UiGlyph.Blocked:
+                            graphics.DrawEllipse(pen, 3, 3, 18, 18);
+                            graphics.DrawLine(pen, 6, 6, 18, 18);
+                            break;
+                        case UiGlyph.ClearRetest:
+                        case UiGlyph.Flag:
+                            graphics.DrawLine(pen, 4, 3, 4, 22);
+                            graphics.DrawLines(pen, new[] { P(4, 4), P(9, 3), P(16, 6), P(21, 5), P(19, 12), P(14, 13), P(8, 10), P(4, 11) });
+                            if (glyph == UiGlyph.ClearRetest)
+                            {
+                                graphics.DrawEllipse(pen, 14, 14, 9, 9);
+                                graphics.DrawLine(pen, 16.5F, 18.5F, 20.5F, 18.5F);
+                            }
+                            break;
+                        case UiGlyph.Shuffle:
+                            graphics.DrawLines(pen, new[] { P(2, 6), P(7, 6), P(16, 18), P(21, 18) });
+                            graphics.DrawLines(pen, new[] { P(2, 18), P(7, 18), P(16, 6), P(21, 6) });
+                            graphics.DrawLines(pen, new[] { P(18, 3), P(21, 6), P(18, 9) });
+                            graphics.DrawLines(pen, new[] { P(18, 15), P(21, 18), P(18, 21) });
                             break;
                         case UiGlyph.Export:
                             graphics.DrawLines(pen, new[] { P(11, 4), P(3, 4), P(3, 21), P(20, 21), P(20, 13) });
                             graphics.DrawLines(pen, new[] { P(14, 3), P(21, 3), P(21, 10) });
                             graphics.DrawLine(pen, 10, 14, 21, 3);
                             break;
+                        case UiGlyph.Folder:
                         case UiGlyph.ImportFolder:
                             graphics.DrawPolygon(pen, new[] { P(2, 5), P(9, 5), P(12, 8), P(22, 8), P(22, 20), P(2, 20) });
-                            graphics.DrawLine(pen, 13, 14, 19, 14);
-                            graphics.DrawLine(pen, 16, 11, 16, 17);
+                            if (glyph == UiGlyph.ImportFolder)
+                            {
+                                graphics.DrawLine(pen, 13, 14, 19, 14);
+                                graphics.DrawLine(pen, 16, 11, 16, 17);
+                            }
                             break;
                         case UiGlyph.Delete:
                         case UiGlyph.DeleteAll:
@@ -76,8 +123,23 @@ namespace Neurocle.WinForms
                         case UiGlyph.Check:
                             graphics.DrawLines(pen, new[] { P(4, 12), P(9, 17), P(20, 6) });
                             break;
+                        case UiGlyph.Close:
+                            graphics.DrawLine(pen, 4, 4, 20, 20);
+                            graphics.DrawLine(pen, 4, 20, 20, 4);
+                            break;
+                        case UiGlyph.ChevronUp:
+                            graphics.DrawLines(pen, new[] { new PointF(5, 15), new PointF(12, 8), new PointF(19, 15) });
+                            break;
+                        case UiGlyph.ChevronDown:
+                            graphics.DrawLines(pen, new[] { new PointF(5, 9), new PointF(12, 16), new PointF(19, 9) });
+                            break;
+                        case UiGlyph.Copy:
+                            graphics.DrawRectangle(pen, 8, 4, 11, 14);
+                            graphics.DrawLines(pen, new[] { new PointF(5, 7), new PointF(4, 7), new PointF(4, 21), new PointF(15, 21), new PointF(15, 20) });
+                            break;
                         case UiGlyph.Add:
-                            graphics.DrawLine(pen, 12, 4, 12, 20);
+                        case UiGlyph.Subtract:
+                            if (glyph == UiGlyph.Add) graphics.DrawLine(pen, 12, 4, 12, 20);
                             graphics.DrawLine(pen, 4, 12, 20, 12);
                             break;
                         case UiGlyph.Edit:
@@ -89,6 +151,21 @@ namespace Neurocle.WinForms
                             graphics.DrawLines(pen, new[] { P(17, 3), P(17, 7), P(21, 7) });
                             graphics.DrawLine(pen, 2, 12, 13, 12);
                             graphics.DrawLines(pen, new[] { P(10, 9), P(13, 12), P(10, 15) });
+                            break;
+                        case UiGlyph.Zip:
+                        case UiGlyph.Json:
+                            graphics.DrawPolygon(pen, new[] { P(5, 2), P(15, 2), P(20, 7), P(20, 22), P(5, 22) });
+                            graphics.DrawLines(pen, new[] { P(15, 2), P(15, 7), P(20, 7) });
+                            if (glyph == UiGlyph.Zip)
+                            {
+                                graphics.DrawLines(pen, new[] { P(10, 3), P(12, 5), P(10, 7), P(12, 9), P(10, 11), P(12, 13), P(10, 15) });
+                                graphics.DrawEllipse(pen, 9, 16, 4, 3);
+                            }
+                            else
+                            {
+                                graphics.DrawLines(pen, new[] { P(10, 10), P(8, 12), P(9, 14), P(8, 16), P(10, 18) });
+                                graphics.DrawLines(pen, new[] { P(15, 10), P(17, 12), P(16, 14), P(17, 16), P(15, 18) });
+                            }
                             break;
                         case UiGlyph.Eye:
                         case UiGlyph.EyeOff:

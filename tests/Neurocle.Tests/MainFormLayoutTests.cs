@@ -23,6 +23,155 @@ namespace Neurocle.Tests
     public class MainFormLayoutTests
     {
         [STATestMethod]
+        public void Dataset_workspace_keeps_geometry_selection_and_filters_across_appearances()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var store = ProjectStore.Create(Path.Combine(directory, "dataset.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    string a = Path.Combine(directory, "panel-a.png");
+                    string b = Path.Combine(directory, "panel-b.png");
+                    CreateSolidImage(a, Color.SteelBlue);
+                    CreateSolidImage(b, Color.Gold);
+                    ProjectImage[] images = store.ImportFiles(new[] { a, b }).ToArray();
+                    AnnotationSet set = store.CreateAnnotationSet("dataset", AnnotationSetType.Obd);
+                    store.AddClass(set.Id, "刮痕", "#7F60C0");
+                    store.SetDatasetAssignments(set.Id, images.Select(image => image.Id).ToArray(), DatasetAssignmentStatus.Train);
+                    form.WindowState = FormWindowState.Normal;
+                    form.Size = new Size(1672, 941);
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 2;
+                    System.Windows.Forms.Application.DoEvents();
+
+                    DatasetAssignmentControl dataset = form.DatasetAssignments;
+                    var list = Field<ListView>(dataset, "list");
+                    var filter = Field<ComboBox>(dataset, "setFilter");
+                    var search = Field<TextBox>(dataset, "fileNameSearch");
+                    var classes = Field<ComboBox>(dataset, "classFilter");
+                    var split = Field<Button>(dataset, "splitSelectedButton");
+                    filter.SelectedIndex = 1;
+                    search.Text = "panel";
+                    list.SelectedIndices.Add(0);
+                    list.SelectedIndices.Add(1);
+                    Assert.IsTrue(split.Enabled);
+                    Control[] controls = Descendants<Control>(dataset).ToArray();
+                    Rectangle[] bounds = controls.Select(control => control.Bounds).ToArray();
+                    int[] widths = list.Columns.Cast<ColumnHeader>().Select(column => column.Width).ToArray();
+                    Button settings = Field<Button>(form, "appearanceSettingsButton");
+                    Rectangle[] clearMenuBounds = null;
+                    foreach (UiTheme theme in new[] { UiTheme.MistWhiteBlue, UiTheme.HighContrast, UiTheme.GraphiteBlue })
+                    {
+                        SelectAppearance(form, settings, theme.Key, true, form.BackColor);
+                        CollectionAssert.AreEqual(bounds, controls.Select(control => control.Bounds).ToArray());
+                        CollectionAssert.AreEqual(widths, list.Columns.Cast<ColumnHeader>().Select(column => column.Width).ToArray());
+                        CollectionAssert.AreEquivalent(images.Select(image => image.Id).ToArray(), dataset.SelectedImageIds.ToArray());
+                        Assert.AreEqual("panel", search.Text);
+                        Assert.AreEqual(1, filter.SelectedIndex);
+                        Rectangle itemBounds = list.GetItemRect(0);
+                        Point anchor = list.PointToScreen(new Point(itemBounds.Left + 20, itemBounds.Top + itemBounds.Height / 2));
+                        SendWindowMessage(list.Handle, 0x007B, list.Handle, new IntPtr((anchor.X & 0xffff) | (anchor.Y << 16)));
+                        ContextMenuStrip menu = list.ContextMenuStrip;
+                        Assert.IsTrue(menu.Visible);
+                        Assert.AreEqual(276 * list.DeviceDpi / 96, menu.Width, "The clear menu must fit the glyphs and full labels.");
+                        CollectionAssert.AreEqual(new[] { "清除 Retest (2)", "清除類別 (2)", "清除資料集 (2)" }, menu.Items.Cast<ToolStripItem>().Select(item => item.Text).ToArray());
+                        CollectionAssert.AreEqual(new[] { UiGlyph.ClearRetest, UiGlyph.ClearAnnotation, UiGlyph.Unassigned }, menu.Items.Cast<ToolStripItem>().Select(item => (UiGlyph)item.Tag).ToArray());
+                        Rectangle[] menuBounds = menu.Items.Cast<ToolStripItem>().Select(item => item.Bounds).ToArray();
+                        if (clearMenuBounds == null) clearMenuBounds = menuBounds;
+                        else CollectionAssert.AreEqual(clearMenuBounds, menuBounds);
+                        menu.Close();
+                    }
+
+                    search.Text = "no matching file";
+                    Assert.AreEqual(0, list.VirtualListSize);
+                    Assert.IsFalse(split.Enabled);
+                    SelectAppearance(form, settings, UiTheme.HighContrast.Key, true, form.BackColor);
+                    Assert.AreEqual("no matching file", search.Text);
+                    Assert.AreEqual(1, filter.SelectedIndex);
+                    Assert.AreEqual(0, list.VirtualListSize);
+                    Assert.IsFalse(split.Enabled);
+                    search.Clear();
+                    classes.SelectedItem = "刮痕";
+                    var noResults = Field<Label>(dataset, "emptyResults");
+                    Rectangle emptyBounds = noResults.Bounds;
+                    foreach (UiTheme theme in UiTheme.Choices)
+                    {
+                        SelectAppearance(form, settings, theme.Key, true, form.BackColor);
+                        Assert.AreEqual("刮痕", classes.SelectedItem);
+                        Assert.AreEqual(0, list.VirtualListSize);
+                        Assert.IsTrue(noResults.Visible);
+                        Assert.AreEqual(emptyBounds, noResults.Bounds);
+                        Assert.IsFalse(split.Enabled);
+                        Assert.IsTrue(Field<Button>(dataset, "splitAllButton").Enabled);
+                    }
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
+        public void Compact_dataset_keeps_a_visible_image_and_operable_train_test_proportions()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string source = Path.Combine(directory, "compact.png");
+                CreateFilledImage(source, Color.SteelBlue, 20);
+                using (var store = ProjectStore.Create(Path.Combine(directory, "compact.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    store.ImportFiles(new[] { source });
+                    store.CreateAnnotationSet("compact", AnnotationSetType.Obd);
+                    Invoke(form, "ReplaceProject", store);
+                    form.WindowState = FormWindowState.Normal;
+                    form.ClientSize = new Size(640, 360);
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 2;
+                    System.Windows.Forms.Application.DoEvents();
+
+                    DatasetAssignmentControl dataset = form.DatasetAssignments;
+                    var list = Field<ListView>(dataset, "list");
+                    Assert.AreEqual(1, list.VirtualListSize);
+                    Rectangle row = list.GetItemRect(0);
+                    Assert.IsTrue(row.Height > 0 && row.Bottom <= list.ClientSize.Height, "At least the first image must remain visible at the minimum window size.");
+                    var train = Field<NumericUpDown>(dataset, "trainPercent");
+                    var test = Field<NumericUpDown>(dataset, "testPercent");
+                    var ratios = Field<TableLayoutPanel>(dataset, "splitPercentages");
+                    Assert.AreEqual(0, ratios.GetRow(train.Parent));
+                    Assert.AreEqual(1, ratios.GetRow(test.Parent));
+                    Control spinButtons = train.Controls.Cast<Control>().Single(control => !(control is TextBox));
+                    RaiseEvent(train, "OnMouseEnter", EventArgs.Empty);
+                    Assert.IsTrue(spinButtons.Visible);
+                    TextBox editor = train.Controls.OfType<TextBox>().Single();
+                    Assert.IsTrue(editor.Width >= TextRenderer.MeasureText("80", editor.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
+                    train.UpButton();
+                    Assert.AreEqual(81m, train.Value);
+                    Assert.AreEqual(19m, test.Value);
+                    EnterNumericText(test, "25");
+                    Assert.AreEqual(75m, train.Value);
+                    Assert.AreEqual(25m, test.Value);
+
+                    form.ClientSize = new Size(1600, 900);
+                    System.Windows.Forms.Application.DoEvents();
+                    Invoke(dataset, "ConfigureCompactLayout", false, 192);
+                    Assert.AreEqual(80, train.Parent.Height);
+                    Invoke(dataset, "ConfigureCompactLayout", true, 192);
+                    Assert.AreEqual(new Size(98, 68), train.Parent.Size, "A wide-to-compact transition at 200% must retain room for the spinner and both digits.");
+                    Assert.AreEqual(1, ratios.GetRow(test.Parent));
+                    Assert.AreEqual(80F, ratios.RowStyles[1].Height);
+                }
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [STATestMethod]
         public void Annotation_workspace_keeps_vertical_tools_and_footer_geometry_across_themes()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
@@ -251,8 +400,16 @@ namespace Neurocle.Tests
                 button.DrawToBitmap(focused, button.ClientRectangle);
                 Assert.AreEqual(UiTheme.GraphiteBlue.Focus.ToArgb(), focused.GetPixel(3, 3).ToArgb());
             }
-            button.Enabled = false;
-            Assert.AreNotEqual(normal, ReadButtonBackground(button));
+            using (var enabled = new Bitmap(button.Width, button.Height))
+            using (var disabled = new Bitmap(button.Width, button.Height))
+            {
+                button.DrawToBitmap(enabled, button.ClientRectangle);
+                button.Enabled = false;
+                button.DrawToBitmap(disabled, button.ClientRectangle);
+                Assert.IsTrue(Enumerable.Range(10, button.GlyphSize).Any(x =>
+                    Enumerable.Range(9, button.Height - 18).Any(y => enabled.GetPixel(x, y) != disabled.GetPixel(x, y))),
+                    "The glyph must distinguish the enabled and disabled states.");
+            }
         }
 
         private static Color ReadButtonBackground(Button button)
@@ -1755,27 +1912,27 @@ namespace Neurocle.Tests
                 Assert.AreEqual(2, manualActions.RowCount);
                 Assert.AreEqual(4, manualActions.Controls.Count);
                 TableLayoutPanel splitPercentages = Field<TableLayoutPanel>(datasetAssignments, "splitPercentages");
-                Assert.AreEqual(4, splitPercentages.ColumnCount);
-                Assert.AreEqual(2, splitPercentages.RowCount);
+                Assert.AreEqual(6, splitPercentages.ColumnCount);
+                Assert.AreEqual(1, splitPercentages.RowCount);
                 Assert.AreEqual(6, splitPercentages.Controls.Count);
                 Assert.AreEqual(0, splitPercentages.GetPositionFromControl(Field<Label>(datasetAssignments, "trainLabel")).Column);
                 Assert.AreEqual(0, splitPercentages.GetPositionFromControl(Field<Label>(datasetAssignments, "trainLabel")).Row);
-                Assert.AreEqual(2, splitPercentages.GetPositionFromControl(Field<Label>(datasetAssignments, "testLabel")).Column);
+                Assert.AreEqual(3, splitPercentages.GetPositionFromControl(Field<Label>(datasetAssignments, "testLabel")).Column);
                 Assert.AreEqual(0, splitPercentages.GetPositionFromControl(Field<Label>(datasetAssignments, "testLabel")).Row);
-                Assert.AreEqual(0, splitPercentages.GetPositionFromControl(Field<NumericUpDown>(datasetAssignments, "trainPercent")).Column);
-                Assert.AreEqual(1, splitPercentages.GetPositionFromControl(Field<NumericUpDown>(datasetAssignments, "trainPercent")).Row);
-                Assert.AreEqual(2, splitPercentages.GetPositionFromControl(Field<NumericUpDown>(datasetAssignments, "testPercent")).Column);
-                Assert.AreEqual(1, splitPercentages.GetPositionFromControl(Field<NumericUpDown>(datasetAssignments, "testPercent")).Row);
+                Assert.AreEqual(1, splitPercentages.GetPositionFromControl(Field<NumericUpDown>(datasetAssignments, "trainPercent").Parent).Column);
+                Assert.AreEqual(0, splitPercentages.GetPositionFromControl(Field<NumericUpDown>(datasetAssignments, "trainPercent").Parent).Row);
+                Assert.AreEqual(4, splitPercentages.GetPositionFromControl(Field<NumericUpDown>(datasetAssignments, "testPercent").Parent).Column);
+                Assert.AreEqual(0, splitPercentages.GetPositionFromControl(Field<NumericUpDown>(datasetAssignments, "testPercent").Parent).Row);
                 Assert.AreEqual("%", Field<Label>(datasetAssignments, "trainPercentSuffix").Text);
                 Assert.AreEqual("%", Field<Label>(datasetAssignments, "testPercentSuffix").Text);
-                Assert.AreEqual(2, splitPercentages.GetColumnSpan(Field<Label>(datasetAssignments, "trainLabel")));
-                Assert.AreEqual(2, splitPercentages.GetColumnSpan(Field<Label>(datasetAssignments, "testLabel")));
+                Assert.AreEqual(2, splitPercentages.GetPositionFromControl(Field<Label>(datasetAssignments, "trainPercentSuffix")).Column);
+                Assert.AreEqual(5, splitPercentages.GetPositionFromControl(Field<Label>(datasetAssignments, "testPercentSuffix")).Column);
                 TableLayoutPanel splitActions = Field<TableLayoutPanel>(datasetAssignments, "splitActions");
                 Assert.AreEqual(2, splitActions.ColumnCount);
                 Assert.AreEqual(2, splitActions.Controls.Count);
                 Assert.AreEqual("隨機切分", Field<Label>(datasetAssignments, "randomSplitLabel").Text);
                 Assert.AreEqual("手動分配", Field<Label>(datasetAssignments, "manualSplitLabel").Text);
-                Assert.AreEqual("資料集 Retest", Field<Label>(datasetAssignments, "retestSectionLabel").Text);
+                Assert.AreEqual("Retest", Field<Label>(datasetAssignments, "retestSectionLabel").Text);
                 Button splitSelected = Field<Button>(datasetAssignments, "splitSelectedButton");
                 Assert.IsFalse(splitSelected.Enabled);
                 datasetAssignments.CreateControl();

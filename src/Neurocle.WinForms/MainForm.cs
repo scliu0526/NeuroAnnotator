@@ -48,7 +48,7 @@ namespace Neurocle.WinForms
         // 保存標註頁目前選取的標註集欄位。
         private ComboBox annotationSets;
         // 保存資料集頁面目前選取的標註集欄位。
-        private ComboBox datasetAnnotationSets;
+        private WorkspaceComboBox datasetAnnotationSets;
         private Panel annotationSidebar;
         // 承載目前標註集的類別控制項。
         private FlowLayoutPanel annotationClasses;
