@@ -948,6 +948,52 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Class_menu_reuses_the_same_commands_and_geometry_in_every_theme()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var store = ProjectStore.Create(Path.Combine(directory, "project.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    AnnotationSet set = store.CreateAnnotationSet("金屬外觀", AnnotationSetType.Cla);
+                    AnnotationClass savedClass = store.AddClass(set.Id, "刮痕", null);
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    Field<TabControl>(form, "pages").SelectedIndex = 1;
+                    var panel = Field<FlowLayoutPanel>(form, "annotationClasses");
+                    var button = panel.Controls.OfType<ClassLabelButton>().Single(control => Equals(control.Tag, savedClass.Id));
+                    var menu = button.ContextMenuStrip;
+                    Rectangle[] bounds = null;
+                    foreach (UiTheme theme in UiTheme.Choices)
+                    {
+                        Invoke(form, "ApplyAppearance", theme);
+                        menu.Show(button, Point.Empty);
+                        Assert.IsTrue(menu.Visible);
+                        var items = menu.Items.Cast<ToolStripItem>().ToArray();
+                        CollectionAssert.AreEqual(new[] { UiGlyph.Edit, UiGlyph.Color, UiGlyph.Delete }, items.Select(item => (UiGlyph)item.Tag).ToArray());
+                        var itemBounds = items.Select(item => item.Bounds).ToArray();
+                        if (bounds == null) bounds = itemBounds;
+                        CollectionAssert.AreEqual(bounds, itemBounds);
+                        menu.Close();
+                    }
+
+                    SetField(form, "promptText", new Func<string, string>(_ => null));
+                    menu.Items[0].PerformClick();
+                    Assert.AreEqual("刮痕", store.GetClasses(set.Id).Single(value => value.Id == savedClass.Id).Name);
+                    SetField(form, "promptText", new Func<string, string>(_ => "表面刮痕"));
+                    menu.Items[0].PerformClick();
+                    Assert.AreEqual("表面刮痕", store.GetClasses(set.Id).Single(value => value.Id == savedClass.Id).Name);
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         [DataRow(false)]
         [DataRow(true)]
         public void Running_json_jobs_show_progress_only_in_the_work_queue(bool export)

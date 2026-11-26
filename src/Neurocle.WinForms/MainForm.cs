@@ -156,9 +156,9 @@ namespace Neurocle.WinForms
         // 提供圖片刪除確認的可替換判斷函式。
         private Func<string, bool> confirmImageDeletion;
         // 提供文字輸入提示的可替換函式。
-        private Func<string, string> promptText = Prompt;
+        private Func<string, string> promptText = null;
         // 提供刪除拒絕提示的可替換函式。
-        private Action<string> showDeleteWarning = message => MessageBox.Show(message, Strings.DeleteAnnotationSet, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        private Action<string> showDeleteWarning = null;
 
         // 提供測試存取圖片瀏覽控制項。
         internal ImageBrowserControl ImageBrowser { get { return imageBrowser; } }
@@ -1182,7 +1182,7 @@ namespace Neurocle.WinForms
         private void CreateAnnotationSet()
         {
             if (project == null) return;
-            using (var dialog = new AnnotationSetCreationDialog())
+            using (var dialog = new AnnotationSetCreationDialog(appearance))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK || !dialog.AnnotationSetType.HasValue || string.IsNullOrWhiteSpace(dialog.AnnotationSetName)) return;
                 CreateAnnotationSet(dialog.AnnotationSetType.Value, dialog.AnnotationSetName.Trim());
@@ -1352,7 +1352,7 @@ namespace Neurocle.WinForms
             canvas.SegRegions = canvas.SegEnabled ? project.GetSegRegions(selected.Id, selectedImageId) : null;
             if (project == null || selected == null)
             {
-                annotationClasses.Controls.Clear();
+                DisposeAnnotationClassButtons();
                 RefreshImageBrowser();
                 return;
             }
@@ -1364,7 +1364,7 @@ namespace Neurocle.WinForms
             if (!reuseButtons)
             {
                 annotationClasses.SuspendLayout();
-                annotationClasses.Controls.Clear();
+                DisposeAnnotationClassButtons();
                 foreach (AnnotationClass value in classes)
                 {
                     Color classColor = AnnotationColorFormat.ToColor(value.Color);
@@ -1389,10 +1389,26 @@ namespace Neurocle.WinForms
                             else RefreshAnnotationClasses();
                         }
                     };
-                    var menu = new ContextMenuStrip();
-                    menu.Items.Add(Strings.RenameAnnotationClass, null, (sender, args) => RunAnnotationCommand(() => RenameAnnotationClass(value)));
-                    menu.Items.Add(Strings.ChangeAnnotationClassColor, null, (sender, args) => RunAnnotationCommand(() => ChangeAnnotationClassColor(value)));
-                    menu.Items.Add(Strings.DeleteAnnotationClass, null, (sender, args) => RunAnnotationCommand(() => DeleteAnnotationClass(value)));
+                    var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = false, AutoSize = false };
+                    menu.Items.Add(Strings.RenameAnnotationClass, null, (sender, args) => RunAnnotationCommand(() => RenameAnnotationClass(value))).Tag = UiGlyph.Edit;
+                    menu.Items.Add(Strings.ChangeAnnotationClassColor, null, (sender, args) => RunAnnotationCommand(() => ChangeAnnotationClassColor(value))).Tag = UiGlyph.Color;
+                    menu.Items.Add(Strings.DeleteAnnotationClass, null, (sender, args) => RunAnnotationCommand(() => DeleteAnnotationClass(value))).Tag = UiGlyph.Delete;
+                    menu.Opening += (sender, args) =>
+                    {
+                        menu.Renderer = new WorkspaceMenuRenderer(appearance);
+                        menu.Font = button.Font;
+                        int width = 232 * menu.DeviceDpi / 96;
+                        int height = 36 * menu.DeviceDpi / 96;
+                        int inset = 3 * menu.DeviceDpi / 96;
+                        menu.Padding = new Padding(inset);
+                        menu.Size = new Size(width + 2 * inset, 3 * height + 2 * inset);
+                        foreach (ToolStripItem item in menu.Items)
+                        {
+                            item.AutoSize = false;
+                            item.Size = new Size(width, height);
+                        }
+                    };
+                    button.Disposed += (sender, args) => menu.Dispose();
                     button.ContextMenuStrip = menu;
                     annotationClasses.Controls.Add(button);
                 }
@@ -1448,6 +1464,11 @@ namespace Neurocle.WinForms
 
         // 取得目前選取的標註集模型。
         private AnnotationSet SelectedAnnotationSet { get { return annotationSets.SelectedItem as AnnotationSet; } }
+
+        private void DisposeAnnotationClassButtons()
+        {
+            foreach (ClassLabelButton button in annotationClasses.Controls.OfType<ClassLabelButton>().ToArray()) button.Dispose();
+        }
 
         /// <summary>
         /// 依目前模式和工具更新工具按鈕及提示。
@@ -2029,7 +2050,7 @@ namespace Neurocle.WinForms
         {
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null) return;
-            string name = promptText(Strings.AnnotationSetNamePrompt);
+            string name = PromptForAnnotationName(Strings.RenameAnnotationSet, Strings.AnnotationSetNamePrompt);
             if (name == null) return;
             project.RenameAnnotationSet(selected.Id, name);
             RefreshAnnotationSets();
@@ -2042,11 +2063,13 @@ namespace Neurocle.WinForms
         {
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null) return;
-            string name = promptText(Strings.DeleteAnnotationSetPrompt);
+            string name = PromptForAnnotationName(Strings.DeleteAnnotationSet, Strings.DeleteAnnotationSetPrompt, true);
             if (name == null) return;
             if (!project.DeleteAnnotationSet(selected.Id, name))
             {
-                showDeleteWarning(string.Format(Strings.DeleteAnnotationSetMismatch, selected.Name));
+                string warning = string.Format(Strings.DeleteAnnotationSetMismatch, selected.Name);
+                if (showDeleteWarning != null) showDeleteWarning(warning);
+                else MessageBox.Show(this, warning, Strings.DeleteAnnotationSet, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             RefreshAnnotationSets();
@@ -2076,7 +2099,7 @@ namespace Neurocle.WinForms
         /// <param name="value">要套用或檢查的值。</param>
         private void RenameAnnotationClass(AnnotationClass value)
         {
-            string name = promptText(Strings.AnnotationClassNamePrompt);
+            string name = PromptForAnnotationName(Strings.RenameAnnotationClass, Strings.AnnotationClassNamePrompt);
             if (name == null) return;
             project.RenameClass(value.Id, name);
             RefreshAnnotationClasses();
@@ -2149,16 +2172,12 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="prompt">要顯示的提示文字。</param>
         /// <returns>轉換或取得的文字結果。</returns>
-        private static string Prompt(string prompt)
+        private string PromptForAnnotationName(string title, string prompt, bool deleting = false)
         {
-            using (var dialog = new Form { Text = prompt, Width = 320, Height = 125, StartPosition = FormStartPosition.CenterParent })
-            using (var input = new TextBox { Dock = DockStyle.Top })
-            using (var ok = new Button { Text = Strings.Ok, Dock = DockStyle.Bottom, DialogResult = DialogResult.OK })
+            if (promptText != null) return promptText(prompt);
+            using (var dialog = new AnnotationNameDialog(appearance, title, prompt, deleting))
             {
-                dialog.Controls.Add(input);
-                dialog.Controls.Add(ok);
-                dialog.AcceptButton = ok;
-                return dialog.ShowDialog() == DialogResult.OK ? input.Text : null;
+                return dialog.ShowDialog(this) == DialogResult.OK ? dialog.EnteredName : null;
             }
         }
         /// <summary>

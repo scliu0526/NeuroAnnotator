@@ -7,7 +7,7 @@ namespace Neurocle.WinForms
     {
         None, Settings, Images, Annotation, Dataset, Export, ImportImages, ImportFolder, Delete, DeleteAll, Fit, Check,
         Add, Subtract, Edit, ImportFile, Eye, EyeOff, Brand, Search, Unassigned, Blocked, Flag, Shuffle, Zip, Json, Close,
-        ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation
+        ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation, Classification, Detection, Segmentation, Color
     }
 
     internal static class UiGlyphs
@@ -25,6 +25,39 @@ namespace Neurocle.WinForms
                 {
                     switch (glyph)
                     {
+                        case UiGlyph.Classification:
+                            pen.Width = 1.25f;
+                            graphics.DrawPolygon(pen, new[] { P(2, 14), P(13, 3), P(21, 3), P(21, 12), P(10, 23) });
+                            graphics.DrawEllipse(pen, 15, 6, 3, 3);
+                            break;
+                        case UiGlyph.Detection:
+                            pen.Width = 1.25f;
+                            graphics.DrawLine(pen, 7, 5, 17, 5);
+                            graphics.DrawLine(pen, 7, 19, 17, 19);
+                            graphics.DrawLine(pen, 5, 7, 5, 17);
+                            graphics.DrawLine(pen, 19, 7, 19, 17);
+                            foreach (Point point in new[] { P(5, 5), P(19, 5), P(19, 19), P(5, 19) })
+                                graphics.DrawRectangle(pen, point.X - 2, point.Y - 2, 4, 4);
+                            break;
+                        case UiGlyph.Segmentation:
+                            pen.Width = 1.25f;
+                            Point[] points = { P(2, 14), P(10, 4), P(20, 5), P(20, 16), P(13, 18), P(7, 22) };
+                            for (int i = 0; i < points.Length; i++)
+                            {
+                                Point p1 = points[i];
+                                Point p2 = points[(i + 1) % points.Length];
+                                double length = System.Math.Sqrt((p2.X - p1.X) * (p2.X - p1.X) + (p2.Y - p1.Y) * (p2.Y - p1.Y));
+                                float dx = (float)((p2.X - p1.X) * 1.6 / length);
+                                float dy = (float)((p2.Y - p1.Y) * 1.6 / length);
+                                graphics.DrawLine(pen, p1.X + dx, p1.Y + dy, p2.X - dx, p2.Y - dy);
+                                graphics.DrawEllipse(pen, p1.X - 1.6F, p1.Y - 1.6F, 3.2F, 3.2F);
+                            }
+                            break;
+                        case UiGlyph.Color:
+                            graphics.DrawEllipse(pen, 3, 3, 18, 18);
+                            graphics.DrawLines(pen, new[] { P(5, 17), P(14, 8), P(18, 12) });
+                            graphics.DrawEllipse(pen, 7, 6, 3, 3);
+                            break;
                         case UiGlyph.Settings:
                             graphics.DrawPolygon(pen, new[] { P(9, 2), P(15, 2), P(16, 5), P(19, 5), P(22, 10), P(20, 12), P(22, 14), P(19, 19), P(16, 19), P(15, 22), P(9, 22), P(8, 19), P(5, 19), P(2, 14), P(4, 12), P(2, 10), P(5, 5), P(8, 5) });
                             graphics.DrawEllipse(pen, 9, 9, 6, 6);

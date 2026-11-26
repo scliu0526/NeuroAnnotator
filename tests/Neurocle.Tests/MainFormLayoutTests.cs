@@ -2148,6 +2148,56 @@ namespace Neurocle.Tests
             }
         }
 
+        [STATestMethod]
+        public void Annotation_management_dialogs_share_geometry_and_keep_native_text_entry()
+        {
+            Rectangle[] creationBounds = null;
+            Rectangle[] renameBounds = null;
+            foreach (UiTheme theme in UiTheme.Choices)
+            {
+                using (var dialog = new AnnotationSetCreationDialog(theme))
+                {
+                    dialog.Show();
+                    var cards = Field<TableLayoutPanel>(dialog, "cardLayout").Controls.Cast<Control>().ToArray();
+                    var name = Field<TextBox>(dialog, "name");
+                    var cancel = Field<ThemeButton>(dialog, "cancelButton");
+                    var confirm = Field<ThemeButton>(dialog, "createButton");
+                    Assert.AreEqual(1, cards.Select(card => card.Top).Distinct().Count());
+                    var bounds = cards.Select(card => card.Bounds).Concat(new[] { name.Parent.Bounds, cancel.Bounds, confirm.Bounds }).ToArray();
+                    if (creationBounds == null) creationBounds = bounds;
+                    CollectionAssert.AreEqual(creationBounds, bounds);
+                    Assert.IsFalse(confirm.Enabled);
+                    ((Button)cards[1]).PerformClick();
+                    name.Text = "金屬外觀";
+                    Assert.AreEqual(AnnotationSetType.Obd, dialog.AnnotationSetType);
+                    Assert.IsTrue(confirm.Enabled);
+                    Assert.AreEqual(theme.Input, name.BackColor);
+                    dialog.ClientSize = new Size(640, 320);
+                    var content = Field<Panel>(dialog, "contentPanel");
+                    Assert.IsTrue(content.VerticalScroll.Visible, "The compact content needs vertical scrolling.");
+                    name.Focus();
+                    if (!content.ClientRectangle.Contains(name.Parent.Bounds) || !confirm.Parent.ClientRectangle.Contains(confirm.Bounds))
+                        Assert.Fail($"After scrolling the {theme.Name} dialog, content {content.ClientRectangle} has name frame {name.Parent.Bounds} and footer {confirm.Parent.ClientRectangle} has create button {confirm.Bounds}.");
+                }
+
+                using (var dialog = new AnnotationNameDialog(theme, "重新命名類別", "類別名稱", false))
+                {
+                    dialog.Show();
+                    var name = dialog.Controls.Find("name", true).OfType<TextBox>().Single();
+                    var cancel = (ThemeButton)dialog.CancelButton;
+                    var confirm = (ThemeButton)dialog.AcceptButton;
+                    var bounds = new[] { name.Parent.Bounds, cancel.Bounds, confirm.Bounds };
+                    if (renameBounds == null) renameBounds = bounds;
+                    CollectionAssert.AreEqual(renameBounds, bounds);
+                    Assert.AreEqual(string.Empty, dialog.EnteredName);
+                    Assert.AreEqual(DialogResult.Cancel, cancel.DialogResult);
+                    Assert.AreEqual(DialogResult.OK, confirm.DialogResult);
+                    name.Text = "表面刮痕";
+                    Assert.AreEqual("表面刮痕", dialog.EnteredName);
+                }
+            }
+        }
+
         [TestMethod]
         public void Page_tabs_fit_between_the_menu_and_status()
         {
@@ -6473,9 +6523,10 @@ namespace Neurocle.Tests
                         }
                         Button[] cards = { Field<Button>(dialog, "claCard"), Field<Button>(dialog, "obdCard"), Field<Button>(dialog, "segCard") };
                         Assert.AreEqual(3, cards.Length);
+                        CollectionAssert.AreEqual(new[] { UiGlyph.Classification, UiGlyph.Detection, UiGlyph.Segmentation },
+                            cards.Cast<AnnotationTypeCard>().Select(card => card.Glyph).ToArray());
                         foreach (Button card in cards)
                         {
-                            Assert.IsNotNull(card.Image, "{0} should display its embedded model type icon.", card.Name);
                             Assert.IsTrue(card.Width > 200 && card.Height > 100, "{0} should be visible as a full type card in the Designer layout.", card.Name);
                         }
                         Field<Button>(dialog, "claCard").PerformClick();
