@@ -1161,7 +1161,7 @@ namespace Neurocle.WinForms
         private void ManageMissingImages()
         {
             if (project == null) return;
-            using (var dialog = new MissingImagesForm(project)) dialog.ShowDialog(this);
+            using (var dialog = new MissingImagesForm(project, appearance)) dialog.ShowDialog(this);
             UpdateProjectStatus();
             imageBrowser.LoadImages(project.GetImages(), GetImagesDirectory(project.ProjectPath));
             RefreshAnnotationSets();
@@ -2186,7 +2186,7 @@ namespace Neurocle.WinForms
         private void ManageBackups()
         {
             if (project == null) return;
-            using (var dialog = new BackupManagementForm(project))
+            using (var dialog = new BackupManagementForm(project, appearance))
             {
                 if (dialog.ShowDialog(this) == DialogResult.OK && dialog.RestoredProject != null) ReplaceProject(dialog.RestoredProject);
             }

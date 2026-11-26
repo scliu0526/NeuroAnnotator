@@ -776,6 +776,83 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Project_maintenance_lists_require_selection_and_share_geometry_in_every_theme()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string projectPath = Path.Combine(directory, "project.neurocle");
+            string sourcePath = Path.Combine(directory, "CCD1_007.png");
+            using (var source = new Bitmap(16, 16)) source.Save(sourcePath, ImageFormat.Png);
+            try
+            {
+                using (var project = ProjectStore.Create(projectPath))
+                {
+                    ProjectImage image = project.ImportFiles(new[] { sourcePath }).Single();
+                    File.Delete(Path.Combine(project.ImagesDirectory, image.ManagedFileName));
+                }
+                var saved = new Dictionary<string, Rectangle[]>();
+                using (var project = ProjectStore.Open(projectPath))
+                {
+                    foreach (UiTheme theme in UiTheme.Choices)
+                    {
+                        using (var missing = new MissingImagesForm(project, theme))
+                        using (var backups = new BackupManagementForm(project, theme))
+                        {
+                            foreach (Form dialog in new Form[] { missing, backups })
+                            {
+                                dialog.Show();
+                                System.Windows.Forms.Application.DoEvents();
+                                bool isMissing = dialog == missing;
+                                var list = Field<ListBox>(dialog, isMissing ? "images" : "backups");
+                                var primary = Field<ThemeButton>(dialog, isMissing ? "relink" : "restore");
+                                var close = Field<ThemeButton>(dialog, "closeButton");
+                                Assert.AreEqual(FormBorderStyle.Sizable, dialog.FormBorderStyle);
+                                Assert.AreEqual(-1, list.SelectedIndex);
+                                Assert.IsFalse(primary.Enabled);
+                                Assert.AreEqual(isMissing ? UiGlyph.Relink : UiGlyph.Restore, primary.Glyph);
+                                Assert.IsTrue(list.Items.Count > 0);
+                                list.SelectedIndex = 0;
+                                Assert.IsTrue(primary.Enabled);
+                                if (isMissing) Assert.IsTrue(Field<ThemeButton>(dialog, "delete").Enabled);
+                                var controls = new Control[] { list, primary, close };
+                                var bounds = controls.Select(control => dialog.RectangleToClient(control.RectangleToScreen(control.ClientRectangle))).ToArray();
+                                if (!saved.ContainsKey(dialog.Name)) saved.Add(dialog.Name, bounds);
+                                CollectionAssert.AreEqual(saved[dialog.Name], bounds);
+                                list.ClearSelected();
+                                Assert.IsFalse(primary.Enabled);
+                                if (isMissing) Assert.IsFalse(Field<ThemeButton>(dialog, "delete").Enabled);
+                                dialog.Close();
+                            }
+                        }
+                    }
+                }
+            }
+            finally { Directory.Delete(directory, true); }
+
+            Assert.AreEqual(new Rectangle(1920, 0, 1366, 728), WorkspaceResizableListForm.FitBounds(
+                new Rectangle(1950, 40, 1440, 1000), new Rectangle(1920, 0, 1366, 728)));
+            using (var form = new Form { ClientSize = new Size(320, 160) })
+            using (var list = new WorkspaceRecordList { Dock = DockStyle.Fill })
+            {
+                string prefix = new string('x', 100);
+                string first = prefix + "-a.png";
+                string second = prefix + "-b.png";
+                list.Items.AddRange(new object[] { first, second });
+                form.Controls.Add(list);
+                form.Show();
+                list.SelectedIndex = 1;
+                Assert.AreEqual(second, list.AccessibleDescription);
+                var pointer = new MouseEventArgs(MouseButtons.None, 0, 10, list.GetItemRectangle(1).Top + 10, 0);
+                typeof(WorkspaceRecordList).GetMethod("OnMouseMove", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(list, new object[] { pointer });
+                Assert.AreEqual(second, Field<ToolTip>(list, "fullRecord").GetToolTip(list));
+                list.ClearSelected();
+                Assert.AreEqual(string.Empty, Field<ToolTip>(list, "fullRecord").GetToolTip(list));
+                Assert.AreEqual(string.Empty, list.AccessibleDescription);
+            }
+        }
+
+        [STATestMethod]
         public void Auxiliary_form_designer_controls_load_without_runtime_dependencies()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));

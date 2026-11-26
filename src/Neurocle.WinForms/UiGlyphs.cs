@@ -7,7 +7,8 @@ namespace Neurocle.WinForms
     {
         None, Settings, Images, Annotation, Dataset, Export, ImportImages, ImportFolder, Delete, DeleteAll, Fit, Check,
         Add, Subtract, Edit, ImportFile, Eye, EyeOff, Brand, Search, Unassigned, Blocked, Flag, Shuffle, Zip, Json, Close,
-        ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation, Classification, Detection, Segmentation, Color, ChevronRight
+        ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation, Classification, Detection, Segmentation, Color, ChevronRight,
+        Relink, Backup, Restore
     }
 
     internal static class UiGlyphs
@@ -25,6 +26,24 @@ namespace Neurocle.WinForms
                 {
                     switch (glyph)
                     {
+                        case UiGlyph.Relink:
+                            graphics.DrawArc(pen, 2, 10, 11, 11, 27, 266);
+                            graphics.DrawArc(pen, 10, 2, 11, 11, 207, 266);
+                            graphics.DrawLine(pen, 8, 16, 16, 8);
+                            break;
+                        case UiGlyph.Backup:
+                            graphics.DrawEllipse(pen, 4, 2, 16, 6);
+                            graphics.DrawLine(pen, 4, 5, 4, 19);
+                            graphics.DrawLine(pen, 20, 5, 20, 19);
+                            graphics.DrawArc(pen, 4, 9, 16, 5, 0, 180);
+                            graphics.DrawArc(pen, 4, 14, 16, 5, 0, 180);
+                            graphics.DrawArc(pen, 4, 16, 16, 6, 0, 180);
+                            break;
+                        case UiGlyph.Restore:
+                            graphics.DrawArc(pen, 3, 3, 18, 18, 188, 309);
+                            graphics.DrawLines(pen, new[] { P(2, 7), P(3, 13), P(8, 10) });
+                            graphics.DrawLines(pen, new[] { P(12, 6), P(12, 12), P(16, 15) });
+                            break;
                         case UiGlyph.ChevronRight:
                             graphics.DrawLines(pen, new[] { P(9, 5), P(16, 12), P(9, 19) });
                             break;

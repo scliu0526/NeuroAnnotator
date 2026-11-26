@@ -25,6 +25,7 @@ namespace Neurocle.WinForms
         internal int GlyphTextGap { get; set; } = 9;
         internal Color? RestingBackground { get; set; }
         internal Color? RestingBorder { get; set; }
+        internal Color? RestingForeground { get; set; }
         internal Color? DisabledBackground { get; set; }
 
         internal void ApplyTheme(UiTheme value)
@@ -39,7 +40,7 @@ namespace Neurocle.WinForms
             Color background = !Enabled ? DisabledBackground ?? (UseParentSurface ? theme.Background : theme.Disabled)
                 : pressing ? theme.Pressed : hovering ? theme.Hover : RestingBackground ?? (Primary ? theme.Accent : UseParentSurface ? theme.Background : theme.Panel);
             if (OverlayOnCanvas && theme == UiTheme.MistWhiteBlue && !Enabled) background = Color.FromArgb(158, 160, 163);
-            Color foreground = !Enabled ? theme.DisabledText : Primary && !hovering && !pressing ? theme.AccentText : theme.Text;
+            Color foreground = !Enabled ? theme.DisabledText : RestingForeground ?? (Primary && !hovering && !pressing ? theme.AccentText : theme.Text);
             bool outline = ShowBorder || (theme == UiTheme.MistWhiteBlue && !UseParentSurface);
             if (outline && bounds.Width > 1 && bounds.Height > 1)
             {

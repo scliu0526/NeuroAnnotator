@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using Neurocle.Application.Projects;
@@ -7,27 +8,59 @@ using Neurocle.WinForms.Resources;
 namespace Neurocle.WinForms
 {
     // 顯示專案備份並確認後執行還原。
-    internal sealed partial class BackupManagementForm : Form
+    internal sealed partial class BackupManagementForm : WorkspaceResizableListForm
     {
         // 提供目前專案的備份清單與還原操作。
         private IProjectSession project;
+        private readonly Font dialogFont = new Font("Microsoft JhengHei UI", 14F);
 
         /// <summary>
         /// 初始化備份管理表單的設計器元件。
         /// </summary>
-        internal BackupManagementForm()
+        internal BackupManagementForm() : this(UiTheme.GraphiteBlue) { }
+
+        private BackupManagementForm(UiTheme theme)
         {
+            Font = dialogFont;
             InitializeComponent();
+            WorkspaceListChrome.Apply(this, theme, caption, closeCaption, listFrame, buttonsPanel);
+            backups.ApplyAppearance(theme, UiGlyph.Backup);
+            restore.Glyph = UiGlyph.Restore;
+            restore.Primary = true;
+            if (theme == UiTheme.GraphiteBlue) restore.RestingBackground = theme.Focus;
+            closeButton.RestingBorder = theme.Muted;
+            foreach (ThemeButton action in new[] { closeButton, restore })
+            {
+                action.CenterContent = true;
+                action.GlyphSize = 25;
+                action.ApplyTheme(theme);
+            }
         }
 
         /// <summary>
         /// 載入指定專案的備份清單並初始化還原按鈕。
         /// </summary>
-        public BackupManagementForm(IProjectSession project) : this()
+        public BackupManagementForm(IProjectSession project) : this(project, UiTheme.GraphiteBlue) { }
+
+        internal BackupManagementForm(IProjectSession project, UiTheme theme) : this(theme)
         {
             this.project = project ?? throw new ArgumentNullException(nameof(project));
             backups.DataSource = project.GetBackups().Select(backup => new BackupItem(backup)).ToList();
+            backups.ClearSelected();
             restore.Enabled = false;
+        }
+
+        protected override void OnShown(EventArgs args)
+        {
+            backups.ClearSelected();
+            restore.Enabled = false;
+            base.OnShown(args);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) dialogFont.Dispose();
         }
 
         // 取得還原後的工作階段，或還原失敗後重新開啟的工作階段。
