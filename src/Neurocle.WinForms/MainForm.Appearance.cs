@@ -62,6 +62,7 @@ namespace Neurocle.WinForms
             datasetAssignments.ApplyAppearance(theme);
             datasetAnnotationSets.ApplyTheme(theme);
             ApplyExportWorkspaceAppearance(theme);
+            if (importQueueForm != null && !importQueueForm.IsDisposed) importQueueForm.ApplyAppearance(theme);
             appearanceSettingsButton.ApplyTheme(theme);
             ((ThemeButton)importImagesButton).ApplyTheme(theme);
             ((ThemeButton)importFolderButton).ApplyTheme(theme);

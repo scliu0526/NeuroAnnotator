@@ -947,6 +947,64 @@ namespace Neurocle.Tests
             }
         }
 
+        [STATestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Running_json_jobs_show_progress_only_in_the_work_queue(bool export)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var store = ProjectStore.Create(Path.Combine(directory, "queue.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle(), new DiagnosticLog(Path.Combine(directory, "diagnostics"))))
+                using (var started = new System.Threading.ManualResetEventSlim())
+                using (var release = new System.Threading.ManualResetEventSlim())
+                {
+                    AnnotationSet set = store.CreateAnnotationSet("target", AnnotationSetType.Cla);
+                    Invoke(form, "ReplaceProject", store);
+                    Field<ImportJobQueue>(form, "importJobQueue").Dispose();
+                    var queue = new ImportJobQueue((request, canceled, progress) =>
+                    {
+                        progress(new ImportJobProgress(1, 2, 1, 0));
+                        started.Set();
+                        release.Wait(TimeSpan.FromSeconds(5));
+                        return new ImportJobResult(false, new string[0]);
+                    });
+                    SetField(form, "importJobQueue", queue);
+                    string path = Path.Combine(directory, "target.json");
+                    ImportJobRequest job = export ? (ImportJobRequest)new JsonExportJobRequest(set.Id, path)
+                        : new AnnotationJsonImportJobRequest(path, set.Name, set.Id, set.Type, true, AnnotationImportMode.AddToAllImages, false, DatasetImportMode.AddToUnassignedImages, new string[0]);
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 1;
+                    System.Windows.Forms.Application.DoEvents();
+                    var import = Field<Button>(form, "importAnnotationButton");
+                    var status = Field<Label>(form, "status");
+                    string baselineStatus = status.Text;
+                    try
+                    {
+                        queue.Enqueue(job);
+                        Assert.IsTrue(started.Wait(TimeSpan.FromSeconds(5)));
+                        Invoke(form, "ShowImportQueue");
+                        Invoke(form, "ImageImportJobsChanged", queue.Jobs);
+                        var queueForm = Field<ImportQueueForm>(form, "importQueueForm");
+                        var card = Field<FlowLayoutPanel>(queueForm, "cardsPanel").Controls.OfType<ImportJobCardControl>().Single();
+                        Assert.IsTrue(queueForm.Visible);
+                        Assert.AreEqual("1 / 2", Field<Label>(card, "progressLabel").Text);
+                        Assert.IsTrue(Field<ProgressBar>(card, "progressBar").Visible);
+                        Assert.AreEqual(baselineStatus, status.Text);
+                        Assert.IsFalse(System.Windows.Forms.Application.OpenForms.OfType<ImportProgressForm>().Any());
+                        Assert.IsFalse(import.Enabled);
+                    }
+                    finally { release.Set(); }
+                    Assert.IsTrue(queue.WaitUntilIdle(TimeSpan.FromSeconds(5)));
+                    Invoke(form, "ImageImportJobsChanged", queue.Jobs);
+                    Assert.IsTrue(import.Enabled);
+                }
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
         [TestMethod]
         public void Json_jobs_lock_only_their_target_annotation_set_for_editing()
         {

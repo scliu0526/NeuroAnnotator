@@ -2497,6 +2497,7 @@ namespace Neurocle.WinForms
             if (importQueueForm == null || importQueueForm.IsDisposed)
             {
                 importQueueForm = new ImportQueueForm();
+                importQueueForm.ApplyAppearance(appearance);
                 importQueueForm.CancelRequested += id => importJobQueue?.Cancel(id);
                 importQueueForm.ClearCompletedRequested += () => importJobQueue?.ClearCompleted();
                 importQueueForm.ViewImportedImagesRequested += ViewImportedImages;

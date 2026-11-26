@@ -909,6 +909,60 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Work_queue_switches_themes_without_moving_actions_or_losing_the_actual_output()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string actualOutput = Path.Combine(directory, "labels (2).json");
+            File.WriteAllText(actualOutput, "{}");
+            try
+            {
+                using (var form = new ImportQueueForm())
+                {
+                    form.Show();
+                    Assert.IsTrue(Field<Label>(form, "emptyQueue").Visible);
+                    FlowLayoutPanel cards = Field<FlowLayoutPanel>(form, "cardsPanel");
+                    var jobs = new[]
+                    {
+                        new ImportJobSnapshot(Guid.NewGuid(), new FolderImportJobRequest("folder", true), ImportJobStatus.Running, null, null, null),
+                        new ImportJobSnapshot(Guid.NewGuid(), new FolderImportJobRequest("other", false), ImportJobStatus.Waiting, null, null, null),
+                        new ImportJobSnapshot(Guid.NewGuid(), new JsonExportJobRequest("set", Path.Combine(directory, "labels.json")),
+                            ImportJobStatus.Completed, null, new ImportJobResult(false, new string[0], outputPath: actualOutput), null),
+                    };
+                    form.UpdateJobs(jobs);
+                    Assert.IsFalse(Field<Label>(form, "emptyQueue").Visible);
+                    Assert.AreEqual("執行中", Field<Label>(cards.Controls[0], "statusLabel").Text);
+                    Assert.AreEqual("正在掃描資料夾…", Field<Label>(cards.Controls[0], "progressLabel").Text);
+                    Assert.AreEqual("順位 1", Field<Label>(cards.Controls[1], "progressLabel").Text);
+                    Control export = cards.Controls[2];
+                    Button open = Field<Button>(export, "openExportButton");
+                    Rectangle openBounds = open.Bounds;
+                    Rectangle[] cardBounds = cards.Controls.Cast<Control>().Select(card => card.Bounds).ToArray();
+                    foreach (UiTheme theme in UiTheme.Choices)
+                    {
+                        form.ApplyAppearance(theme);
+                        Assert.AreEqual(theme.Input, export.BackColor);
+                        CollectionAssert.AreEqual(cardBounds, cards.Controls.Cast<Control>().Select(card => card.Bounds).ToArray());
+                        Assert.AreEqual(openBounds, open.Bounds);
+                        Assert.IsTrue(open.Visible && open.Enabled);
+                        Assert.AreEqual(Path.GetFileName(actualOutput), Field<Label>(export, "sourceLabel").Text);
+                    }
+                    string opened = null;
+                    form.OpenExportRequested += path => opened = path;
+                    open.PerformClick();
+                    Assert.AreEqual(actualOutput, opened);
+                    File.Delete(actualOutput);
+                    form.UpdateJobs(jobs);
+                    Assert.IsFalse(open.Enabled);
+                    Assert.AreEqual("輸出檔案不存在", Field<Label>(export, "progressLabel").Text);
+                    form.UpdateJobs(null);
+                    Assert.IsTrue(Field<Label>(form, "emptyQueue").Visible);
+                }
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [STATestMethod]
         public void Annotation_json_import_dialog_selects_reselects_and_clears_files_with_inline_type_validation()
         {
             string claJson = "{\"label_type\":\"cla\",\"source\":\"labelset\",\"time\":\"2026-01-01T00:00:00Z\",\"version\":\"4.5.2.2\",\"classes\":[{\"name\":\"scratch\",\"color\":\"#FF0000\"},{\"name\":\"毛邊\",\"color\":\"#00FF00\"}],\"data\":[{\"fileName\":\"one.png\",\"set\":\"not_used\",\"classLabel\":\"scratch\",\"regionLabel\":[],\"retestset\":1,\"rotation_angle\":0,\"width\":20,\"height\":20},{\"fileName\":\"two.png\",\"set\":\"train\",\"classLabel\":\"毛邊\",\"regionLabel\":[],\"retestset\":0,\"rotation_angle\":0,\"width\":20,\"height\":20},{\"fileName\":\"three.png\",\"set\":\"test\",\"classLabel\":\"\",\"regionLabel\":[],\"retestset\":0,\"rotation_angle\":0,\"width\":20,\"height\":20}]}";
@@ -1070,7 +1124,14 @@ namespace Neurocle.Tests
                 });
 
                 ImportJobCardControl card = Field<FlowLayoutPanel>(form, "cardsPanel").Controls.OfType<ImportJobCardControl>().Single();
-                Assert.AreEqual(25, Field<ProgressBar>(card, "progressBar").Value);
+                form.Show();
+                var progress = Field<ProgressBar>(card, "progressBar");
+                Assert.AreEqual(25, progress.Value);
+                Assert.IsTrue(progress.Visible);
+                Assert.IsFalse(Field<Button>(card, "cancelButton").Visible);
+                Button view = Field<Button>(card, "viewImportedImagesButton");
+                Assert.IsTrue(view.Visible);
+                Assert.IsFalse(progress.Bounds.IntersectsWith(view.Bounds));
             }
         }
 

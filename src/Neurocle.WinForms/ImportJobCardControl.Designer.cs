@@ -9,30 +9,32 @@ namespace Neurocle.WinForms
     {
         private IContainer components;
         private Label sourceLabel;
+        private Label kindLabel;
         private Label statusLabel;
         private Label progressLabel;
-        private ProgressBar progressBar;
+        private QueueProgressBar progressBar;
         private TextBox detailsLabel;
-        private Button detailsButton;
-        private Button copyDetailsButton;
-        private Button cancelButton;
-        private Button viewImportedImagesButton;
-        private Button openExportButton;
+        private ThemeButton detailsButton;
+        private ThemeButton copyDetailsButton;
+        private ThemeButton cancelButton;
+        private ThemeButton viewImportedImagesButton;
+        private ThemeButton openExportButton;
         private ToolTip toolTip;
 
         private void InitializeComponent()
         {
             components = new Container();
             sourceLabel = new Label();
+            kindLabel = new Label();
             statusLabel = new Label();
             progressLabel = new Label();
-            progressBar = new ProgressBar();
+            progressBar = new QueueProgressBar();
             detailsLabel = new TextBox();
-            detailsButton = new Button();
-            copyDetailsButton = new Button();
-            cancelButton = new Button();
-            viewImportedImagesButton = new Button();
-            openExportButton = new Button();
+            detailsButton = new ThemeButton();
+            copyDetailsButton = new ThemeButton();
+            cancelButton = new ThemeButton();
+            viewImportedImagesButton = new ThemeButton();
+            openExportButton = new ThemeButton();
             toolTip = new ToolTip(components);
             SuspendLayout();
             sourceLabel.AutoEllipsis = true;
@@ -44,6 +46,9 @@ namespace Neurocle.WinForms
             sourceLabel.Name = "sourceLabel";
             sourceLabel.Text = "匯入圖片：sample.png";
             sourceLabel.TextAlign = ContentAlignment.MiddleLeft;
+            kindLabel.Name = "kindLabel";
+            kindLabel.AutoSize = true;
+            kindLabel.Visible = false;
             statusLabel.AutoSize = true;
             statusLabel.Name = "statusLabel";
             statusLabel.Location = new Point(8, 36);
@@ -114,6 +119,7 @@ namespace Neurocle.WinForms
             Controls.Add(progressBar);
             Controls.Add(statusLabel);
             Controls.Add(sourceLabel);
+            Controls.Add(kindLabel);
             Margin = new Padding(4);
             MinimumSize = new Size(420, 124);
             Name = "ImportJobCardControl";
