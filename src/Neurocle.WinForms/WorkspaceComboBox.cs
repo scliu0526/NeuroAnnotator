@@ -14,6 +14,8 @@ namespace Neurocle.WinForms
 
         internal bool OnCanvas { get; set; }
         internal bool ShowClosedFrame { get; set; } = true;
+        internal Color? FieldBackground { get; set; }
+        internal Color? DisabledBackground { get; set; }
 
         internal WorkspaceComboBox()
         {
@@ -73,9 +75,10 @@ namespace Neurocle.WinForms
                 return;
             }
             Color background = theme == UiTheme.MistWhiteBlue ? OnCanvas && !Enabled ? Color.FromArgb(158, 160, 163) : theme.Input : theme.Background;
+            background = (Enabled ? FieldBackground : DisabledBackground) ?? background;
             using (var frame = UiTheme.RoundedFrame(new Rectangle(0, 0, bounds.Width - 1, bounds.Height - 1), 6 * DeviceDpi / 96))
             using (var fill = new SolidBrush(background))
-            using (var border = new Pen(Focused ? theme.Focus : theme.Border))
+            using (var border = new Pen(Focused ? theme.Focus : FieldBackground.HasValue ? theme.Muted : theme.Border))
             {
                 UiTheme.Fill(graphics, Parent.BackColor, bounds);
                 graphics.FillPath(fill, frame);

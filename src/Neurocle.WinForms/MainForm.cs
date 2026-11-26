@@ -1657,7 +1657,7 @@ namespace Neurocle.WinForms
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || importJobQueue == null || selected == null) return;
             AnnotationClass[] existingClasses = project.GetClasses(selected.Id).ToArray();
-            using (var options = new AnnotationJsonImportDialog(selected.Type, filePath => InspectAnnotationJson(filePath, selected.Type, existingClasses)))
+            using (var options = new AnnotationJsonImportDialog(selected.Type, filePath => InspectAnnotationJson(filePath, selected.Type, existingClasses), appearance))
             {
                 if (options.ShowDialog(this) != DialogResult.OK) return;
                 if (MessageBox.Show(this, Strings.ImportAnnotationIrreversiblePrompt, Strings.ImportAnnotationJson, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;

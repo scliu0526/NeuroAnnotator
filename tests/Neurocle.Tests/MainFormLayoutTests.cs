@@ -994,8 +994,8 @@ namespace Neurocle.Tests
                     Assert.AreEqual("JSON type: CLA", preview.Nodes[0].Text);
                     Assert.AreEqual("CLASS: 2", preview.Nodes[1].Text);
                     CollectionAssert.AreEqual(new[] { "scratch", "毛邊" }, preview.Nodes[1].Nodes.Cast<TreeNode>().Select(node => node.Text).ToArray());
-                    Assert.AreEqual("SET: Not used, Retest, Train, Test", preview.Nodes[2].Text);
-                    Assert.AreEqual("labels.json", Field<TextBox>(dialog, "sourcePath").Text);
+                    Assert.AreEqual("SET: Not used, Train, Test, Retest", preview.Nodes[2].Text);
+                    Assert.AreEqual(claPath, Field<TextBox>(dialog, "sourcePath").Text);
                     Assert.IsTrue(Field<Button>(dialog, "importButton").Enabled);
                     annotationMode.SelectedIndex = 1;
                     Assert.AreEqual(AnnotationImportMode.ReplaceMatchingImages, dialog.AnnotationMode);
@@ -1068,6 +1068,62 @@ namespace Neurocle.Tests
                 Assert.IsNull(existingClassResult.ErrorMessage, "An existing same-name class keeps its current color and ignores the JSON color.");
             }
             finally { File.Delete(path); }
+        }
+
+        [STATestMethod]
+        public void Annotation_json_import_layout_matches_across_themes_for_each_preflight_state()
+        {
+            const string json = "{\"label_type\":\"obd\",\"source\":\"labelset\",\"time\":\"2026-01-01T00:00:00Z\",\"version\":\"4.5.2.2\","
+                + "\"classes\":[{\"name\":\"刮痕\",\"color\":\"#FF0000\"}],\"data\":[]}";
+            var valid = new AnnotationJsonPreflightResult(AnnotationJsonImportPreview.Parse(json), null);
+            string extendedProperty = "NOTE&A_" + new string('x', 120);
+            var unknown = new AnnotationJsonPreflightResult(AnnotationJsonImportPreview.Parse(json.Insert(1, "\"" + extendedProperty + "\":true,")), null);
+            var mismatch = new AnnotationJsonPreflightResult(AnnotationJsonImportPreview.Parse(json.Replace("\"obd\"", "\"seg\"")), "此標註集類型與目前標註集不同");
+            var states = new Dictionary<string, Rectangle[]>();
+            foreach (UiTheme theme in UiTheme.Choices)
+            {
+                using (var dialog = new AnnotationJsonImportDialog(AnnotationSetType.Obd,
+                    path => path == "valid.json" ? valid : path == "unknown.json" ? unknown : mismatch, theme))
+                {
+                    Exception failure = null;
+                    dialog.Shown += async (sender, args) =>
+                    {
+                        try
+                        {
+                            var group = Field<CheckBox>(dialog, "annotationsAndClasses");
+                            var allowUnknown = Field<CheckBox>(dialog, "allowUnknownFields");
+                            var validation = Field<Label>(dialog, "validationMessage");
+                            var import = Field<ThemeButton>(dialog, "importButton");
+                            var preview = Field<TreeView>(dialog, "preview");
+                            Assert.AreEqual(UiGlyph.Folder, Field<ThemeButton>(dialog, "chooseFileButton").Glyph);
+                            Assert.AreEqual(UiGlyph.Check, import.Glyph);
+                            foreach (string state in new[] { "empty", "valid", "unknown", "mismatch" })
+                            {
+                                if (state != "empty") await dialog.SelectFileAsync(state + ".json");
+                                Assert.AreEqual(state == "valid", import.Enabled, state);
+                                Assert.AreEqual(state == "valid" || state == "unknown", group.Enabled, state);
+                                Assert.AreEqual(state == "unknown", allowUnknown.Visible, state);
+                                Assert.AreEqual(state == "mismatch", validation.Visible, state);
+                                var unknownFields = Field<ListBox>(dialog, "unknownFields");
+                                if (state == "unknown")
+                                {
+                                    Assert.IsTrue(unknownFields.HorizontalExtent > unknownFields.ClientSize.Width);
+                                    CollectionAssert.AreEqual(new[] { "root." + extendedProperty }, unknownFields.Items.Cast<string>().ToArray());
+                                }
+                                else Assert.AreEqual(0, unknownFields.HorizontalExtent, state);
+                                var controls = new Control[] { group, Field<ComboBox>(dialog, "datasetMode"), preview, import, Field<TextBox>(dialog, "sourcePath") };
+                                Rectangle[] bounds = controls.Select(control => dialog.RectangleToClient(control.RectangleToScreen(control.ClientRectangle))).ToArray();
+                                if (!states.ContainsKey(state)) states.Add(state, bounds);
+                                CollectionAssert.AreEqual(states[state], bounds, theme.Name + " " + state);
+                            }
+                        }
+                        catch (Exception error) { failure = error; }
+                        finally { dialog.Close(); }
+                    };
+                    System.Windows.Forms.Application.Run(dialog);
+                    if (failure != null) throw failure;
+                }
+            }
         }
 
         [STATestMethod]

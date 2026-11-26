@@ -25,6 +25,7 @@ namespace Neurocle.WinForms
         internal int GlyphTextGap { get; set; } = 9;
         internal Color? RestingBackground { get; set; }
         internal Color? RestingBorder { get; set; }
+        internal Color? DisabledBackground { get; set; }
 
         internal void ApplyTheme(UiTheme value)
         {
@@ -35,7 +36,7 @@ namespace Neurocle.WinForms
         protected override void OnPaint(PaintEventArgs e)
         {
             Rectangle bounds = ClientRectangle;
-            Color background = !Enabled ? UseParentSurface ? theme.Background : theme.Disabled
+            Color background = !Enabled ? DisabledBackground ?? (UseParentSurface ? theme.Background : theme.Disabled)
                 : pressing ? theme.Pressed : hovering ? theme.Hover : RestingBackground ?? (Primary ? theme.Accent : UseParentSurface ? theme.Background : theme.Panel);
             if (OverlayOnCanvas && theme == UiTheme.MistWhiteBlue && !Enabled) background = Color.FromArgb(158, 160, 163);
             Color foreground = !Enabled ? theme.DisabledText : Primary && !hovering && !pressing ? theme.AccentText : theme.Text;
@@ -49,7 +50,7 @@ namespace Neurocle.WinForms
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 using (GraphicsPath path = UiTheme.RoundedFrame(frame, radius))
                 using (var fill = new SolidBrush(background))
-                using (var edge = new Pen(Enabled ? RestingBorder ?? (Primary ? theme.Focus : theme.Border) : theme.Border))
+                using (var edge = new Pen(Enabled ? RestingBorder ?? (Primary ? theme.Focus : theme.Border) : DisabledBackground.HasValue ? theme.DisabledText : theme.Border))
                 {
                     e.Graphics.FillPath(fill, path);
                     e.Graphics.DrawPath(edge, path);

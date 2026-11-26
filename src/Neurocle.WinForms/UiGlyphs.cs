@@ -7,7 +7,7 @@ namespace Neurocle.WinForms
     {
         None, Settings, Images, Annotation, Dataset, Export, ImportImages, ImportFolder, Delete, DeleteAll, Fit, Check,
         Add, Subtract, Edit, ImportFile, Eye, EyeOff, Brand, Search, Unassigned, Blocked, Flag, Shuffle, Zip, Json, Close,
-        ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation, Classification, Detection, Segmentation, Color
+        ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation, Classification, Detection, Segmentation, Color, ChevronRight
     }
 
     internal static class UiGlyphs
@@ -25,6 +25,9 @@ namespace Neurocle.WinForms
                 {
                     switch (glyph)
                     {
+                        case UiGlyph.ChevronRight:
+                            graphics.DrawLines(pen, new[] { P(9, 5), P(16, 12), P(9, 19) });
+                            break;
                         case UiGlyph.Classification:
                             pen.Width = 1.25f;
                             graphics.DrawPolygon(pen, new[] { P(2, 14), P(13, 3), P(21, 3), P(21, 12), P(10, 23) });
