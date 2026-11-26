@@ -5,6 +5,7 @@ namespace Neurocle.WinForms
     partial class ImageBrowserControl
     {
         private System.Windows.Forms.TextBox search;
+        private System.Windows.Forms.Panel searchBar;
         private HorizontalWheelListView list;
         private System.Windows.Forms.ColumnHeader sequenceColumn;
         private System.Windows.Forms.ColumnHeader fileNameColumn;
@@ -16,6 +17,7 @@ namespace Neurocle.WinForms
         private void InitializeComponent()
         {
             this.search = new System.Windows.Forms.TextBox();
+            this.searchBar = new System.Windows.Forms.Panel();
             this.list = new HorizontalWheelListView();
             this.sequenceColumn = new System.Windows.Forms.ColumnHeader();
             this.fileNameColumn = new System.Windows.Forms.ColumnHeader();
@@ -28,15 +30,19 @@ namespace Neurocle.WinForms
             // search
             //
             this.search.AccessibleName = Strings.ImageSearchPlaceholder;
-            this.search.Dock = System.Windows.Forms.DockStyle.Top;
+            this.search.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.search.Name = "search";
             this.search.TabIndex = 1;
             this.search.TextChanged += new System.EventHandler(this.Search_TextChanged);
+            this.searchBar.Dock = System.Windows.Forms.DockStyle.Top;
+            this.searchBar.Height = 74;
+            this.searchBar.Name = "imageSearchBar";
+            this.searchBar.Controls.Add(this.search);
             //
             // list
             //
             this.sequenceColumn.Text = Strings.ImageSequenceColumn;
-            this.sequenceColumn.Width = 50;
+            this.sequenceColumn.Width = 92;
             this.fileNameColumn.Text = Strings.ImageFileNameColumn;
             this.fileNameColumn.Width = 130;
             this.classColumn.Text = Strings.ImageClassColumn;
@@ -45,6 +51,7 @@ namespace Neurocle.WinForms
             this.sequenceColumn,
             this.fileNameColumn});
             this.list.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.list.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.list.FullRowSelect = true;
             this.list.HideSelection = false;
             this.list.Name = "list";
@@ -67,7 +74,7 @@ namespace Neurocle.WinForms
             // ImageBrowserControl
             //
             this.Controls.Add(this.list);
-            this.Controls.Add(this.search);
+            this.Controls.Add(this.searchBar);
             this.Dock = System.Windows.Forms.DockStyle.Fill;
             this.Name = "ImageBrowserControl";
             this.ResumeLayout(false);

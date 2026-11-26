@@ -111,9 +111,9 @@ namespace Neurocle.WinForms
         private Label segWidthLabel;
         private Label segOpacityLabel;
         private Label datasetSetLabel;
-        private Button exportJson;
-        private Button exportSelected;
-        private Button exportAll;
+        private ThemeButton exportJson;
+        private ThemeButton exportSelected;
+        private ThemeButton exportAll;
         // 保存目前選取圖片的檔案路徑。
         private string selectedImagePath;
         // 保存目前選取圖片的專案識別碼。
@@ -1532,7 +1532,7 @@ namespace Neurocle.WinForms
                 return new ImageListRow(image, classNames, summary == null ? 0 : summary.AnnotationCount, showClass, showCount,
                     assignment.Status, assignment.Retest, showDataset, showDataset);
             });
-            imageBrowser.LoadRows(rows, GetImagesDirectory(project.ProjectPath));
+            imageBrowser.LoadRows(rows, GetImagesDirectory(project.ProjectPath), showEmptyWorkflowColumns: pages.SelectedTab == exportPage);
             UpdateImageCommands();
         }
 
@@ -2467,8 +2467,6 @@ namespace Neurocle.WinForms
             importQueueMenuItem.Enabled = project != null;
             importAnnotationButton.Enabled = project != null && SelectedAnnotationSet != null && !importInProgress && !annotationSetLocked;
             UpdateImageCommands();
-            exportSelected.Enabled = !importInProgress;
-            exportAll.Enabled = !importInProgress;
             datasetAssignments.Enabled = !annotationSetLocked;
             annotationTools.Enabled = !annotationSetLocked;
             annotationClasses.Enabled = !annotationSetLocked;

@@ -23,6 +23,76 @@ namespace Neurocle.Tests
     public class MainFormLayoutTests
     {
         [STATestMethod]
+        public void Export_workspace_groups_commands_and_respects_project_contents_across_themes()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var photoProject = ProjectStore.Create(Path.Combine(directory, "photos.neurocle")))
+                using (var definitionsProject = ProjectStore.Create(Path.Combine(directory, "definitions.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    string input = Path.Combine(directory, "part.png");
+                    CreateSolidImage(input, Color.SteelBlue);
+                    ProjectImage photo = photoProject.ImportFiles(new[] { input }).Single();
+                    definitionsProject.CreateAnnotationSet("Surface defects", AnnotationSetType.Obd);
+                    form.WindowState = FormWindowState.Normal;
+                    form.Size = new Size(1672, 941);
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 3;
+                    Invoke(form, "ReplaceProject", photoProject);
+                    Button selected = Field<Button>(form, "exportSelected");
+                    Button all = Field<Button>(form, "exportAll");
+                    Button json = Field<Button>(form, "exportJson");
+                    Assert.IsFalse(selected.Enabled);
+                    Assert.IsTrue(all.Enabled);
+                    Assert.IsFalse(json.Enabled);
+                    form.ImageBrowser.SelectImages(new[] { photo.Id });
+                    Assert.IsTrue(selected.Enabled);
+                    StringAssert.Contains(Field<Label>(form, "exportJsonHint").Text, "沒有可匯出的標註集");
+                    Assert.AreSame(selected.Parent, all.Parent);
+                    Assert.AreNotSame(all.Parent, json.Parent);
+
+                    Invoke(form, "ReplaceProject", definitionsProject);
+                    Assert.IsFalse(selected.Enabled);
+                    Assert.IsFalse(all.Enabled);
+                    Assert.IsTrue(json.Enabled);
+                    Label set = Field<Label>(form, "exportSetCaption");
+                    StringAssert.Contains(set.Text, "Surface defects");
+                    StringAssert.Contains(Field<Label>(form, "exportSelectionCaption").Text, "專案尚無圖片可匯出");
+                    StringAssert.Contains(Field<Label>(form, "exportJsonHint").Text, "類別定義");
+                    Assert.IsTrue(Field<Panel>(form.ImageBrowser, "exportEmptyState").Visible);
+                    ListView exportList = Field<ListView>(form.ImageBrowser, "list");
+                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "Retest" }, exportList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                    Control[] controls = Descendants<Control>(Field<Control>(form, "exportWorkspace")).ToArray();
+                    Rectangle[] baseline = controls.Select(control => control.Bounds).ToArray();
+                    Button settings = Field<Button>(form, "appearanceSettingsButton");
+                    foreach (UiTheme theme in new[] { UiTheme.MistWhiteBlue, UiTheme.HighContrast, UiTheme.GraphiteBlue })
+                    {
+                        SelectAppearance(form, settings, theme.Key, true, form.BackColor);
+                        CollectionAssert.AreEqual(baseline, controls.Select(control => control.Bounds).ToArray());
+                        Assert.IsFalse(selected.Enabled);
+                        Assert.IsFalse(all.Enabled);
+                        Assert.IsTrue(json.Enabled);
+                        Assert.IsTrue(Field<Panel>(form.ImageBrowser, "exportEmptyState").Visible);
+                    }
+                    form.ClientSize = new Size(640, 360);
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.IsTrue(all.Top > selected.Top, "The ZIP commands should stack if the workspace becomes narrow.");
+                    var workspace = Field<Panel>(form, "exportWorkspace");
+                    workspace.ScrollControlIntoView(json);
+                    Rectangle command = workspace.RectangleToClient(json.RectangleToScreen(json.ClientRectangle));
+                    Assert.IsTrue(workspace.VerticalScroll.Visible && workspace.ClientRectangle.Contains(command), "The JSON command must remain reachable in a short workspace.");
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         public void Dataset_workspace_keeps_geometry_selection_and_filters_across_appearances()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));

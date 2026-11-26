@@ -55,6 +55,7 @@
     <Compile Include="UiGlyphs.cs" />
     <Compile Include="ThemeButton.cs" />
     <Compile Include="WorkspaceComboBox.cs" />
+    <Compile Include="MainForm.ExportLayout.cs" />
     <Compile Include="WorkspaceMenuRenderer.cs" />
     <Compile Include="DatasetAssignmentControl.Appearance.cs" />
     <Compile Include="AppearanceDialog.cs" />

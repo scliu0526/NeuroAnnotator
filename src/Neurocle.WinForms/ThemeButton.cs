@@ -21,6 +21,8 @@ namespace Neurocle.WinForms
         internal bool UseParentSurface { get; set; }
         internal bool OverlayOnCanvas { get; set; }
         internal bool CenterContent { get; set; }
+        internal int ContentInset { get; set; }
+        internal int GlyphTextGap { get; set; } = 9;
 
         internal void ApplyTheme(UiTheme value)
         {
@@ -63,11 +65,11 @@ namespace Neurocle.WinForms
                     e.Graphics.DrawLine(separator, bounds.Right - 1, 11, bounds.Right - 1, bounds.Bottom - 11);
             int iconSize = GlyphSize * DeviceDpi / 96;
             int inset = 9 * DeviceDpi / 96;
-            int glyphWidth = Glyph == UiGlyph.None ? 0 : iconSize + inset;
+            int glyphWidth = Glyph == UiGlyph.None ? 0 : iconSize + GlyphTextGap * DeviceDpi / 96;
             using var sizedFont = TextSize > 0 ? new Font(Font.FontFamily, TextSize) : null;
             Font font = sizedFont ?? Font;
             int textWidth = CenterContent ? TextRenderer.MeasureText(Text, font, Size.Empty, TextFormatFlags.NoPadding).Width : 0;
-            int start = CenterContent ? System.Math.Max(inset, (bounds.Width - glyphWidth - textWidth) / 2) : inset;
+            int start = ContentInset > 0 ? ContentInset * DeviceDpi / 96 : CenterContent ? System.Math.Max(inset, (bounds.Width - glyphWidth - textWidth) / 2) : inset;
             Graphics graphics = e.Graphics;
             if (Glyph != UiGlyph.None)
                 UiGlyphs.Draw(graphics, Glyph,

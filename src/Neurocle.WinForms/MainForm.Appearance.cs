@@ -40,6 +40,7 @@ namespace Neurocle.WinForms
             imageCanvas.ImageLoaded += (path, version, success) => UpdateImageCommands();
             imageBrowser.SelectionChanged += (sender, args) => UpdateImageCommands();
             datasetAssignments.AttachProjectHeader(datasetHeader, datasetSetLabel, datasetAnnotationSets);
+            InitializeExportWorkspace();
             ApplyAppearance(appearance);
             UpdateImageCommands();
             PositionAppearanceSettings();
@@ -60,6 +61,7 @@ namespace Neurocle.WinForms
             theme.ColorSurface(datasetPage, theme.Background);
             datasetAssignments.ApplyAppearance(theme);
             datasetAnnotationSets.ApplyTheme(theme);
+            ApplyExportWorkspaceAppearance(theme);
             appearanceSettingsButton.ApplyTheme(theme);
             ((ThemeButton)importImagesButton).ApplyTheme(theme);
             ((ThemeButton)importFolderButton).ApplyTheme(theme);
@@ -145,6 +147,7 @@ namespace Neurocle.WinForms
                 if (dockAnchor != null) target.Controls.SetChildIndex(imageBrowser, target.Controls.GetChildIndex(dockAnchor));
             }
             ResizeImageBrowserForWorkspace();
+            imageBrowser.ShowWorkflowSequence = target == exportPage;
             imageBrowser.Visible = true;
         }
 
@@ -153,6 +156,7 @@ namespace Neurocle.WinForms
             Control workspace = imageBrowser?.Parent;
             if (workspace == null) return;
             int width = ImageBrowserWidth;
+            if (workspace == exportPage) width = Math.Min(448 * DeviceDpi / 96, workspace.ClientSize.Width / 3);
             if (workspace == annotationPage)
             {
                 int available = workspace.ClientSize.Width - annotationSidebar.Width - annotationTools.Width;
@@ -169,6 +173,7 @@ namespace Neurocle.WinForms
             deleteSelectedImagesButton.Enabled = canDelete && imageBrowser.SelectedImageCount > 0;
             deleteAllImagesButton.Enabled = canDelete && hasImages;
             imageFit.Enabled = imageZoom.Enabled = imageCanvas.LoadedImagePath != null;
+            UpdateExportWorkspace();
             imageCanvas.Invalidate();
         }
 

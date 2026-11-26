@@ -107,9 +107,9 @@ namespace Neurocle.WinForms
             this.datasetHeader = new FlowLayoutPanel();
             this.datasetSetLabel = new Label();
             this.exportPage = new TabPage(Strings.ExportPage);
-            this.exportJson = new Button();
-            this.exportSelected = new Button();
-            this.exportAll = new Button();
+            this.exportJson = new ThemeButton();
+            this.exportSelected = new ThemeButton();
+            this.exportAll = new ThemeButton();
             this.menu.SuspendLayout();
             this.pages.SuspendLayout();
             this.imagesPage.SuspendLayout();
