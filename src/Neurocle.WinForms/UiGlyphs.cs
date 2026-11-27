@@ -8,7 +8,7 @@ namespace Neurocle.WinForms
         None, Settings, Images, Annotation, Dataset, Export, ImportImages, ImportFolder, Delete, DeleteAll, Fit, Check,
         Add, Subtract, Edit, ImportFile, Eye, EyeOff, Brand, Search, Unassigned, Blocked, Flag, Shuffle, Zip, Json, Close,
         ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation, Classification, Detection, Segmentation, Color, ChevronRight,
-        Relink, Backup, Restore
+        Relink, Backup, Restore, NewProject, SaveProject, SaveProjectAs, WorkQueue, MissingImages, Document, Keyboard
     }
 
     internal static class UiGlyphs
@@ -26,6 +26,53 @@ namespace Neurocle.WinForms
                 {
                     switch (glyph)
                     {
+                        case UiGlyph.NewProject:
+                            graphics.DrawLines(pen, new[] { P(12, 22), P(3, 22), P(3, 2), P(13, 2), P(19, 8), P(19, 11) });
+                            graphics.DrawLines(pen, new[] { P(13, 2), P(13, 8), P(19, 8) });
+                            graphics.DrawLine(pen, 13, 17, 23, 17);
+                            graphics.DrawLine(pen, 18, 12, 18, 22);
+                            break;
+                        case UiGlyph.SaveProject:
+                            graphics.DrawPolygon(pen, new[] { P(2, 2), P(18, 2), P(22, 6), P(22, 22), P(2, 22) });
+                            graphics.DrawLines(pen, new[] { P(6, 2), P(6, 9), P(16, 9), P(16, 2) });
+                            graphics.DrawLines(pen, new[] { P(6, 22), P(6, 14), P(18, 14), P(18, 22) });
+                            break;
+                        case UiGlyph.SaveProjectAs:
+                            graphics.DrawLines(pen, new[] { P(12, 22), P(3, 22), P(3, 2), P(13, 2), P(19, 8), P(19, 10) });
+                            graphics.DrawLines(pen, new[] { P(13, 2), P(13, 8), P(19, 8) });
+                            graphics.DrawPolygon(pen, new[] { P(12, 20), P(20, 12), P(23, 15), P(15, 23), P(12, 23) });
+                            break;
+                        case UiGlyph.WorkQueue:
+                            graphics.DrawLine(pen, 2, 3, 20, 3);
+                            graphics.DrawLine(pen, 2, 8, 14, 8);
+                            graphics.DrawLine(pen, 2, 13, 10, 13);
+                            graphics.DrawLine(pen, 2, 18, 8, 18);
+                            graphics.DrawEllipse(pen, 11, 11, 11, 11);
+                            graphics.DrawLines(pen, new[] { P(17, 13), P(17, 17), P(20, 18) });
+                            break;
+                        case UiGlyph.MissingImages:
+                            graphics.DrawLines(pen, new[] { P(13, 20), P(2, 20), P(2, 4), P(22, 4), P(22, 12) });
+                            graphics.DrawEllipse(pen, 6, 7, 3, 3);
+                            graphics.DrawLines(pen, new[] { P(3, 18), P(11, 12), P(15, 16) });
+                            graphics.DrawLine(pen, 17, 15, 23, 21);
+                            graphics.DrawLine(pen, 23, 15, 17, 21);
+                            break;
+                        case UiGlyph.Document:
+                            graphics.DrawPolygon(pen, new[] { P(4, 2), P(14, 2), P(20, 8), P(20, 22), P(4, 22) });
+                            graphics.DrawLines(pen, new[] { P(14, 2), P(14, 8), P(20, 8) });
+                            graphics.DrawLine(pen, 8, 12, 16, 12);
+                            graphics.DrawLine(pen, 8, 16, 16, 16);
+                            break;
+                        case UiGlyph.Keyboard:
+                            using (GraphicsPath keyboard = UiTheme.RoundedFrame(new Rectangle(2, 5, 20, 14), 3))
+                                graphics.DrawPath(pen, keyboard);
+                            foreach (int x in new[] { 6, 10, 14, 18 })
+                            {
+                                graphics.DrawLine(pen, x, 9, x + 1, 9);
+                                graphics.DrawLine(pen, x, 12, x + 1, 12);
+                            }
+                            graphics.DrawLine(pen, 9, 15, 16, 15);
+                            break;
                         case UiGlyph.Relink:
                             graphics.DrawArc(pen, 2, 10, 11, 11, 27, 266);
                             graphics.DrawArc(pen, 10, 2, 11, 11, 207, 266);

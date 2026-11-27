@@ -50,7 +50,8 @@ namespace Neurocle.WinForms
         {
             appearance = theme;
             theme.ColorSurface(this, theme.Background);
-            theme.ColorSurface(menu, theme.Panel);
+            theme.ColorSurface(menu, theme.Background);
+            ApplyWorkspaceChrome(theme);
             theme.ColorSurface(status, theme.Panel);
             theme.ColorSurface(imagesPage, theme.Background);
             theme.ColorSurface(imageHeader, theme.Panel);

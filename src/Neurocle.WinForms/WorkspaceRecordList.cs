@@ -111,6 +111,14 @@ namespace Neurocle.WinForms
 
     internal class WorkspaceResizableListForm : Form
     {
+        private Size? initialClientSize;
+
+        protected override void SetClientSizeCore(int width, int height)
+        {
+            if (!IsHandleCreated) initialClientSize = new Size(width, height);
+            base.SetClientSizeCore(width, height);
+        }
+
         protected override CreateParams CreateParams
         {
             get
@@ -124,6 +132,11 @@ namespace Neurocle.WinForms
 
         protected override void OnLoad(EventArgs args)
         {
+            if (initialClientSize.HasValue)
+            {
+                Size requested = initialClientSize.Value;
+                Size = new Size(Width + requested.Width - ClientSize.Width, Height + requested.Height - ClientSize.Height);
+            }
             FitToWorkingArea(Screen.FromControl(Owner ?? this).WorkingArea);
             base.OnLoad(args);
         }
@@ -157,6 +170,13 @@ namespace Neurocle.WinForms
     {
         internal static void Apply(Form form, UiTheme theme, Panel caption, ThemeButton dismiss, Panel listFrame, Panel footer)
         {
+            ApplyCaption(form, theme, caption, dismiss);
+            ApplyFrame(listFrame, theme);
+            ApplyFooter(footer, theme);
+        }
+
+        internal static void ApplyCaption(Form form, UiTheme theme, Panel caption, ThemeButton dismiss)
+        {
             theme.ColorSurface(form, theme.Background);
             dismiss.Glyph = UiGlyph.Close;
             dismiss.ShowBorder = false;
@@ -177,6 +197,10 @@ namespace Neurocle.WinForms
                     theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
                 DrawDivider(args.Graphics, theme.Border, caption.Width, caption.Height - 1);
             };
+        }
+
+        internal static void ApplyFrame(Panel listFrame, UiTheme theme)
+        {
             listFrame.Paint += (sender, args) =>
             {
                 if (listFrame.Width < 3 || listFrame.Height < 3) return;
@@ -186,6 +210,10 @@ namespace Neurocle.WinForms
                 using (var outline = new Pen(theme == UiTheme.GraphiteBlue ? Color.FromArgb(80, 101, 118) : theme.Border))
                     args.Graphics.DrawPath(outline, frame);
             };
+        }
+
+        internal static void ApplyFooter(Panel footer, UiTheme theme)
+        {
             footer.Paint += (sender, args) => DrawDivider(args.Graphics, theme.Border, footer.Width, 0);
         }
 

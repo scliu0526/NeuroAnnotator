@@ -58,6 +58,7 @@
     <Compile Include="MainForm.ExportLayout.cs" />
     <Compile Include="WorkspaceMenuRenderer.cs" />
     <Compile Include="WorkspaceCaption.cs" />
+    <Compile Include="MainForm.Chrome.cs" />
     <Compile Include="WorkspaceRecordList.cs" />
     <Compile Include="AnnotationNameDialog.cs" />
     <Compile Include="DatasetAssignmentControl.Appearance.cs" />

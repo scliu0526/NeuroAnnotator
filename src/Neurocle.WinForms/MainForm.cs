@@ -188,6 +188,7 @@ namespace Neurocle.WinForms
             this.diagnosticLog = diagnosticLog ?? throw new ArgumentNullException(nameof(diagnosticLog));
             confirmImageDeletion = message => MessageBox.Show(this, message, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
             InitializeComponent();
+            InitializeWorkspaceChrome();
             WindowState = FormWindowState.Maximized;
             activeCanvas = imageCanvas;
             InitializeRuntimeBehavior();
@@ -599,7 +600,7 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">引發事件的快捷鍵選單項目。</param>
         /// <param name="args">選單點擊事件資料。</param>
-        private void ShortcutsMenuItem_Click(object sender, EventArgs args) { using (var dialog = new KeyboardShortcutsForm()) dialog.ShowDialog(this); }
+        private void ShortcutsMenuItem_Click(object sender, EventArgs args) { using (var dialog = new KeyboardShortcutsForm(appearance)) dialog.ShowDialog(this); }
 
         /// <summary>
         /// 處理標註頁標註集選取變更。
@@ -1173,7 +1174,7 @@ namespace Neurocle.WinForms
         /// </summary>
         private void ManageDiagnostics()
         {
-            using (var dialog = new DiagnosticsForm(diagnosticLog)) dialog.ShowDialog(this);
+            using (var dialog = new DiagnosticsForm(diagnosticLog, appearance)) dialog.ShowDialog(this);
         }
 
         /// <summary>

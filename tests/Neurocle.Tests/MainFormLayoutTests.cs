@@ -1936,6 +1936,108 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Main_workspace_menus_and_help_share_geometry_and_support_keyboard_navigation()
+        {
+            var topBounds = new Dictionary<string, Rectangle[]>();
+            Rectangle[] diagnosticsBounds = null;
+            int[] shortcutWidths = null;
+            string logRoot = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(logRoot);
+            File.WriteAllBytes(Path.Combine(logRoot, "sample.log"), new byte[24576]);
+            try
+            {
+                using (var project = ProjectStore.Create(Path.Combine(logRoot, "sample.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle(), new DiagnosticLog(logRoot)))
+                {
+                    Invoke(form, "ReplaceProject", project);
+                    form.StartPosition = FormStartPosition.Manual;
+                    form.WindowState = FormWindowState.Normal;
+                    form.ClientSize = new Size(1050, 650);
+                    form.Show();
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.AreNotEqual(IntPtr.Zero, GetSystemMenu(form.Handle, false), "The custom caption must retain the Windows system menu.");
+                    foreach (UiTheme theme in UiTheme.Choices)
+                    {
+                        Invoke(form, "ApplyAppearance", theme);
+                        ToolStripMenuItem[] groups = form.MainMenuStrip.Items.OfType<ToolStripMenuItem>().ToArray();
+                        CollectionAssert.AreEqual(new[] { "專案", "工作", "管理", "說明" }, groups.Select(item => item.Text).ToArray());
+                        UiGlyph[][] glyphs =
+                        {
+                            new[] { UiGlyph.NewProject, UiGlyph.Folder, UiGlyph.SaveProject, UiGlyph.SaveProjectAs },
+                            new[] { UiGlyph.WorkQueue },
+                            new[] { UiGlyph.MissingImages, UiGlyph.Backup, UiGlyph.Document },
+                            new[] { UiGlyph.Keyboard }
+                        };
+                        for (int i = 0; i < groups.Length; i++)
+                        {
+                            ToolStripMenuItem group = groups[i];
+                            group.ShowDropDown();
+                            Assert.IsTrue(group.DropDown.Visible, "Unable to open " + group.Text);
+                            ToolStripItem[] commands = group.DropDownItems.Cast<ToolStripItem>().ToArray();
+                            CollectionAssert.AreEqual(glyphs[i], commands.Select(command => (UiGlyph)command.Tag).ToArray());
+                            Rectangle[] bounds = commands.Select(command => command.Bounds).Append(group.Bounds).ToArray();
+                            if (!topBounds.ContainsKey(group.Text)) topBounds.Add(group.Text, bounds);
+                            CollectionAssert.AreEqual(topBounds[group.Text], bounds);
+                            commands[0].Select();
+                            var navigation = group.DropDown.GetType().GetMethod("ProcessDialogKey", BindingFlags.Instance | BindingFlags.NonPublic);
+                            Assert.IsTrue((bool)navigation.Invoke(group.DropDown, new object[] { Keys.Down }), "Down was ignored by " + group.Text);
+                            Assert.IsTrue(commands[Math.Min(1, commands.Length - 1)].Selected, "Down should select the next command in " + group.Text);
+                            if (commands.Length > 1)
+                            {
+                                Point pointer = new Point(commands[0].Bounds.Left + 20, commands[0].Bounds.Top + 10);
+                                Assert.AreSame(commands[0], group.DropDown.GetItemAt(pointer), "Pointer hit-testing should reach the first command in " + group.Text);
+                            }
+                            group.HideDropDown();
+                        }
+
+                        using (var diagnostics = new DiagnosticsForm(new DiagnosticLog(logRoot), theme))
+                        using (var shortcuts = new KeyboardShortcutsForm(theme))
+                        {
+                            diagnostics.Show();
+                            shortcuts.Show();
+                            System.Windows.Forms.Application.DoEvents();
+                            var usage = Field<Label>(diagnostics, "usage");
+                            var open = Field<ThemeButton>(diagnostics, "openFolder");
+                            Assert.AreEqual(UiGlyph.Folder, open.Glyph);
+                            StringAssert.Contains(usage.Text, 24576.ToString("N0"));
+                            var positions = new[] { usage.Bounds, open.Bounds };
+                            if (diagnosticsBounds == null) diagnosticsBounds = positions;
+                            CollectionAssert.AreEqual(diagnosticsBounds, positions);
+                            ListView list = shortcuts.Shortcuts;
+                            if (shortcuts.DeviceDpi == 96 && Screen.FromControl(shortcuts).WorkingArea.Size.Width >= 920 &&
+                                Screen.FromControl(shortcuts).WorkingArea.Size.Height >= 480)
+                                Assert.AreEqual(new Size(900, 450), shortcuts.ClientSize);
+                            ListViewItem gesture = list.Items.Cast<ListViewItem>().Single(row => row.Text == "Space+滑鼠左鍵拖曳");
+                            StringAssert.Contains(gesture.ToolTipText, gesture.Text);
+                            StringAssert.Contains(gesture.ToolTipText, gesture.SubItems[1].Text);
+                            CollectionAssert.IsSubsetOf(new[] { "V", "R", "P", "C", "B", "L", "E", "↑／↓／←／→" },
+                                list.Items.Cast<ListViewItem>().Select(row => row.Text).ToArray());
+                            int[] widths = list.Columns.Cast<ColumnHeader>().Select(column => column.Width).ToArray();
+                            if (shortcutWidths == null) shortcutWidths = widths;
+                            CollectionAssert.AreEqual(shortcutWidths, widths);
+                            ListViewItem last = list.Items[list.Items.Count - 1];
+                            var scroll = Field<ShortcutScrollBar>(shortcuts, "scrollBar");
+                            Assert.IsTrue(scroll.Visible);
+                            int scrollStart = list.TopItem.Index;
+                            Assert.AreEqual(new IntPtr(-1), SendWindowMessage(scroll.Handle, 0x0084, IntPtr.Zero, IntPtr.Zero),
+                                "The theme overlay must leave hit testing to the native scrollbar.");
+                            SendWindowMessage(list.Handle, 0x0115, new IntPtr(1), IntPtr.Zero);
+                            SendWindowMessage(list.Handle, 0x0115, new IntPtr(1), IntPtr.Zero);
+                            Assert.IsTrue(list.TopItem.Index >= scrollStart + 2, "Repeated native scrollbar commands should move the real shortcut list.");
+                            last.EnsureVisible();
+                            Assert.IsTrue(list.TopItem.Index > 0);
+                            Assert.IsTrue(list.ClientRectangle.IntersectsWith(last.Bounds));
+                        }
+                    }
+
+                    form.MainMenuStrip.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "工作").DropDownItems[0].PerformClick();
+                    Assert.IsTrue(Field<ImportQueueForm>(form, "importQueueForm").Visible);
+                }
+            }
+            finally { Directory.Delete(logRoot, true); }
+        }
+
+        [STATestMethod]
         public void Help_menu_lists_shortcuts_with_their_scope_and_text_focus_conditions()
         {
             using (var form = new MainForm(new ProjectLifecycle()))
@@ -7158,6 +7260,9 @@ namespace Neurocle.Tests
             public int Position;
             public int TrackPosition;
         }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetSystemMenu(IntPtr window, bool revert);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool GetScrollInfo(IntPtr handle, int bar, ref ScrollInfo info);

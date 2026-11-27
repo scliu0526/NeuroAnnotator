@@ -54,6 +54,21 @@ namespace Neurocle.WinForms
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
             bool selected = e.Item.Selected || e.Item.Pressed;
+            if (e.ToolStrip is MenuStrip && e.Item is ToolStripMenuItem)
+            {
+                if (selected && e.Item.Width > 4 && e.Item.Height > 4)
+                {
+                    var bounds = new Rectangle(2, 2, e.Item.Width - 4, e.Item.Height - 4);
+                    using (var frame = UiTheme.RoundedFrame(bounds, 7 * e.ToolStrip.DeviceDpi / 96))
+                    using (var fill = new SolidBrush(e.Item.Pressed ? theme.Selection : theme.Hover))
+                    using (var edge = new Pen(theme.Focus))
+                    {
+                        e.Graphics.FillPath(fill, frame);
+                        e.Graphics.DrawPath(edge, frame);
+                    }
+                }
+                return;
+            }
             if (e.Item.Tag is UiGlyph glyph)
             {
                 if (selected)
@@ -68,9 +83,11 @@ namespace Neurocle.WinForms
                         e.Graphics.DrawPath(edge, selection);
                     }
                 }
-                int size = e.Item.Height * 4 / 5;
+                bool mainCommand = IsMainMenuCommand(e.ToolStrip);
+                int size = mainCommand ? e.Item.Height * 2 / 3 : e.Item.Height * 4 / 5;
+                int left = mainCommand ? e.Item.Height * 3 / 8 : e.Item.Height / 2;
                 Color icon = !e.Item.Enabled ? theme.DisabledText : selected ? theme.SelectionText : theme.Text;
-                UiGlyphs.Draw(e.Graphics, glyph, new Rectangle(e.Item.Height / 2, (e.Item.Height - size) / 2, size, size), icon);
+                UiGlyphs.Draw(e.Graphics, glyph, new Rectangle(left, (e.Item.Height - size) / 2, size, size), icon);
             }
             else if (selected) UiTheme.Fill(e.Graphics, e.Item.Pressed ? theme.Pressed : theme.Hover, new Rectangle(Point.Empty, e.Item.Size));
         }
@@ -82,6 +99,8 @@ namespace Neurocle.WinForms
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             e.TextColor = e.Item.Enabled ? theme.Text : theme.DisabledText;
+            if (e.ToolStrip is MenuStrip && e.Item is ToolStripMenuItem && e.Item.Pressed && e.Item.Enabled)
+                e.TextColor = theme.SelectionText;
             if (e.Item is ToolStripButton)
             {
                 DrawCaptionGlyph(e.Graphics, e.Item.Text, e.Item.Size, theme.Text);
@@ -89,17 +108,32 @@ namespace Neurocle.WinForms
             }
             if (e.Item.Name == "workspaceBrand")
             {
-                e.TextRectangle = new Rectangle(42, 0, e.Item.Width - 42, e.Item.Height);
-                e.TextFormat = TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
+                int inset = 42 * e.ToolStrip.DeviceDpi / 96;
+                var bounds = new Rectangle(inset, 0, Math.Max(1, e.Item.Width - inset), e.Item.Height);
+                const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
+                int measured = TextRenderer.MeasureText(e.Text, e.TextFont, Size.Empty, flags).Width;
+                if (measured > bounds.Width)
+                {
+                    float size = Math.Max(8F, e.TextFont.Size * bounds.Width / measured);
+                    using (var font = new Font(e.TextFont.FontFamily, size))
+                        TextRenderer.DrawText(e.Graphics, e.Text, font, bounds, e.TextColor, flags);
+                }
+                else TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, bounds, e.TextColor, flags);
+                return;
             }
             else if (e.Item.Tag is UiGlyph)
             {
-                int left = e.Item.Height * 9 / 5;
+                int left = IsMainMenuCommand(e.ToolStrip) ? e.Item.Height * 4 / 3 : e.Item.Height * 9 / 5;
                 e.TextRectangle = new Rectangle(left, 0, Math.Max(1, e.Item.Width - left - 8), e.Item.Height);
                 e.TextFormat = TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
                 if (e.Item.Selected && e.Item.Enabled) e.TextColor = theme.SelectionText;
             }
             base.OnRenderItemText(e);
+        }
+
+        private static bool IsMainMenuCommand(ToolStrip owner)
+        {
+            return owner is ToolStripDropDown dropDown && dropDown.OwnerItem?.Owner is MenuStrip;
         }
 
         private static void DrawCaptionGlyph(Graphics graphics, string symbol, Size size, Color color)

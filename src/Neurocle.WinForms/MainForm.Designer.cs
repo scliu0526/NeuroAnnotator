@@ -132,6 +132,9 @@ namespace Neurocle.WinForms
             this.helpMenu.DropDownItems.Add(this.shortcutsMenuItem);
             this.menu.Items.AddRange(new ToolStripItem[] { this.projectMenu, this.jobMenu, this.manageMenu, this.helpMenu });
             this.menu.Dock = DockStyle.Top;
+            this.menu.AutoSize = false;
+            this.menu.Height = 43;
+            this.menu.Padding = new Padding(18, 0, 0, 0);
             this.menu.Name = "menu";
             this.menu.TabIndex = 0;
 
