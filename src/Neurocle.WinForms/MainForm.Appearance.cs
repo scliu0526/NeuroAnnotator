@@ -180,7 +180,7 @@ namespace Neurocle.WinForms
 
         private void UpdateCompactWorkspace()
         {
-            bool compact = ClientSize.Width < 900 * DeviceDpi / 96 || ClientSize.Height < 550 * DeviceDpi / 96;
+            bool compact = ClientSize.Width < 1280 * DeviceDpi / 96 || ClientSize.Height < 550 * DeviceDpi / 96;
             if (compact == compactWorkspace) return;
             compactWorkspace = compact;
             int dpi = DeviceDpi;

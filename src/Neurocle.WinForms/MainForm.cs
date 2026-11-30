@@ -273,7 +273,9 @@ namespace Neurocle.WinForms
             DisposeToastMessage();
             importJobQueue?.Dispose();
             importQueueForm?.Dispose();
-            project?.Dispose();
+            IProjectSession closedProject = project;
+            project = null;
+            closedProject?.Dispose();
             ImageDecodeCache.Clear();
         }
 
@@ -1818,6 +1820,7 @@ namespace Neurocle.WinForms
         /// <returns>代表非同步操作的工作。</returns>
         private async Task CreateSegPathAsync(SegRegionType type, IReadOnlyList<SegPoint> points, int width)
         {
+            if (IsDisposed || Disposing) return;
             AnnotationSet selected = SelectedAnnotationSet;
             IProjectSession session = project;
             string imageId = selectedImageId;
@@ -1881,28 +1884,31 @@ namespace Neurocle.WinForms
             try
             {
                 await Task.Run(command);
+                if (!IsDisposed && !Disposing && ReferenceEquals(project, session) &&
+                    SelectedAnnotationSet?.Id == annotationSetId && selectedImageId == imageId)
+                    RefreshAnnotationClasses();
             }
             catch (Exception exception) { failure = exception; }
             finally
             {
-                UseWaitCursor = false;
                 annotationOperationInProgress = false;
-                UpdateProjectMenuAvailability();
+                if (!IsDisposed && !Disposing)
+                {
+                    UseWaitCursor = false;
+                    UpdateProjectMenuAvailability();
+                }
             }
+            if (IsDisposed || Disposing || !ReferenceEquals(project, session)) return;
             if (failure is SegGeometryPrototype.BridgeNetworkException)
                 ShowSegBridgeNetworkFailure();
             else if (failure is ArgumentException || failure is InvalidOperationException)
                 MessageBox.Show(this, Strings.AnnotationValidationFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             else if (failure != null)
                 MessageBox.Show(this, Strings.ProjectOperationFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-            else if (ReferenceEquals(project, session) && SelectedAnnotationSet?.Id == annotationSetId && selectedImageId == imageId)
-            {
-                RefreshAnnotationClasses();
-            }
             ImageSelectedEventArgs pending = pendingImageSelection;
             pendingImageSelection = null;
             if (failure != null) imageBrowser.SelectImage(imageId);
-            else if (ReferenceEquals(project, session) && pending != null)
+            else if (pending != null)
             {
                 imageBrowser.SelectImage(pending.Image.Id);
                 if (selectedImageId != pending.Image.Id) ApplyImageSelection(pending);
@@ -2620,6 +2626,7 @@ namespace Neurocle.WinForms
         private void ReplaceProject(IProjectSession replacement)
         {
             IProjectSession previous = project;
+            pendingImageSelection = null;
             project = replacement;
             previous?.Dispose();
             ImageDecodeCache.Clear();

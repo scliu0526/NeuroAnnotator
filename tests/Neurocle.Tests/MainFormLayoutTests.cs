@@ -122,6 +122,56 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Closing_waits_for_the_seg_operation_to_commit_and_refresh()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var store = ProjectStore.Create(Path.Combine(directory, "seg.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                using (var resume = new ManualResetEventSlim())
+                {
+                    AnnotationSet set = store.CreateAnnotationSet("regions", AnnotationSetType.Seg);
+                    string classId = store.GetClasses(set.Id).Single().Id;
+                    string imagePath = Path.Combine(directory, "test.png");
+                    CreateSolidImage(imagePath, Color.Blue);
+                    ProjectImage image = store.ImportFiles(new[] { imagePath }).Single();
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 1;
+                    form.ImageBrowser.SelectImage(image.Id);
+                    WaitForImage(form.AnnotationCanvas, Path.Combine(store.ImagesDirectory, image.ManagedFileName));
+
+                    var pending = (Task)Invoke(form, "RunSegOperationAsync", store, set.Id, image.Id, new Action(() =>
+                    {
+                        if (!resume.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
+                        store.AddSegRegion(set.Id, image.Id, classId, SegRegionType.Rect, 1, 1, 3, 3);
+                    }));
+                    form.Close();
+                    bool closingWasDeferred = !form.IsDisposed && form.Visible;
+                    resume.Set();
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                    while (!pending.IsCompleted && DateTime.UtcNow < deadline)
+                    {
+                        System.Windows.Forms.Application.DoEvents();
+                        Thread.Sleep(1);
+                    }
+                    Assert.IsTrue(pending.IsCompleted, "The SEG change and UI refresh must complete before closing.");
+                    pending.GetAwaiter().GetResult();
+                    Assert.IsTrue(closingWasDeferred);
+                    Assert.AreEqual(1, form.AnnotationCanvas.SegRegions.Count);
+                    form.Close();
+                    Assert.IsTrue(form.IsDisposed);
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         public void Annotation_sidebar_keeps_overflowing_classes_reachable()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
@@ -2625,13 +2675,16 @@ namespace Neurocle.Tests
             }
         }
 
-        [TestMethod]
-        public void Annotation_canvas_uses_a_compact_wrapping_header_and_matches_image_canvas_height()
+        [STATestMethod]
+        [DataRow(1200, 800)]
+        [DataRow(1044, 788)]
+        public void Annotation_canvas_uses_a_compact_wrapping_header_and_matches_image_canvas_height(int width, int height)
         {
             using (var form = new MainForm(new ProjectLifecycle()))
             {
-                form.ClientSize = new Size(1200, 800);
+                form.WindowState = FormWindowState.Normal;
                 form.Show();
+                ResizeTestWindow(form, new Size(width, height));
                 System.Windows.Forms.Application.DoEvents();
                 form.PerformLayout();
                 var pages = form.Controls.OfType<TabControl>().Single();
@@ -2643,8 +2696,11 @@ namespace Neurocle.Tests
                 FlowLayoutPanel header = annotations.Controls.OfType<FlowLayoutPanel>().Single(panel => panel.Dock == DockStyle.Top);
 
                 Assert.AreEqual(form.ImageCanvas.Height, form.AnnotationCanvas.Height);
-                Assert.IsTrue(form.AnnotationCanvas.Height >= annotations.ClientSize.Height * 0.75d);
-                Assert.IsTrue(header.Bottom <= CanvasHost(form.AnnotationCanvas).Top);
+                Control host = CanvasHost(form.AnnotationCanvas);
+                Control footer = Field<Control>(form, "annotationFooter");
+                string geometry = $"Header {header.Bounds}, footer {footer.Bounds}, canvas host {host.Bounds}, page {annotations.Bounds}, canvas {form.AnnotationCanvas.Bounds}.";
+                Assert.IsTrue(header.Bottom <= host.Top, geometry);
+                Assert.IsTrue(form.AnnotationCanvas.Height >= annotations.ClientSize.Height * 0.75d, geometry);
             }
         }
 
@@ -2667,8 +2723,8 @@ namespace Neurocle.Tests
                 {
                     Invoke(form, "ReplaceProject", store);
                     form.WindowState = FormWindowState.Normal;
-                    form.Size = new Size(1920, 1080);
                     form.Show();
+                    ResizeTestWindow(form, new Size(1920, 1080));
                     System.Windows.Forms.Application.DoEvents();
                     form.ImageBrowser.SelectImages(new[] { image.Id });
                     TabControl pages = form.Controls.OfType<TabControl>().Single();
@@ -7428,6 +7484,19 @@ namespace Neurocle.Tests
             public int Position;
             public int TrackPosition;
         }
+
+        private static void ResizeTestWindow(Form form, Size requested)
+        {
+            const uint noMoveOrActivation = 0x0016;
+            const uint noWindowPositionChanging = 0x0400;
+            // 測試窗口尺寸可大於 CI 的 Windows 工作區，仍要驗證實際控制項配置。
+            Assert.IsTrue(SetWindowPos(form.Handle, IntPtr.Zero, 0, 0, requested.Width, requested.Height,
+                noMoveOrActivation | noWindowPositionChanging));
+            Assert.AreEqual(requested, form.Size);
+        }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool GetScrollInfo(IntPtr handle, int bar, ref ScrollInfo info);

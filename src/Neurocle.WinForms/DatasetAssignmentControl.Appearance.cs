@@ -337,6 +337,11 @@ namespace Neurocle.WinForms
             splitPercentages.RowStyles.Clear();
             splitPercentages.RowStyles.Add(new RowStyle(SizeType.Absolute, ScaleLayout(compact ? 40 : 82)));
             if (compact) splitPercentages.RowStyles.Add(new RowStyle(SizeType.Absolute, ScaleLayout(40)));
+            ColumnStyle ratioColumn = splitPercentages.ColumnStyles[2];
+            ColumnStyle ratioExtension = splitPercentages.ColumnStyles[3];
+            ratioColumn.SizeType = ratioExtension.SizeType = compact ? SizeType.Absolute : SizeType.Percent;
+            ratioColumn.Width = compact ? ScaleLayout(52) : 11F;
+            ratioExtension.Width = compact ? 0F : 19.5F;
             Control[] items = { trainLabel, trainRatioFrame, trainPercentSuffix, testLabel, testRatioFrame, testPercentSuffix };
             for (int index = 0; index < items.Length; index++)
             {
