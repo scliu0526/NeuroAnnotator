@@ -9,6 +9,7 @@ namespace Neurocle.WinForms
     {
         private static readonly UiGlyph[] PageGlyphs = { UiGlyph.Images, UiGlyph.Annotation, UiGlyph.Dataset, UiGlyph.Export };
         private UiTheme appearance = UiTheme.GraphiteBlue;
+        private readonly AppearancePreference appearancePreference;
         private ThemeButton appearanceSettingsButton;
         private FlowLayoutPanel imageFooter;
         private FlowLayoutPanel annotationFooter;
@@ -87,7 +88,7 @@ namespace Neurocle.WinForms
 
         private void AppearanceSettings_Click(object sender, EventArgs args)
         {
-            using (var dialog = new AppearanceDialog(appearance))
+            using (var dialog = new AppearanceDialog(appearance, appearancePreference))
             {
                 if (dialog.ShowDialog(this) == DialogResult.OK) ApplyAppearance(dialog.Selection);
             }

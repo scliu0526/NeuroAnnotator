@@ -23,6 +23,105 @@ namespace Neurocle.Tests
     public class MainFormLayoutTests
     {
         [STATestMethod]
+        public void First_and_daily_appearance_only_persist_confirmed_choices()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var preference = new AppearancePreference(directory);
+                Assert.IsNull(preference.Load());
+                using (var dialog = new AppearanceDialog(preference.Load(), preference))
+                {
+                    Exception failure = null;
+                    dialog.Shown += (sender, args) => dialog.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            RadioButton[] cards = Descendants<RadioButton>(dialog).ToArray();
+                            CollectionAssert.AreEqual(new[] { "石墨藍", "霧白藍", "高對比黑黃" }, cards.Select(card => card.Text).ToArray());
+                            Button start = dialog.Controls.Find("applyAppearance", true).OfType<Button>().Single();
+                            Assert.AreEqual("開始使用", start.Text);
+                            Assert.IsFalse(start.Enabled);
+                            Assert.IsTrue(cards[0].TabStop);
+                            Assert.IsNull(dialog.Selection);
+                            Assert.IsTrue(cards[0].Focus());
+                            Assert.IsFalse(start.Enabled, "Moving keyboard focus must leave Start disabled.");
+                            cards[1].PerformClick();
+                            Assert.IsTrue(start.Enabled);
+                            Assert.IsNull(preference.Load());
+                            start.PerformClick();
+                        }
+                        catch (Exception exception)
+                        {
+                            failure = exception;
+                            dialog.Close();
+                        }
+                    }));
+                    DialogResult result = dialog.ShowDialog();
+                    if (failure != null) throw failure;
+                    Assert.AreEqual(DialogResult.OK, result);
+                }
+
+                var log = new DiagnosticLog(Path.Combine(directory, "logs"));
+                using (var firstProject = ProjectStore.Create(Path.Combine(directory, "first.neurocle")))
+                using (var secondProject = ProjectStore.Create(Path.Combine(directory, "second.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle(), log, preference, preference.Load()))
+                {
+                    form.Show();
+                    Assert.AreEqual(UiTheme.MistWhiteBlue.Background, form.BackColor);
+                    Invoke(form, "ReplaceProject", firstProject);
+                    var settings = Field<Button>(form, "appearanceSettingsButton");
+                    SelectAppearance(form, settings, "highContrast", false, form.BackColor);
+                    Assert.AreSame(UiTheme.MistWhiteBlue, preference.Load());
+                    SelectAppearance(form, settings, "highContrast", true, form.BackColor);
+                    Assert.AreEqual(UiTheme.HighContrast.Background, form.BackColor);
+                    Invoke(form, "ReplaceProject", secondProject);
+                    Assert.AreSame(UiTheme.HighContrast, preference.Load());
+                    Assert.AreEqual(UiTheme.HighContrast.Background, form.BackColor);
+                }
+
+                var reopened = new AppearancePreference(directory);
+                using (var form = new MainForm(new ProjectLifecycle(), log, reopened, reopened.Load()))
+                    Assert.AreEqual(UiTheme.HighContrast.Background, form.BackColor);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [TestMethod]
+        public void Appearance_preference_uses_the_profile_directory_and_ignores_unknown_keys()
+        {
+            Assert.ThrowsException<IOException>(() => new AppearancePreference(string.Empty).Load());
+            Assert.ThrowsException<IOException>(() => new AppearancePreference("relative-profile").Save(UiTheme.MistWhiteBlue));
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            try
+            {
+                string firstProfile = Path.Combine(directory, "first-profile");
+                string secondProfile = Path.Combine(directory, "second-profile");
+                var first = new AppearancePreference(firstProfile);
+                var second = new AppearancePreference(secondProfile);
+                Assert.IsNull(first.Load());
+                Assert.IsNull(second.Load());
+                first.Save(UiTheme.HighContrast);
+                second.Save(UiTheme.GraphiteBlue);
+                Assert.AreSame(UiTheme.HighContrast, new AppearancePreference(firstProfile).Load());
+                Assert.AreSame(UiTheme.GraphiteBlue, new AppearancePreference(secondProfile).Load());
+                first.Save(UiTheme.MistWhiteBlue);
+                Assert.AreSame(UiTheme.MistWhiteBlue, first.Load());
+                Assert.AreSame(UiTheme.GraphiteBlue, second.Load());
+                File.WriteAllText(Path.Combine(firstProfile, "Neurocle", "appearance.txt"), "unknown");
+                Assert.IsNull(first.Load());
+            }
+            finally
+            {
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         public void Export_workspace_groups_commands_and_respects_project_contents_across_themes()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));

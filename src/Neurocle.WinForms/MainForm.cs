@@ -183,9 +183,16 @@ namespace Neurocle.WinForms
         }
 
         public MainForm(IProjectLifecycle projectLifecycle, DiagnosticLog diagnosticLog)
+            : this(projectLifecycle, diagnosticLog, null, UiTheme.GraphiteBlue)
+        {
+        }
+
+        internal MainForm(IProjectLifecycle projectLifecycle, DiagnosticLog diagnosticLog, AppearancePreference appearancePreference, UiTheme initialAppearance)
         {
             this.projectLifecycle = projectLifecycle ?? throw new ArgumentNullException(nameof(projectLifecycle));
             this.diagnosticLog = diagnosticLog ?? throw new ArgumentNullException(nameof(diagnosticLog));
+            this.appearancePreference = appearancePreference;
+            appearance = initialAppearance;
             confirmImageDeletion = message => MessageBox.Show(this, message, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
             InitializeComponent();
             InitializeWorkspaceChrome();

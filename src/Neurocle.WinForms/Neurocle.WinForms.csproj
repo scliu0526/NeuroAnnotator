@@ -63,6 +63,7 @@
     <Compile Include="AnnotationNameDialog.cs" />
     <Compile Include="DatasetAssignmentControl.Appearance.cs" />
     <Compile Include="AppearanceDialog.cs" />
+    <Compile Include="AppearancePreference.cs" />
     <Compile Include="MainForm.Appearance.cs">
       <DependentUpon>MainForm.cs</DependentUpon>
     </Compile>
