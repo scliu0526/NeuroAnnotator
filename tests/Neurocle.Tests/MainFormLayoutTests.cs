@@ -2723,7 +2723,9 @@ namespace Neurocle.Tests
                 {
                     Invoke(form, "ReplaceProject", store);
                     form.WindowState = FormWindowState.Normal;
+                    form.Size = new Size(900, 700);
                     form.Show();
+                    System.Windows.Forms.Application.DoEvents();
                     ResizeTestWindow(form, new Size(1920, 1080));
                     System.Windows.Forms.Application.DoEvents();
                     form.ImageBrowser.SelectImages(new[] { image.Id });
@@ -2737,6 +2739,9 @@ namespace Neurocle.Tests
                     ComboBox sets = Field<ComboBox>(form, "annotationSets");
 
                     Assert.AreEqual(new Size(1920, 1080), form.Size, "The test must use a 1920x1080 window.");
+                    MenuStrip menu = Field<MenuStrip>(form, "menu");
+                    Assert.AreEqual(43 * form.DeviceDpi / 96, menu.Height, "The menu must leave compact mode immediately on resize.");
+                    Assert.AreEqual(menu.Bottom, pages.Top, "The active page must use the resized menu height before switching tabs.");
                     Rectangle workspaceBounds = images.Bounds;
                     Assert.AreEqual(pages.DisplayRectangle, workspaceBounds, "The image page must fit the native tab workspace.");
                     int imageHeight = form.ImageCanvas.Height;

@@ -77,6 +77,7 @@ namespace Neurocle.WinForms
             UpdateZoomText();
             ApplyAppearance(appearance);
             UpdateImageCommands();
+            UpdateCompactWorkspace();
             PositionAppearanceSettings();
         }
 
@@ -162,7 +163,6 @@ namespace Neurocle.WinForms
         {
             PositionAppearanceSettings();
             if (imageControls == null || imageControls.Controls.Count == 0 || annotationPage?.Parent != pages) return;
-            UpdateCompactWorkspace();
             int gap = 12 * DeviceDpi / 96;
             int labelBudget = pages.TabPages.Cast<TabPage>().Sum(page => TextRenderer.MeasureText(page.Text, pages.Font).Width);
             int tabPadding = Math.Max(6, Math.Min(81 * DeviceDpi / 96, (pages.ClientSize.Width - appearanceSettingsButton.Width - gap - labelBudget) / (pages.TabCount * 2)));
@@ -175,6 +175,12 @@ namespace Neurocle.WinForms
             imageHeader.Height = Math.Max(height, annotationHeader.Height);
             ResizeImageBrowserForWorkspace();
             AlignAnnotationFooter();
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            if (annotationButtons != null) UpdateCompactWorkspace();
+            base.OnLayout(e);
         }
 
         private void UpdateCompactWorkspace()
