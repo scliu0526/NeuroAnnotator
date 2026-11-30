@@ -32,7 +32,23 @@ namespace Neurocle.WinForms
         protected override void OnSelectedIndexChanged(System.EventArgs e)
         {
             base.OnSelectedIndexChanged(e);
+            AlignPages();
             Invalidate();
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            AlignPages();
+        }
+
+        private void AlignPages()
+        {
+            if (TabCount == 0 || !IsHandleCreated) return;
+            Rectangle display = DisplayRectangle;
+            if (display.Width <= 0 || display.Height <= 0) return;
+            foreach (TabPage page in TabPages)
+                if (page.Bounds != display) page.Bounds = display;
         }
     }
 }

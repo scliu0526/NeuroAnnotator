@@ -169,7 +169,6 @@ namespace Neurocle.WinForms
             if (pages.Padding.X != tabPadding) pages.Padding = new Point(tabPadding, 0);
             Rectangle display = pages.DisplayRectangle;
             if (display.Width <= 0 || display.Height <= 0) return;
-            if (annotationPage.Bounds != display) annotationPage.Bounds = display;
             int height = Math.Max((compactWorkspace ? 56 : 78) * DeviceDpi / 96, imageControls.GetPreferredSize(new Size(display.Width, 0)).Height);
             var minimumSize = new Size(0, height);
             if (annotationHeader.MinimumSize != minimumSize) annotationHeader.MinimumSize = minimumSize;

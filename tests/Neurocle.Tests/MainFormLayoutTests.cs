@@ -2737,10 +2737,13 @@ namespace Neurocle.Tests
                     ComboBox sets = Field<ComboBox>(form, "annotationSets");
 
                     Assert.AreEqual(new Size(1920, 1080), form.Size, "The test must use a 1920x1080 window.");
+                    Rectangle workspaceBounds = images.Bounds;
+                    Assert.AreEqual(pages.DisplayRectangle, workspaceBounds, "The image page must fit the native tab workspace.");
                     int imageHeight = form.ImageCanvas.Height;
                     string imageGeometry = $"image page: {images.Bounds}, header: {imageHeader.Bounds}, footer: {Field<Control>(form, "imageFooter").Bounds}, host: {CanvasHost(form.ImageCanvas).Bounds}";
                     pages.SelectedIndex = 1;
                     System.Windows.Forms.Application.DoEvents();
+                    Assert.AreEqual(workspaceBounds, annotations.Bounds, "Switching tabs must keep the same workspace bounds.");
                     Assert.AreEqual(imageHeight, form.AnnotationCanvas.Height, $"{imageGeometry}. annotation page: {annotations.Bounds}, header: {annotationHeader.Bounds}, footer: {Field<Control>(form, "annotationFooter").Bounds}, host: {CanvasHost(form.AnnotationCanvas).Bounds}");
                     Assert.IsTrue(form.AnnotationCanvas.Height >= annotations.ClientSize.Height * 0.75d);
                     Assert.IsTrue(imageHeader.Bottom <= CanvasHost(form.ImageCanvas).Top);
