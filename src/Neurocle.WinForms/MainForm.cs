@@ -61,7 +61,7 @@ namespace Neurocle.WinForms
         // 提供工具名稱及快捷鍵提示。
         private ToolTip annotationToolTips;
         // 保留自載入的工具圖示以便視窗結束時釋放。
-        private readonly Dictionary<string, Image> annotationToolIcons = new Dictionary<string, Image>(StringComparer.Ordinal);
+        private readonly Dictionary<UiGlyph, Image> annotationToolIcons = new Dictionary<UiGlyph, Image>();
         private NumericUpDown segStrokeWidth;
         private WorkspaceTrackBar segStrokeWidthSlider;
         private WorkspaceTrackBar annotationOpacity;
@@ -395,15 +395,15 @@ namespace Neurocle.WinForms
         /// </summary>
         private void InitializeRuntimeBehavior()
         {
-            ConfigureAnnotationToolButton(obdSelect, "選取", "V", "01_cursor.png");
-            ConfigureAnnotationToolButton(obdRectangle, "矩形", "R", "06_square.png");
-            ConfigureAnnotationToolButton(segRectangle, "矩形", "R", "06_square.png");
-            ConfigureAnnotationToolButton(segEllipse, "圓形", "C", "07_circle.png");
-            ConfigureAnnotationToolButton(segPolygon, "畫筆", "P", "04_pencil.png");
-            ConfigureAnnotationToolButton(segBrush, "筆刷", "B", "03_brush.png");
-            ConfigureAnnotationToolButton(segLine, "線形", "L", "05_line.png");
-            ConfigureAnnotationToolButton(segEraser, "橡皮擦", "E", "02_eraser.png");
-            ConfigureAnnotationToolButton(segSelect, "選取", "V", "01_cursor.png");
+            ConfigureAnnotationToolButton(obdSelect, "選取", "V", UiGlyph.Pointer);
+            ConfigureAnnotationToolButton(obdRectangle, "矩形", "R", UiGlyph.RectangleTool);
+            ConfigureAnnotationToolButton(segRectangle, "矩形", "R", UiGlyph.RectangleTool);
+            ConfigureAnnotationToolButton(segEllipse, "圓形", "C", UiGlyph.EllipseTool);
+            ConfigureAnnotationToolButton(segPolygon, "畫筆", "P", UiGlyph.PolygonTool);
+            ConfigureAnnotationToolButton(segBrush, "筆刷", "B", UiGlyph.BrushTool);
+            ConfigureAnnotationToolButton(segLine, "線形", "L", UiGlyph.LineTool);
+            ConfigureAnnotationToolButton(segEraser, "橡皮擦", "E", UiGlyph.EraserTool);
+            ConfigureAnnotationToolButton(segSelect, "選取", "V", UiGlyph.Pointer);
             annotationTools.Controls.Clear();
             annotationTools.Visible = false;
             annotationTools.Resize += (sender, args) => ResizeAnnotationTools();
@@ -1054,8 +1054,8 @@ namespace Neurocle.WinForms
         /// <param name="button">要更新的按鈕。</param>
         /// <param name="toolName">工具顯示名稱。</param>
         /// <param name="shortcut">工具快捷鍵。</param>
-        /// <param name="iconResource">工具圖示資源名稱。</param>
-        private void ConfigureAnnotationToolButton(ThemeButton button, string toolName, string shortcut, string iconResource)
+        /// <param name="glyph">視窗使用的共用圖示。</param>
+        private void ConfigureAnnotationToolButton(ThemeButton button, string toolName, string shortcut, UiGlyph glyph)
         {
             components.Add(button);
             button.Text = string.Empty;
@@ -1063,31 +1063,24 @@ namespace Neurocle.WinForms
             button.GlyphSize = 35;
             button.Size = new Size(60, 60);
             button.Margin = new Padding(5);
-            button.Image = LoadAnnotationToolIcon(iconResource);
+            button.Image = GetAnnotationToolIcon(glyph);
             button.ImageAlign = ContentAlignment.MiddleCenter;
             annotationToolTips.SetToolTip(button, toolName + " " + shortcut);
         }
 
         /// <summary>
-        /// 從內嵌資源載入標註工具圖示。
+        /// 繪製並快取共用的標註工具圖示。
         /// </summary>
-        /// <param name="resourceName">對應嵌入式圖片資源的名稱。</param>
-        /// <returns>載入的圖片資源。</returns>
-        /// <exception cref="InvalidOperationException">目前狀態不允許此操作。</exception>
-        private Image LoadAnnotationToolIcon(string resourceName)
+        /// <param name="glyph">要繪製的工具圖示。</param>
+        /// <returns>可依風格著色的圖片。</returns>
+        private Image GetAnnotationToolIcon(UiGlyph glyph)
         {
-            if (annotationToolIcons.TryGetValue(resourceName, out Image existing)) return existing;
-            string manifestName = "Neurocle.WinForms.Label_tool." + resourceName;
-            using (Stream stream = typeof(MainForm).Assembly.GetManifestResourceStream(manifestName))
-            {
-                if (stream == null) throw new InvalidOperationException("Missing embedded annotation tool icon: " + resourceName);
-                using (Image source = Image.FromStream(stream))
-                {
-                    Image icon = new Bitmap(source, new Size(22, 22));
-                    annotationToolIcons.Add(resourceName, icon);
-                    return icon;
-                }
-            }
+            if (annotationToolIcons.TryGetValue(glyph, out Image existing)) return existing;
+            var icon = new Bitmap(96, 96);
+            using (Graphics graphics = Graphics.FromImage(icon))
+                UiGlyphs.Draw(graphics, glyph, new Rectangle(0, 0, icon.Width, icon.Height), Color.White);
+            annotationToolIcons.Add(glyph, icon);
+            return icon;
         }
 
         /// <summary>

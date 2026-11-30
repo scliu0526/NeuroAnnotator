@@ -204,7 +204,7 @@ namespace Neurocle.WinForms
             fit.Margin = compact ? new Padding(3) : new Padding(15, 3, 3, 3);
             showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 20, 3);
             annotationZoomOut.Margin = compact ? new Padding(3) : new Padding(25, 3, 3, 3);
-            annotationTools.Padding = new Padding(3, (compact ? 0 : 14) * dpi / 96, 0, 0);
+            annotationTools.Padding = new Padding(3, (compact ? 0 : 23) * dpi / 96, 0, 0);
             annotationZoomIn.Width = annotationZoomOut.Width = (compact ? 38 : 44) * dpi / 96;
             var widths = compact ? new[] { 122, 132, 143, 143 } : new[] { 184, 220, 239, 234 };
             for (int index = 0; index < widths.Length; index++)
@@ -327,13 +327,14 @@ namespace Neurocle.WinForms
             if (annotationTools.Controls.Count == 0) return;
             int size = 60 * DeviceDpi / 96;
             int spacing = 5 * DeviceDpi / 96;
-            int requiredHeight = annotationTools.Controls.Count * (size + spacing * 2) + annotationTools.Padding.Vertical;
+            int verticalSpacing = (compactWorkspace ? 5 : 7) * DeviceDpi / 96;
+            int requiredHeight = annotationTools.Controls.Count * (size + verticalSpacing * 2) + annotationTools.Padding.Vertical;
             int scrollWidth = requiredHeight > annotationTools.ClientSize.Height ? SystemInformation.VerticalScrollBarWidth : 0;
             int width = Math.Max(1, Math.Min(size, annotationTools.Width - annotationTools.Padding.Horizontal - spacing * 2 - scrollWidth));
             annotationTools.SuspendLayout();
             foreach (Control button in annotationTools.Controls)
             {
-                button.Margin = new Padding(spacing);
+                button.Margin = new Padding(spacing, verticalSpacing, spacing, verticalSpacing);
                 button.Size = new Size(width, size);
             }
             annotationTools.ResumeLayout();

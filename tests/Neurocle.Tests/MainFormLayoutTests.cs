@@ -2740,10 +2740,10 @@ namespace Neurocle.Tests
                     Rectangle workspaceBounds = images.Bounds;
                     Assert.AreEqual(pages.DisplayRectangle, workspaceBounds, "The image page must fit the native tab workspace.");
                     int imageHeight = form.ImageCanvas.Height;
-                    string imageGeometry = $"image page: {images.Bounds}, header: {imageHeader.Bounds}, footer: {Field<Control>(form, "imageFooter").Bounds}, host: {CanvasHost(form.ImageCanvas).Bounds}";
+                    string imageGeometry = $"form: {form.Size}/{form.ClientSize}, tabs: {pages.Bounds}/{pages.DisplayRectangle}, image page: {images.Bounds}, header: {imageHeader.Bounds}, footer: {Field<Control>(form, "imageFooter").Bounds}, host: {CanvasHost(form.ImageCanvas).Bounds}";
                     pages.SelectedIndex = 1;
                     System.Windows.Forms.Application.DoEvents();
-                    Assert.AreEqual(workspaceBounds, annotations.Bounds, "Switching tabs must keep the same workspace bounds.");
+                    Assert.AreEqual(workspaceBounds, annotations.Bounds, $"Switching tabs must keep the same workspace bounds. Before: {imageGeometry}. After: form {form.Size}/{form.ClientSize}, tabs {pages.Bounds}/{pages.DisplayRectangle}.");
                     Assert.AreEqual(imageHeight, form.AnnotationCanvas.Height, $"{imageGeometry}. annotation page: {annotations.Bounds}, header: {annotationHeader.Bounds}, footer: {Field<Control>(form, "annotationFooter").Bounds}, host: {CanvasHost(form.AnnotationCanvas).Bounds}");
                     Assert.IsTrue(form.AnnotationCanvas.Height >= annotations.ClientSize.Height * 0.75d);
                     Assert.IsTrue(imageHeader.Bottom <= CanvasHost(form.ImageCanvas).Top);
@@ -6651,7 +6651,7 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
-        public void Annotation_tool_shortcuts_match_type_use_embedded_icons_and_cancel_previews()
+        public void Annotation_tool_shortcuts_match_type_use_shared_icons_and_cancel_previews()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
             string projectPath = Path.Combine(directory, "project.neurocle");
@@ -6678,7 +6678,8 @@ namespace Neurocle.Tests
                     ComboBox sets = Field<ComboBox>(form, "annotationSets");
                     ToolTip toolTips = Field<ToolTip>(form, "annotationToolTips");
                     Button[] toolButtons = { Field<Button>(form, "segSelect"), Field<Button>(form, "segBrush"), Field<Button>(form, "segPolygon"), Field<Button>(form, "segEllipse"), Field<Button>(form, "segRectangle"), Field<Button>(form, "segEraser"), Field<Button>(form, "segLine"), Field<Button>(form, "obdSelect"), Field<Button>(form, "obdRectangle") };
-                    foreach (Button button in toolButtons) Assert.IsNotNull(button.Image, "{0} should display its embedded tool icon.", button.Name);
+                    foreach (Button button in toolButtons) Assert.IsNotNull(button.Image, "{0} should display its tool icon.", button.Name);
+                    Assert.AreEqual(7, toolButtons.Select(button => button.Image).Distinct().Count(), "Tools common to OBD and SEG must reuse their icons.");
                     var expectedTooltips = new Dictionary<string, string>
                     {
                         { "segSelect", "選取 V" }, { "segBrush", "筆刷 B" }, { "segPolygon", "畫筆 P" }, { "segEllipse", "圓形 C" },
@@ -6686,8 +6687,6 @@ namespace Neurocle.Tests
                         { "obdSelect", "選取 V" }, { "obdRectangle", "矩形 R" }
                     };
                     foreach (Button button in toolButtons) Assert.AreEqual(expectedTooltips[button.Name], toolTips.GetToolTip(button));
-                    string[] iconResources = { "01_cursor.png", "02_eraser.png", "03_brush.png", "04_pencil.png", "05_line.png", "06_square.png", "07_circle.png" };
-                    foreach (string resource in iconResources) Assert.IsTrue(typeof(MainForm).Assembly.GetManifestResourceNames().Contains("Neurocle.WinForms.Label_tool." + resource), "{0} should be embedded in the executable assembly.", resource);
 
                     sets.SelectedItem = AnnotationSet(sets, segSet.Id);
                     ImageCanvasControl canvas = form.AnnotationCanvas;

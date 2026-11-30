@@ -8,7 +8,8 @@ namespace Neurocle.WinForms
         None, Settings, Images, Annotation, Dataset, Export, ImportImages, ImportFolder, Delete, DeleteAll, Fit, Check,
         Add, Subtract, Edit, ImportFile, Eye, EyeOff, Brand, Search, Unassigned, Blocked, Flag, Shuffle, Zip, Json, Close,
         ChevronUp, ChevronDown, Copy, Folder, ClearRetest, ClearAnnotation, Classification, Detection, Segmentation, Color, ChevronRight,
-        Relink, Backup, Restore, NewProject, SaveProject, SaveProjectAs, WorkQueue, MissingImages, Document, Keyboard
+        Relink, Backup, Restore, NewProject, SaveProject, SaveProjectAs, WorkQueue, MissingImages, Document, Keyboard,
+        Pointer, RectangleTool, EllipseTool, PolygonTool, BrushTool, LineTool, EraserTool
     }
 
     internal static class UiGlyphs
@@ -26,6 +27,37 @@ namespace Neurocle.WinForms
                 {
                     switch (glyph)
                     {
+                        case UiGlyph.Pointer:
+                            using (var fill = new SolidBrush(color))
+                                graphics.FillPolygon(fill, new[] { P(6, 3), P(18, 13), P(13, 14), P(15, 20), P(12, 21), P(9, 15), P(6, 18) });
+                            break;
+                        case UiGlyph.RectangleTool:
+                            graphics.DrawRectangle(pen, 2.5f, 4.5f, 19f, 15f);
+                            break;
+                        case UiGlyph.EllipseTool:
+                            graphics.DrawEllipse(pen, 2.25f, 3.5f, 19.5f, 17f);
+                            break;
+                        case UiGlyph.PolygonTool:
+                            Point[] vertices = { P(12, 3), P(21, 9), P(18, 20), P(6, 20), P(3, 9) };
+                            graphics.DrawPolygon(pen, vertices);
+                            using (var fill = new SolidBrush(color))
+                                foreach (Point vertex in vertices)
+                                    graphics.FillEllipse(fill, vertex.X - 1.65f, vertex.Y - 1.65f, 3.3f, 3.3f);
+                            break;
+                        case UiGlyph.BrushTool:
+                            graphics.DrawBezier(pen, P(9, 13), P(11, 8), P(19, 2), P(21, 3));
+                            graphics.DrawBezier(pen, P(21, 3), P(23, 5), P(17, 12), P(12, 15));
+                            graphics.DrawBezier(pen, P(12, 15), P(10, 13), P(7, 12), P(6, 17));
+                            graphics.DrawBezier(pen, P(6, 17), P(6, 19), P(3, 21), P(2, 21));
+                            graphics.DrawBezier(pen, P(2, 21), P(8, 23), P(11, 19), P(12, 15));
+                            break;
+                        case UiGlyph.LineTool:
+                            graphics.DrawLine(pen, 3, 21, 21, 3);
+                            break;
+                        case UiGlyph.EraserTool:
+                            graphics.DrawPolygon(pen, new[] { P(2, 15), P(15, 2), P(22, 9), P(9, 22) });
+                            graphics.DrawLine(pen, 7, 10, 14, 17);
+                            break;
                         case UiGlyph.NewProject:
                             graphics.DrawLines(pen, new[] { P(12, 22), P(3, 22), P(3, 2), P(13, 2), P(19, 8), P(19, 11) });
                             graphics.DrawLines(pen, new[] { P(13, 2), P(13, 8), P(19, 8) });

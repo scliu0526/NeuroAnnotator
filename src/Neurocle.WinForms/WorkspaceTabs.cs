@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -15,6 +16,18 @@ namespace Neurocle.WinForms
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
+        public override Rectangle DisplayRectangle
+        {
+            get
+            {
+                Rectangle native = base.DisplayRectangle;
+                if (!IsHandleCreated || TabCount == 0) return native;
+                // 頁籤切換時原生控制項可能回報不同的底部內距，工作區沿用同一個外框。
+                int bottom = Math.Max(native.Top, ClientSize.Height - native.Left);
+                return Rectangle.FromLTRB(native.Left, native.Top, native.Right, bottom);
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             UiTheme.Fill(e.Graphics, Theme.Background, ClientRectangle);
@@ -29,7 +42,7 @@ namespace Neurocle.WinForms
                 e.Graphics.DrawLine(border, 0, DisplayRectangle.Top - 3, ClientSize.Width, DisplayRectangle.Top - 3);
         }
 
-        protected override void OnSelectedIndexChanged(System.EventArgs e)
+        protected override void OnSelectedIndexChanged(EventArgs e)
         {
             base.OnSelectedIndexChanged(e);
             AlignPages();

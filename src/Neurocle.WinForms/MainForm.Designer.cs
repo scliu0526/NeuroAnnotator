@@ -351,7 +351,7 @@ namespace Neurocle.WinForms
             this.annotationTools.Dock = DockStyle.Right;
             this.annotationTools.Width = 78;
             this.annotationTools.AutoScroll = true;
-            this.annotationTools.Padding = new Padding(3, 14, 0, 0);
+            this.annotationTools.Padding = new Padding(3, 23, 0, 0);
             this.annotationTools.FlowDirection = FlowDirection.TopDown;
             this.annotationTools.WrapContents = false;
             this.annotationTools.Name = "annotationTools";
