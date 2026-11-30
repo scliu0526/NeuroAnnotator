@@ -122,6 +122,42 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Annotation_sidebar_keeps_overflowing_classes_reachable()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var store = ProjectStore.Create(Path.Combine(directory, "classes.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    AnnotationSet set = store.CreateAnnotationSet("boxes", AnnotationSetType.Obd);
+                    for (int index = 1; index <= 24; index++)
+                        store.AddClass(set.Id, "class " + index, "#123456");
+                    form.WindowState = FormWindowState.Normal;
+                    form.ClientSize = new Size(950, 650);
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 1;
+                    System.Windows.Forms.Application.DoEvents();
+
+                    var sidebar = Field<FlowLayoutPanel>(form, "annotationClasses");
+                    var last = sidebar.Controls.OfType<ClassLabelButton>().Last();
+                    Assert.IsTrue(sidebar.VerticalScroll.Visible);
+                    sidebar.ScrollControlIntoView(last);
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.IsTrue(sidebar.ClientRectangle.Contains(last.Bounds));
+                    last.PerformClick();
+                    Assert.AreEqual(last.Tag, Field<string>(form, "selectedObdClassId"));
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         public void Export_workspace_groups_commands_and_respects_project_contents_across_themes()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
@@ -412,7 +448,7 @@ namespace Neurocle.Tests
                         foreach (UiTheme theme in new[] { UiTheme.MistWhiteBlue, UiTheme.HighContrast, UiTheme.GraphiteBlue })
                         {
                             SelectAppearance(form, settings, theme.Key, true, form.BackColor);
-                            Assert.AreEqual(theme.Input, form.AnnotationCanvas.BackColor);
+                            Assert.AreEqual(theme.Canvas, form.AnnotationCanvas.BackColor);
                             CollectionAssert.AreEqual(baseline, workspace.Select(control => control.Bounds).ToArray());
                             CollectionAssert.AreEqual(glyphs, workspace.OfType<ThemeButton>().Select(button => button.Glyph).ToArray());
                             CollectionAssert.AreEqual(toolIcons, tools.Controls.OfType<ThemeButton>().Select(button => button.Image).ToArray());
@@ -421,8 +457,11 @@ namespace Neurocle.Tests
                     }
                     form.ClientSize = new Size(640, 360);
                     System.Windows.Forms.Application.DoEvents();
-                    Assert.IsTrue(canvasHost.Width > 0);
+                    Assert.IsTrue(canvasHost.Width > 0 && canvasHost.Height >= 90, $"The canvas must remain usable in a compact window. Canvas: {canvasHost.Bounds}, Footer: {footer.Bounds}.");
                     AssertControlsAreUsable(footer.Controls.Cast<Control>(), footer);
+                    Control classes = Field<Control>(form, "annotationClasses");
+                    Assert.IsTrue(classes.Controls.Count > 0 && classes.ClientRectangle.Contains(classes.Controls[0].Bounds), "The first class must remain visible.");
+                    Assert.IsTrue(tools.ClientRectangle.Contains(tools.Controls[0].Bounds), "The first tool must remain visible.");
                     Assert.AreEqual(canvasHost.Right, tools.Left);
                     Assert.AreEqual(tools.Right, classPanel.Left);
                     Assert.IsTrue(classPanel.Right <= pages.TabPages[1].ClientSize.Width);
@@ -535,6 +574,15 @@ namespace Neurocle.Tests
                     Assert.IsTrue(delete.Enabled);
                     Assert.IsTrue(fit.Enabled);
                     CollectionAssert.AreEqual(new[] { images[0].Id }, form.ImageBrowser.SelectedImageIds.ToArray());
+                    ListView pictureList = Field<ListView>(form.ImageBrowser, "list");
+                    using (var rendered = new Bitmap(pictureList.Width, pictureList.Height))
+                    {
+                        pictureList.DrawToBitmap(rendered, pictureList.ClientRectangle);
+                        Rectangle selectedRow = pictureList.GetItemRect(0);
+                        Rectangle unselectedRow = pictureList.GetItemRect(1);
+                        Assert.AreEqual(UiTheme.GraphiteBlue.Selection.ToArgb(), rendered.GetPixel(pictureList.Width - 14, selectedRow.Top + 4).ToArgb());
+                        Assert.AreEqual(UiTheme.GraphiteBlue.Input.ToArgb(), rendered.GetPixel(pictureList.Width - 14, unselectedRow.Top + 4).ToArgb());
+                    }
 
                     form.ImageBrowser.SelectImages(images.Select(image => image.Id).ToArray());
                     CollectionAssert.AreEqual(images.Select(image => image.Id).ToArray(), form.ImageBrowser.SelectedImageIds.ToArray());
@@ -1018,7 +1066,7 @@ namespace Neurocle.Tests
                 Assert.AreEqual(9, tools.Controls.Count);
                 Assert.AreEqual("選取 V", tools.Controls[0].Text);
                 Assert.AreEqual("橡皮擦 E", tools.Controls[8].Text);
-                Assert.AreEqual(500, Field<ImageBrowserControl>(form, "imageBrowser").Width);
+                Assert.AreEqual(442, Field<ImageBrowserControl>(form, "imageBrowser").Width);
                 Assert.IsTrue(GetDescendants(form).OfType<CanvasScrollHost>().Count() == 2);
                 Button importImages = Field<Button>(form, "importImagesButton");
                 Button importFolder = Field<Button>(form, "importFolderButton");
@@ -2547,6 +2595,11 @@ namespace Neurocle.Tests
                 Assert.IsTrue(pages.Top >= form.MainMenuStrip.Bottom, "Page tabs overlap the menu.");
                 Assert.IsTrue(pages.Bottom <= status.Top, "Page tabs overlap the status.");
                 Assert.IsTrue(pages.Height > pages.GetTabRect(0).Bottom, "Page tabs do not fit in the viewport.");
+                foreach (ToolStripItem item in form.MainMenuStrip.Items.OfType<ToolStripItem>().Where(item => !(item is ToolStripLabel)))
+                {
+                    Assert.AreEqual(ToolStripItemPlacement.Main, item.Placement, "{0} overflows the title row.", item.AccessibleName ?? item.Text);
+                    Assert.IsTrue(form.MainMenuStrip.ClientRectangle.Contains(item.Bounds), "{0} is clipped.", item.AccessibleName ?? item.Text);
+                }
             }
         }
 
@@ -2627,7 +2680,7 @@ namespace Neurocle.Tests
                     Control sidebar = Field<Control>(form, "annotationSidebar");
                     ComboBox sets = Field<ComboBox>(form, "annotationSets");
 
-                    Assert.IsTrue(form.ClientSize.Height < form.Height, "The test must use a 1920x1080 window rather than a 1920x1080 client area.");
+                    Assert.AreEqual(new Size(1920, 1080), form.Size, "The test must use a 1920x1080 window.");
                     int imageHeight = form.ImageCanvas.Height;
                     string imageGeometry = $"image page: {images.Bounds}, header: {imageHeader.Bounds}, footer: {Field<Control>(form, "imageFooter").Bounds}, host: {CanvasHost(form.ImageCanvas).Bounds}";
                     pages.SelectedIndex = 1;
@@ -2644,7 +2697,8 @@ namespace Neurocle.Tests
                     AssertCanvasIsUsable(form.ImageCanvas, images);
                     pages.SelectedIndex = 1;
                     System.Windows.Forms.Application.DoEvents();
-                    AssertControlsAreUsable(annotationHeader.Controls.Cast<Control>(), annotationHeader);
+                    Control segWidths = Field<Control>(form, "segWidths");
+                    AssertControlsAreUsable(annotationHeader.Controls.Cast<Control>().Where(control => control != segWidths), annotationHeader);
                     AssertCanvasIsUsable(form.AnnotationCanvas, annotations);
 
                     sets.SelectedItem = AnnotationSet(sets, obd.Id);
@@ -2658,6 +2712,7 @@ namespace Neurocle.Tests
 
                     sets.SelectedItem = AnnotationSet(sets, seg.Id);
                     System.Windows.Forms.Application.DoEvents();
+                    Assert.IsTrue(segWidths.Visible, "The SEG width controls must be visible in SEG mode.");
                     Control[] segTools = tools.Controls.Cast<Control>().ToArray();
                     FlowLayoutPanel classes = Field<FlowLayoutPanel>(form, "annotationClasses");
                     CollectionAssert.AreEquivalent(new[] { "segSelect", "segRectangle", "segEllipse", "segPolygon", "segBrush", "segLine", "segEraser" }, segTools.Select(control => control.Name).ToArray());
@@ -2665,7 +2720,8 @@ namespace Neurocle.Tests
                     Assert.IsFalse(classes.AutoScroll, "Class labels must be shown without their own scrollbars.");
                     AssertControlsAreUsable(segTools, tools);
                     AssertControlsAreUsable(classes.Controls.Cast<Control>(), classes);
-                    AssertControlsAreUsable(new Control[] { Field<TrackBar>(form, "annotationOpacity") }, annotationHeader);
+                    Control footer = Field<Control>(form, "annotationFooter");
+                    AssertControlsAreUsable(new Control[] { Field<TrackBar>(form, "annotationOpacity") }, footer);
                     AssertControlsAreUsable(Descendants<TrackBar>(annotationHeader), annotationHeader);
                     ((Button)segTools.Single(control => control.Name == "segLine")).PerformClick();
                     Assert.AreEqual(ImageCanvasControl.SegToolKind.Line, form.AnnotationCanvas.SegTool);
@@ -2698,11 +2754,12 @@ namespace Neurocle.Tests
                     Control footer = Field<Control>(form, "annotationFooter");
                     FlowLayoutPanel header = annotations.Controls.OfType<FlowLayoutPanel>().Single(panel => panel.Dock == DockStyle.Top);
 
-                    Assert.AreEqual(500, imageBrowser.Width, "Image browser width must stay in device pixels at {0:P0} DPI.", scale);
+                    Assert.AreEqual(420, imageBrowser.Width, "Annotation image list width must stay in device pixels at {0:P0} DPI.", scale);
                     Assert.IsTrue(header.Bottom <= annotations.ClientSize.Height, "Header exceeds page height at {0:P0} DPI.", scale);
                     Assert.IsTrue(sidebar.Right <= annotations.ClientSize.Width, "Sidebar exceeds page width at {0:P0} DPI.", scale);
                     foreach (Control command in footer.Controls)
-                        Assert.IsTrue(footer.ClientRectangle.Contains(command.Bounds), "{0} is clipped at {1:P0} DPI.", command.Name, scale);
+                        Assert.IsTrue(footer.ClientRectangle.Contains(command.Bounds), "{0} at {2} is clipped by footer {3} at {1:P0} DPI.",
+                            command.Name, scale, command.Bounds, footer.ClientRectangle);
                     Assert.IsTrue(CanvasHost(form.AnnotationCanvas).Top >= header.Bottom, "Canvas overlaps header at {0:P0} DPI.", scale);
                     Assert.IsTrue(CanvasHost(form.AnnotationCanvas).Right <= sidebar.Left,
                         "Canvas overlaps sidebar at {0:P0} DPI (image browser width {1}, canvas right {2}, sidebar left {3}, page width {4}).",
@@ -2723,16 +2780,28 @@ namespace Neurocle.Tests
                 imageZoom.SelectedItem = "125%";
                 Assert.AreEqual(1.25d, form.ImageCanvas.Zoom, 0.0001d);
                 Assert.AreEqual(1.25d, form.AnnotationCanvas.Zoom, 0.0001d);
-                Assert.IsTrue(Descendants<Label>(form).Count(label => label.Text == "125%") >= 2);
+                Assert.AreEqual("125%", Field<ComboBox>(form, "imageZoom").AccessibleDescription);
+                Assert.AreEqual("125%", Field<ComboBox>(form, "zoom").AccessibleDescription);
 
                 pages.SelectedIndex = 1;
                 RaiseKey(form, new KeyEventArgs(Keys.F));
                 Assert.IsTrue(form.AnnotationCanvas.ViewState.IsFitted);
                 Assert.AreEqual(form.AnnotationCanvas.Zoom, form.ImageCanvas.Zoom, 0.0001d);
                 string fitted = Math.Round(form.AnnotationCanvas.Zoom * 100d).ToString() + "%";
-                Assert.IsTrue(Descendants<Label>(form).Count(label => label.Text == fitted) >= 2);
+                Assert.AreEqual(fitted, Field<ComboBox>(form, "imageZoom").AccessibleDescription);
+                Assert.AreEqual(fitted, Field<ComboBox>(form, "zoom").AccessibleDescription);
 
                 form.AnnotationCanvas.SetZoomPercent(150);
+                Field<Button>(form, "annotationZoomOut").PerformClick();
+                Assert.AreEqual(1.25d, form.AnnotationCanvas.Zoom, 0.0001d);
+                Field<Button>(form, "annotationZoomIn").PerformClick();
+                Assert.AreEqual(1.5d, form.AnnotationCanvas.Zoom, 0.0001d);
+                Assert.AreEqual("150%", imageZoom.SelectedItem);
+                ComboBox annotationZoom = Field<ComboBox>(form, "zoom");
+                Assert.AreEqual("150%", annotationZoom.SelectedItem);
+                annotationZoom.SelectedItem = "125%";
+                Assert.AreEqual(1.25d, form.AnnotationCanvas.Zoom, 0.0001d);
+                Field<Button>(form, "annotationZoomIn").PerformClick();
                 TextBox search = Field<TextBox>(form.ImageBrowser, "search");
                 search.Focus();
                 Assert.IsTrue(search.Focused);
@@ -3758,7 +3827,7 @@ namespace Neurocle.Tests
                     AssertWhiteHandleCenters(canvas, new Rectangle(10, 20, 40, 40));
                     AssertWhiteHandleCenters(canvas, new Rectangle(90, 100, 40, 40));
                     AssertWhiteHandleCenters(canvas, new Rectangle(10, 100, 40, 40));
-                    Assert.AreEqual(Color.White.ToArgb(), RenderPixel(canvas, 20, 20).ToArgb(), "The selected OBD bounding-box border must remain aligned after zooming and panning.");
+                    Assert.AreEqual(Color.Lime.ToArgb(), RenderPixel(canvas, 20, 20).ToArgb(), "The class-colored OBD border must remain aligned after zooming and panning.");
 
                     canvas.ObdAnnotations = new ObdAnnotation[0];
                     canvas.ObdAnnotations = obds;
@@ -6514,10 +6583,10 @@ namespace Neurocle.Tests
                 form.PerformLayout();
                 FlowLayoutPanel classes = Field<FlowLayoutPanel>(form, "annotationClasses");
                 Control side = Field<Control>(form, "annotationSidebar");
-                Control addClass = side.Controls.Cast<Control>().Single(control => control.Name == "addClass");
+                Control addClass = side.Controls.Find("addClass", true).Single();
                 ToolTip toolTips = Field<ToolTip>(form, "annotationToolTips");
 
-                Assert.IsTrue(addClass.Bottom <= classes.Top);
+                Assert.IsTrue(addClass.Parent.Bottom <= classes.Top);
                 Assert.AreEqual("矩形 R", toolTips.GetToolTip(Field<Control>(form, "segRectangle")));
             }
         }
@@ -7360,11 +7429,11 @@ namespace Neurocle.Tests
             public int TrackPosition;
         }
 
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetSystemMenu(IntPtr window, bool revert);
-
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool GetScrollInfo(IntPtr handle, int bar, ref ScrollInfo info);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetSystemMenu(IntPtr window, bool revert);
 
         [DllImport("user32.dll", EntryPoint = "SendMessage", CharSet = CharSet.Auto)]
         private static extern IntPtr SendWindowMessage(IntPtr handle, int message, IntPtr wParam, IntPtr lParam);

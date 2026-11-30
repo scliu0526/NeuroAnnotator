@@ -363,9 +363,9 @@ namespace Neurocle.WinForms
             }
             int details = Math.Max(344, available - (showWorkflowSequence ? 0 : SystemInformation.VerticalScrollBarWidth));
             SetColumnWidth(classColumn, details * (showWorkflowSequence ? 11 : 12) / 100);
-            SetColumnWidth(annotationCountColumn, details * (showWorkflowSequence ? 14 : 15) / 100);
+            SetColumnWidth(annotationCountColumn, details * (showWorkflowSequence ? 14 : 13) / 100);
             SetColumnWidth(datasetColumn, details * (showWorkflowSequence ? 15 : 16) / 100);
-            SetColumnWidth(retestColumn, details * (showWorkflowSequence ? 15 : 13) / 100);
+            SetColumnWidth(retestColumn, details * (showWorkflowSequence ? 17 : 19) / 100);
             int remaining = details;
             foreach (ColumnHeader column in list.Columns)
                 if (column != fileNameColumn) remaining -= column.Width;
@@ -449,7 +449,7 @@ namespace Neurocle.WinForms
             bool selected = list.SelectedIndices.Contains(args.ItemIndex);
             Color text = selected ? appearance.SelectionText : appearance.Text;
             Color background = selected ? appearance.Selection : appearance.Input;
-            bool roundedSelection = selected && (list.Columns.Count == 2 || showWorkflowSequence);
+            bool roundedSelection = selected;
             UiTheme.Fill(args.Graphics, roundedSelection ? appearance.Input : background, args.Bounds);
             if (roundedSelection)
             {
@@ -466,11 +466,8 @@ namespace Neurocle.WinForms
                 }
                 args.Graphics.Restore(saved);
             }
-            else using (var border = new Pen(selected ? appearance.Focus : appearance.Border))
-            {
+            else using (var border = new Pen(appearance.Border))
                 args.Graphics.DrawLine(border, args.Bounds.Left, args.Bounds.Bottom - 1, args.Bounds.Right, args.Bounds.Bottom - 1);
-                if (selected) args.Graphics.DrawLine(border, args.Bounds.Left, args.Bounds.Top, args.Bounds.Right, args.Bounds.Top);
-            }
             Rectangle bounds = args.Bounds;
             if (args.ColumnIndex == 0)
             {
@@ -481,18 +478,17 @@ namespace Neurocle.WinForms
             else if (args.ColumnIndex == 1)
             {
                 int icon = (showWorkflowSequence ? 22 : 24) * DeviceDpi / 96;
-                int padding = (showWorkflowSequence ? 8 : 12) * DeviceDpi / 96;
+                int padding = (showWorkflowSequence ? 7 : list.Columns.Count == 2 ? 12 : 11) * DeviceDpi / 96;
                 UiGlyphs.Draw(args.Graphics, UiGlyph.Images, new Rectangle(bounds.Left + padding, bounds.Top + (bounds.Height - icon) / 2, icon, icon), text);
                 bounds.X += icon + 2 * padding;
                 bounds.Width = Math.Max(0, bounds.Width - icon - 2 * padding);
             }
             string display = args.SubItem.Text;
-            if (showWorkflowSequence && args.ColumnIndex < list.Columns.Count)
+            if (args.ColumnIndex < list.Columns.Count)
             {
                 ColumnHeader column = list.Columns[args.ColumnIndex];
                 if (column == datasetColumn && display == Strings.DatasetTrain) display = "Train";
                 else if (column == datasetColumn && display == Strings.DatasetTest) display = "Test";
-                else if (column == retestColumn && display == Strings.DatasetFilterNoRetest) display = "—";
             }
             DrawImageListText(args.Graphics, display, bounds, text);
             if (list.Focused && list.FocusedItem?.Index == args.ItemIndex)
@@ -501,7 +497,8 @@ namespace Neurocle.WinForms
 
         private void DrawImageListText(Graphics graphics, string text, Rectangle bounds, Color color)
         {
-            bounds.Inflate(-4 * DeviceDpi / 96, 0);
+            int inset = (list.Columns.Count == 2 ? 4 : 2) * DeviceDpi / 96;
+            bounds.Inflate(-inset, 0);
             if (bounds.Width <= 0) return;
             TextRenderer.DrawText(graphics, text, list.Columns.Count == 2 ? imageListFont : detailListFont, bounds, color,
                 TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);

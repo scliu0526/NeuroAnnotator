@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using Neurocle.WinForms.Resources;
 
@@ -8,16 +9,21 @@ namespace Neurocle.WinForms
     public sealed partial class MainForm
     {
         private static readonly UiGlyph[] PageGlyphs = { UiGlyph.Images, UiGlyph.Annotation, UiGlyph.Dataset, UiGlyph.Export };
+        private static readonly int[] DesktopPageLabelOffsets = { 119, 319, 515, 777 };
         private UiTheme appearance = UiTheme.GraphiteBlue;
         private readonly AppearancePreference appearancePreference;
         private ThemeButton appearanceSettingsButton;
         private FlowLayoutPanel imageFooter;
         private FlowLayoutPanel annotationFooter;
         private ThemeButton[] annotationButtons;
+        private bool compactWorkspace;
 
         private void InitializeAppearance()
         {
             appearanceSettingsButton.Glyph = UiGlyph.Settings;
+            appearanceSettingsButton.GlyphSize = 38;
+            appearanceSettingsButton.ShowBorder = false;
+            appearanceSettingsButton.UseParentSurface = true;
             annotationToolTips.SetToolTip(appearanceSettingsButton, appearanceSettingsButton.AccessibleName);
             ((ThemeButton)importImagesButton).Glyph = UiGlyph.ImportImages;
             ((ThemeButton)importFolderButton).Glyph = UiGlyph.ImportFolder;
@@ -28,20 +34,47 @@ namespace Neurocle.WinForms
             var deleteAll = (ThemeButton)deleteAllImagesButton;
             deleteAll.Glyph = UiGlyph.DeleteAll;
             deleteAll.Destructive = true;
+            foreach (ThemeButton action in imageControls.Controls)
+            {
+                action.ShowBorder = false;
+                action.GlyphSize = 36;
+                action.TextSize = 15F;
+            }
+            ((ThemeButton)importImagesButton).ShowSeparator = true;
+            ((ThemeButton)importFolderButton).ShowSeparator = true;
+            ((ThemeButton)imageFit).GlyphSize = 31;
+            ((ThemeButton)imageFit).TextSize = 15F;
+            ((ThemeButton)imageFit).OverlayOnCanvas = true;
             fit.Glyph = ((ThemeButton)imageFit).Glyph;
+            annotationZoomIn.Glyph = UiGlyph.Add;
+            annotationZoomOut.Glyph = UiGlyph.Subtract;
             newSet.Glyph = addClass.Glyph = UiGlyph.Add;
+            addClass.ShowBorder = false;
+            addClass.UseParentSurface = true;
+            addClass.GlyphSize = 30;
             renameSet.Glyph = UiGlyph.Edit;
             deleteSet.Glyph = UiGlyph.Delete;
             deleteSet.Destructive = true;
             importAnnotationButton.Glyph = UiGlyph.ImportFile;
-            annotationButtons = new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass, fit, showAnnotations,
+            foreach (ThemeButton command in new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass })
+                annotationToolTips.SetToolTip(command, command.AccessibleName);
+            foreach (ThemeButton command in new[] { newSet, renameSet, deleteSet, importAnnotationButton })
+                command.GlyphSize = 30;
+            annotationButtons = new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass, fit, showAnnotations, annotationZoomIn, annotationZoomOut,
                 obdSelect, obdRectangle, segSelect, segRectangle, segEllipse, segPolygon, segBrush, segLine, segEraser };
             SetAnnotationsVisible(canvas.AnnotationsVisible);
             imageCanvas.Paint += DrawEmptyImagePreview;
+            annotationTools.Paint += DrawWorkspaceEdge;
+            annotationSidebar.Paint += DrawWorkspaceEdge;
+            annotationClasses.Resize += (sender, args) => ResizeAnnotationClassButtons();
             imageCanvas.ImageLoaded += (path, version, success) => UpdateImageCommands();
             imageBrowser.SelectionChanged += (sender, args) => UpdateImageCommands();
+            status.TextChanged += (sender, args) => UpdateWorkspaceStatusColor();
             datasetAssignments.AttachProjectHeader(datasetHeader, datasetSetLabel, datasetAnnotationSets);
             InitializeExportWorkspace();
+            imageZoom.OnCanvas = zoom.OnCanvas = true;
+            zoom.ShowClosedFrame = false;
+            UpdateZoomText();
             ApplyAppearance(appearance);
             UpdateImageCommands();
             PositionAppearanceSettings();
@@ -53,30 +86,44 @@ namespace Neurocle.WinForms
             theme.ColorSurface(this, theme.Background);
             theme.ColorSurface(menu, theme.Background);
             ApplyWorkspaceChrome(theme);
-            theme.ColorSurface(status, theme.Panel);
-            theme.ColorSurface(imagesPage, theme.Background);
+            theme.ColorSurface(status, theme.Background);
+            UpdateWorkspaceStatusColor();
+            theme.ColorSurface(imagesPage, theme.Canvas);
             theme.ColorSurface(imageHeader, theme.Panel);
-            theme.ColorSurface(imageFooter, theme.Panel);
+            theme.ColorSurface(imageFooter, theme.Canvas);
             theme.ColorSurface(imageZoom, theme.Input);
-            theme.ColorSurface(imageCanvas, theme.Input);
-            imageBrowser.ApplyAppearance(theme);
+            imageZoom.ApplyTheme(theme);
+            zoom.ApplyTheme(theme);
+            annotationSets.ApplyTheme(theme);
+            datasetAnnotationSets.ApplyTheme(theme);
             theme.ColorSurface(datasetPage, theme.Background);
             datasetAssignments.ApplyAppearance(theme);
-            datasetAnnotationSets.ApplyTheme(theme);
-            ApplyExportWorkspaceAppearance(theme);
             if (importQueueForm != null && !importQueueForm.IsDisposed) importQueueForm.ApplyAppearance(theme);
+            ApplyExportWorkspaceAppearance(theme);
+            theme.ColorSurface(imageCanvasHost, theme.Canvas);
+            theme.ColorSurface(imageCanvas, theme.Canvas);
+            imageBrowser.ApplyAppearance(theme);
             appearanceSettingsButton.ApplyTheme(theme);
             ((ThemeButton)importImagesButton).ApplyTheme(theme);
             ((ThemeButton)importFolderButton).ApplyTheme(theme);
             ((ThemeButton)deleteSelectedImagesButton).ApplyTheme(theme);
             ((ThemeButton)deleteAllImagesButton).ApplyTheme(theme);
             ((ThemeButton)imageFit).ApplyTheme(theme);
+            pages.Theme = theme;
             theme.ColorSurface(annotationPage, theme.Background);
-            theme.ColorSurface(canvas, theme.Input);
-            foreach (Control panel in new Control[] { annotationHeader, annotationFooter, annotationTools, annotationSidebar, annotationClasses, segWidths })
+            theme.ColorSurface(annotationCanvasHost, theme.Canvas);
+            theme.ColorSurface(canvas, theme.Canvas);
+            foreach (Control panel in new Control[] { annotationHeader, annotationFooter, annotationClassHeader, segWidths })
                 theme.ColorSurface(panel, theme.Panel);
+            foreach (Control rail in new Control[] { annotationTools, annotationSidebar, annotationClasses })
+                theme.ColorSurface(rail, theme.Input);
             foreach (Control input in new Control[] { annotationSets, zoom, annotationOpacityValue, segStrokeWidth })
                 theme.ColorSurface(input, theme.Input);
+            theme.ColorSurface(annotationOpacity, theme.Panel);
+            theme.ColorSurface(segStrokeWidthSlider, theme.Panel);
+            annotationOpacity.ApplyTheme(theme);
+            segStrokeWidthSlider.ApplyTheme(theme);
+            addClass.RestingBackground = theme.Panel;
             foreach (ThemeButton button in annotationButtons) button.ApplyTheme(theme);
             foreach (ClassLabelButton button in annotationClasses.Controls)
             {
@@ -84,6 +131,23 @@ namespace Neurocle.WinForms
                 button.Invalidate();
             }
             pages.Invalidate();
+        }
+
+        private void DrawWorkspaceEdge(object sender, PaintEventArgs args)
+        {
+            var control = (Control)sender;
+            var bounds = control.ClientRectangle;
+            if (bounds.Width < 2 || bounds.Height < 2) return;
+            using (var border = new Pen(appearance.Border))
+                args.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);
+        }
+
+        private void UpdateWorkspaceStatusColor()
+        {
+            bool projectNameOnly = project != null && status.Text == System.IO.Path.GetFileName(project.ProjectPath);
+            status.ForeColor = status.Text == Strings.OfflineStatus || projectNameOnly ? appearance.Background : appearance.Text;
+            workspaceBrand.ToolTipText = project == null ? "Neurocle" : System.IO.Path.GetFileName(project.ProjectPath);
+            workspaceBrand.AccessibleDescription = workspaceBrand.ToolTipText;
         }
 
         private void AppearanceSettings_Click(object sender, EventArgs args)
@@ -98,14 +162,66 @@ namespace Neurocle.WinForms
         {
             PositionAppearanceSettings();
             if (imageControls == null || imageControls.Controls.Count == 0 || annotationPage?.Parent != pages) return;
+            UpdateCompactWorkspace();
+            int gap = 12 * DeviceDpi / 96;
+            int labelBudget = pages.TabPages.Cast<TabPage>().Sum(page => TextRenderer.MeasureText(page.Text, pages.Font).Width);
+            int tabPadding = Math.Max(6, Math.Min(81 * DeviceDpi / 96, (pages.ClientSize.Width - appearanceSettingsButton.Width - gap - labelBudget) / (pages.TabCount * 2)));
+            if (pages.Padding.X != tabPadding) pages.Padding = new Point(tabPadding, 0);
             Rectangle display = pages.DisplayRectangle;
             if (display.Width <= 0 || display.Height <= 0) return;
             if (annotationPage.Bounds != display) annotationPage.Bounds = display;
-            int height = imageControls.GetPreferredSize(new Size(display.Width, 0)).Height;
+            int height = Math.Max((compactWorkspace ? 56 : 78) * DeviceDpi / 96, imageControls.GetPreferredSize(new Size(display.Width, 0)).Height);
             var minimumSize = new Size(0, height);
             if (annotationHeader.MinimumSize != minimumSize) annotationHeader.MinimumSize = minimumSize;
             imageHeader.Height = Math.Max(height, annotationHeader.Height);
             ResizeImageBrowserForWorkspace();
+            AlignAnnotationFooter();
+        }
+
+        private void UpdateCompactWorkspace()
+        {
+            bool compact = ClientSize.Width < 900 * DeviceDpi / 96 || ClientSize.Height < 550 * DeviceDpi / 96;
+            if (compact == compactWorkspace) return;
+            compactWorkspace = compact;
+            int dpi = DeviceDpi;
+            pages.ItemSize = new Size(0, (compact ? 48 : 78) * dpi / 96);
+            menu.Height = (compact ? 36 : 43) * dpi / 96;
+            appearanceSettingsButton.Height = (compact ? 40 : 64) * dpi / 96;
+            annotationFooter.MinimumSize = new Size(0, (compact ? 58 : 68) * dpi / 96);
+            int footerInset = 12 * dpi / 96;
+            annotationFooter.Padding = new Padding(footerInset, (compact ? 4 : 10) * dpi / 96, footerInset, 0);
+            annotationSets.Width = (compact ? 178 : 308) * dpi / 96;
+            annotationSetCaption.Visible = !compact;
+            annotationHeader.Padding = compact ? new Padding(8, 4, 8, 1) : new Padding(16, 12, 12, 6);
+            foreach (ThemeButton button in new[] { newSet, renameSet, deleteSet })
+                button.Size = new Size((compact ? 34 : 49) * dpi / 96, (compact ? 34 : 44) * dpi / 96);
+            importAnnotationButton.Size = new Size((compact ? 40 : 114) * dpi / 96, (compact ? 34 : 44) * dpi / 96);
+            importAnnotationButton.Text = compact ? string.Empty : "匯入";
+            UpdateAnnotationSetReadout();
+            zoom.Width = (compact ? 72 : 100) * dpi / 96;
+            annotationOpacity.Width = (compact ? 100 : 218) * dpi / 96;
+            annotationOpacityValue.Width = (compact ? 52 : 76) * dpi / 96;
+            annotationOpacityValue.Margin = compact ? new Padding(3) : new Padding(3, 9, 24, 3);
+            fit.Margin = compact ? new Padding(3) : new Padding(15, 3, 3, 3);
+            showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 20, 3);
+            annotationZoomOut.Margin = compact ? new Padding(3) : new Padding(25, 3, 3, 3);
+            annotationTools.Padding = new Padding(3, (compact ? 0 : 14) * dpi / 96, 0, 0);
+            annotationZoomIn.Width = annotationZoomOut.Width = (compact ? 38 : 44) * dpi / 96;
+            var widths = compact ? new[] { 122, 132, 143, 143 } : new[] { 184, 220, 239, 234 };
+            for (int index = 0; index < widths.Length; index++)
+            {
+                var command = (ThemeButton)imageControls.Controls[index];
+                command.Size = new Size(widths[index] * dpi / 96, (compact ? 38 : 62) * dpi / 96);
+                command.TextSize = compact ? 10F : 15F;
+                command.GlyphSize = compact ? 22 : 36;
+            }
+            AlignImageFooter();
+        }
+
+        private void UpdateAnnotationSetReadout()
+        {
+            var selected = SelectedAnnotationSet;
+            annotationSets.UpdateReadout(selected == null ? string.Empty : compactWorkspace ? selected.ToString() : selected.Name);
         }
 
         private void PositionAppearanceSettings()
@@ -120,18 +236,39 @@ namespace Neurocle.WinForms
         private void Pages_DrawItem(object sender, DrawItemEventArgs args)
         {
             if (args.Index < 0 || args.Index >= pages.TabCount) return;
+            var bounds = new Rectangle(args.Bounds.X + 5, args.Bounds.Y + 7, Math.Max(0, args.Bounds.Width - 5), Math.Max(0, args.Bounds.Height - 7));
             bool selected = args.Index == pages.SelectedIndex;
-            Color background = selected ? appearance.Accent : appearance.Panel;
-            Color foreground = selected ? appearance.AccentText : appearance.Text;
-            UiTheme.Fill(args.Graphics, background, args.Bounds);
-            int size = 18 * DeviceDpi / 96;
-            int inset = 8 * DeviceDpi / 96;
+            bool outlined = selected && ReferenceEquals(appearance, UiTheme.HighContrast);
+            Color background = selected && !outlined ? appearance.Accent : appearance.Background;
+            Color foreground = outlined ? appearance.Accent : selected ? appearance.AccentText : appearance.Text;
+            if (selected)
+            {
+                using (var frame = UiTheme.RoundedFrame(bounds, 5 * DeviceDpi / 96))
+                using (var brush = new SolidBrush(background))
+                    args.Graphics.FillPath(brush, frame);
+                int underline = Math.Max(2, 5 * DeviceDpi / 96);
+                UiTheme.Fill(args.Graphics, appearance.Focus,
+                    new Rectangle(bounds.Left, bounds.Bottom - underline, bounds.Width, underline));
+                if (outlined)
+                    using (var edge = new Pen(appearance.Accent, 2F)) args.Graphics.DrawRectangle(edge, bounds.Left + 1, bounds.Top + 1, bounds.Width - 2, bounds.Height - 2);
+            }
+            int size = 38 * DeviceDpi / 96;
+            int inset = 15 * DeviceDpi / 96;
+            string label = pages.TabPages[args.Index].Text;
+            Font font = pages.Font;
+            int combined = size + inset + TextRenderer.MeasureText(label, font, Size.Empty, TextFormatFlags.NoPadding).Width;
+            int start = bounds.Left + Math.Max(inset / 2, (bounds.Width - combined) / 2);
+            if (pages.Padding.X == 81 * DeviceDpi / 96)
+            {
+                int labelStart = DesktopPageLabelOffsets[args.Index] * DeviceDpi / 96;
+                start = Math.Max(bounds.Left + inset / 2, Math.Min(labelStart - size - inset, bounds.Right - combined));
+            }
             UiGlyphs.Draw(args.Graphics, PageGlyphs[args.Index],
-                new Rectangle(args.Bounds.Left + inset, args.Bounds.Top + (args.Bounds.Height - size) / 2, size, size), foreground);
-            Rectangle text = new Rectangle(args.Bounds.Left + size + 2 * inset, args.Bounds.Top,
-                Math.Max(0, args.Bounds.Width - size - 3 * inset), args.Bounds.Height);
-            TextRenderer.DrawText(args.Graphics, pages.TabPages[args.Index].Text, pages.Font, text, foreground,
-                TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                new Rectangle(start, bounds.Top + (bounds.Height - size) / 2, size, size), foreground);
+            Rectangle text = new Rectangle(start + size + inset, bounds.Top,
+                Math.Max(0, bounds.Right - start - size - inset), bounds.Height);
+            TextRenderer.DrawText(args.Graphics, label, font, text, foreground,
+                TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             args.DrawFocusRectangle();
         }
 
@@ -149,9 +286,70 @@ namespace Neurocle.WinForms
                 Control dockAnchor = target == imagesPage ? (Control)imageHeader : target == annotationPage ? annotationFooter : null;
                 if (dockAnchor != null) target.Controls.SetChildIndex(imageBrowser, target.Controls.GetChildIndex(dockAnchor));
             }
+            AlignImageFooter();
             ResizeImageBrowserForWorkspace();
+            AlignAnnotationFooter();
             imageBrowser.ShowWorkflowSequence = target == exportPage;
             imageBrowser.Visible = true;
+        }
+
+        private void AlignImageFooter()
+        {
+            if (imageBrowser.Parent != imagesPage) return;
+            PlaceBefore(imagesPage.Controls, imageBrowser, compactWorkspace ? (Control)imageFooter : imageHeader);
+        }
+
+        private void AlignAnnotationFooter()
+        {
+            int pageWidth = pages.DisplayRectangle.Width;
+            int canvasWidth = pageWidth - imageBrowser.Width - annotationSidebar.Width - annotationTools.Width;
+            int groupWidth = annotationFooter.Controls.Cast<Control>().Sum(control => control.Width + control.Margin.Horizontal);
+            bool underCanvas = !compactWorkspace && canvasWidth >= groupWidth + annotationFooter.Padding.Horizontal;
+            PlaceBefore(annotationPage.Controls, annotationFooter, underCanvas ? (Control)annotationTools : annotationHeader);
+            if (imageBrowser.Parent == annotationPage)
+                PlaceBefore(annotationPage.Controls, imageBrowser, underCanvas ? (Control)annotationHeader : annotationFooter);
+        }
+
+        private void AnnotationFooter_SizeChanged(object sender, EventArgs args)
+        {
+            if (imageFooter.Height != annotationFooter.Height) imageFooter.Height = annotationFooter.Height;
+        }
+
+        private static void PlaceBefore(Control.ControlCollection controls, Control control, Control anchor)
+        {
+            int current = controls.GetChildIndex(control);
+            int anchorIndex = controls.GetChildIndex(anchor);
+            int desired = current < anchorIndex ? anchorIndex - 1 : anchorIndex;
+            if (current != desired) controls.SetChildIndex(control, desired);
+        }
+
+        private void ResizeAnnotationTools()
+        {
+            if (annotationTools.Controls.Count == 0) return;
+            int size = 60 * DeviceDpi / 96;
+            int spacing = 5 * DeviceDpi / 96;
+            int requiredHeight = annotationTools.Controls.Count * (size + spacing * 2) + annotationTools.Padding.Vertical;
+            int scrollWidth = requiredHeight > annotationTools.ClientSize.Height ? SystemInformation.VerticalScrollBarWidth : 0;
+            int width = Math.Max(1, Math.Min(size, annotationTools.Width - annotationTools.Padding.Horizontal - spacing * 2 - scrollWidth));
+            annotationTools.SuspendLayout();
+            foreach (Control button in annotationTools.Controls)
+            {
+                button.Margin = new Padding(spacing);
+                button.Size = new Size(width, size);
+            }
+            annotationTools.ResumeLayout();
+        }
+
+        private void ResizeAnnotationClassButtons()
+        {
+            int totalHeight = annotationClasses.Controls.Cast<Control>().Sum(button => button.Height + button.Margin.Vertical);
+            bool overflow = totalHeight > annotationClasses.ClientSize.Height;
+            if (annotationClasses.AutoScroll != overflow) annotationClasses.AutoScroll = overflow;
+            int width = annotationClasses.ClientSize.Width;
+            if (overflow && !annotationClasses.VerticalScroll.Visible)
+                width -= SystemInformation.VerticalScrollBarWidth;
+            foreach (Control button in annotationClasses.Controls)
+                button.Width = Math.Max(1, width - button.Margin.Horizontal);
         }
 
         private void ResizeImageBrowserForWorkspace()
@@ -164,7 +362,7 @@ namespace Neurocle.WinForms
             {
                 int available = workspace.ClientSize.Width - annotationSidebar.Width - annotationTools.Width;
                 int canvasReserve = Math.Min(200, available / 2);
-                width = Math.Max(1, Math.Min(ImageBrowserWidth, available - canvasReserve));
+                width = Math.Max(1, Math.Min(AnnotationBrowserWidth, available - canvasReserve));
             }
             if (width > 0 && imageBrowser.Width != width) imageBrowser.Width = width;
         }
@@ -183,10 +381,12 @@ namespace Neurocle.WinForms
         private void DrawEmptyImagePreview(object sender, PaintEventArgs args)
         {
             if (imageCanvas.LoadedImagePath != null || imageCanvas.IsImageLoading) return;
-            string message = project == null ? "請從「專案」選單新增或開啟專案。"
+            string message = project == null ? "請從「專案」選單新增或開啟專案"
                 : imageBrowser.Rows.Count == 0 ? "尚無圖片，請匯入圖片或資料夾。" : "請選取圖片以預覽。";
-            TextRenderer.DrawText(args.Graphics, message, imageCanvas.Font, imageCanvas.ClientRectangle, appearance.Muted,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            using (var font = new Font(Font.FontFamily, 25F))
+                TextRenderer.DrawText(args.Graphics, message, font, imageCanvas.ClientRectangle,
+                    appearance == UiTheme.MistWhiteBlue ? Color.White : appearance.Text,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
         }
     }
 }

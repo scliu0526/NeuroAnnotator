@@ -915,7 +915,8 @@ namespace Neurocle.WinForms
                 if (!obdPreviews.TryGetValue(annotation.Id, out imageRectangle)) imageRectangle = new RectangleF(annotation.X, annotation.Y, annotation.Width, annotation.Height);
                 RectangleF rectangle = ToScreenRectangle(imageRectangle.X, imageRectangle.Y, imageRectangle.Width, imageRectangle.Height);
                 RectangleF paintBounds = rectangle;
-                paintBounds.Inflate(selectedObdIds.Contains(annotation.Id) ? 8f : 3f, selectedObdIds.Contains(annotation.Id) ? 8f : 3f);
+                float outset = selectedObdIds.Contains(annotation.Id) ? HandleSize + 2f : 3f;
+                paintBounds.Inflate(outset, outset);
                 if (!paintBounds.IntersectsWith(args.ClipRectangle)) continue;
                 AnnotationClass annotationClass;
                 obdClasses.TryGetValue(annotation.ClassId, out annotationClass);
@@ -923,7 +924,9 @@ namespace Neurocle.WinForms
                 using (var fill = new SolidBrush(Color.FromArgb(ToAlpha(ObdOpacity), color))) args.Graphics.FillRectangle(fill, rectangle);
                 using (var pen = new Pen(color, selectedObdIds.Contains(annotation.Id) ? 3f : 2f)) args.Graphics.DrawRectangle(pen, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
                 if (annotationClass != null) using (var text = new SolidBrush(color)) args.Graphics.DrawString(annotationClass.Name, Font, text, rectangle.Left + 2f, rectangle.Top + 2f);
-                if (selectedObdIds.Contains(annotation.Id)) DrawHandles(args.Graphics, rectangle);
+                if (selectedObdIds.Contains(annotation.Id))
+                    using (var handleBorder = new Pen(color, 2f))
+                        DrawSquareHandles(args.Graphics, rectangle, handleBorder, 2f * HandleSize);
             }
             if (obdPreview.HasValue)
             {
@@ -1333,7 +1336,7 @@ namespace Neurocle.WinForms
         }
 
         /// <summary>
-        /// 在 OBD 選取矩形周圍繪製調整控制點。
+        /// 繪製 SEG 選取矩形的高對比邊框及控制點。
         /// </summary>
         /// <param name="graphics">供繪圖使用的圖形表面。</param>
         /// <param name="rectangle">要處理的矩形範圍。</param>
@@ -1341,11 +1344,17 @@ namespace Neurocle.WinForms
         {
             using (var outline = new Pen(Color.Black, 3f)) graphics.DrawRectangle(outline, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
             using (var outline = new Pen(Color.White, 1f)) graphics.DrawRectangle(outline, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
+            using (var border = new Pen(Color.Black)) DrawSquareHandles(graphics, rectangle, border, HandleSize);
+        }
+
+        private static void DrawSquareHandles(Graphics graphics, RectangleF rectangle, Pen border, float size)
+        {
+            using (var fill = new SolidBrush(Color.White))
             foreach (PointF point in GetHandlePoints(rectangle))
             {
-                var handle = new RectangleF(point.X - HandleSize / 2f, point.Y - HandleSize / 2f, HandleSize, HandleSize);
-                using (var fill = new SolidBrush(Color.White)) graphics.FillRectangle(fill, handle);
-                using (var pen = new Pen(Color.Black)) graphics.DrawRectangle(pen, handle.X, handle.Y, handle.Width, handle.Height);
+                var handle = new RectangleF(point.X - size / 2f, point.Y - size / 2f, size, size);
+                graphics.FillRectangle(fill, handle);
+                graphics.DrawRectangle(border, handle.X, handle.Y, handle.Width, handle.Height);
             }
         }
 

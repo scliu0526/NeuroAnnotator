@@ -18,7 +18,8 @@ namespace Neurocle.WinForms
     // 管理專案操作、標註工作流程及主視窗頁面。
     public sealed partial class MainForm : Form
     {
-        private const int ImageBrowserWidth = 500;
+        private const int ImageBrowserWidth = 442;
+        private const int AnnotationBrowserWidth = 420;
         // 提供建立、開啟、儲存與替換專案的生命週期操作。
         private readonly IProjectLifecycle projectLifecycle;
         // 保存主視窗共用的診斷事件記錄器。
@@ -36,7 +37,7 @@ namespace Neurocle.WinForms
         private ImageCanvasControl imageCanvas;
         // 保存標註頁使用的畫布。
         private ImageCanvasControl canvas;
-        private TabControl pages;
+        private WorkspaceTabs pages;
         private TabPage imagesPage;
         private TabPage annotationPage;
         private TabPage datasetPage;
@@ -46,10 +47,13 @@ namespace Neurocle.WinForms
         // 保存資料集指派頁面的操作控制項。
         private DatasetAssignmentControl datasetAssignments;
         // 保存標註頁目前選取的標註集欄位。
-        private ComboBox annotationSets;
+        private WorkspaceComboBox annotationSets;
         // 保存資料集頁面目前選取的標註集欄位。
         private WorkspaceComboBox datasetAnnotationSets;
         private Panel annotationSidebar;
+        private Panel annotationClassHeader;
+        private Label annotationClassCaption;
+        private Label annotationSetCaption;
         // 承載目前標註集的類別控制項。
         private FlowLayoutPanel annotationClasses;
         // 承載標註工具按鈕並管理其版面。
@@ -59,8 +63,9 @@ namespace Neurocle.WinForms
         // 保留自載入的工具圖示以便視窗結束時釋放。
         private readonly Dictionary<string, Image> annotationToolIcons = new Dictionary<string, Image>(StringComparer.Ordinal);
         private NumericUpDown segStrokeWidth;
-        private TrackBar segStrokeWidthSlider;
-        private TrackBar annotationOpacity;
+        private WorkspaceTrackBar segStrokeWidthSlider;
+        private WorkspaceTrackBar annotationOpacity;
+        private bool synchronizingZoomSelection;
         private NumericUpDown annotationOpacityValue;
         private ThemeButton showAnnotations;
         private ThemeButton addClass;
@@ -98,13 +103,13 @@ namespace Neurocle.WinForms
         private ThemeButton deleteSet;
         private ThemeButton importAnnotationButton;
         private ThemeButton fit;
-        private ComboBox zoom;
+        private ThemeButton annotationZoomIn;
+        private ThemeButton annotationZoomOut;
+        private WorkspaceComboBox zoom;
         private Button imageFit;
         private Button importImagesButton;
         private Button importFolderButton;
-        private ComboBox imageZoom;
-        private Label annotationZoomText;
-        private Label imageZoomText;
+        private WorkspaceComboBox imageZoom;
         private Button deleteSelectedImagesButton;
         private Button deleteAllImagesButton;
         private TableLayoutPanel segWidths;
@@ -399,6 +404,7 @@ namespace Neurocle.WinForms
             ConfigureAnnotationToolButton(segSelect, "選取", "V", "01_cursor.png");
             annotationTools.Controls.Clear();
             annotationTools.Visible = false;
+            annotationTools.Resize += (sender, args) => ResizeAnnotationTools();
             imageCanvas.ViewChanged += (sender, args) => SynchronizeCanvasView(imageCanvas, canvas);
             canvas.ViewChanged += (sender, args) => SynchronizeCanvasView(canvas, imageCanvas);
             imageCanvas.ImageLoaded += (path, version, success) => ImageCanvasLoaded(path, version, success);
@@ -763,8 +769,23 @@ namespace Neurocle.WinForms
         /// <param name="selected">符合視窗文字或以百分比表示的縮放值。</param>
         private void SetCanvasZoom(string selected)
         {
+            if (synchronizingZoomSelection || selected == null) return;
             if (selected == Strings.FitToWindow) activeCanvas.FitToWindow();
             else activeCanvas.SetZoomPercent(double.Parse(selected.TrimEnd('%')));
+        }
+
+        private void AnnotationZoomIn_Click(object sender, EventArgs args) { StepAnnotationZoom(true); }
+
+        private void AnnotationZoomOut_Click(object sender, EventArgs args) { StepAnnotationZoom(false); }
+
+        private void StepAnnotationZoom(bool increase)
+        {
+            int current = (int)Math.Round(canvas.Zoom * 100d);
+            IEnumerable<int> levels = zoom.Items.OfType<string>().Where(value => value.EndsWith("%", StringComparison.Ordinal))
+                .Select(value => int.Parse(value.TrimEnd('%')));
+            int next = increase ? levels.Where(level => level > current).DefaultIfEmpty(current).Min()
+                : levels.Where(level => level < current).DefaultIfEmpty(current).Max();
+            if (next != current) canvas.SetZoomPercent(next);
         }
 
         /// <summary>
@@ -772,10 +793,19 @@ namespace Neurocle.WinForms
         /// </summary>
         private void UpdateZoomText()
         {
-            if (IsDisposed || Disposing || annotationZoomText.IsDisposed || imageZoomText.IsDisposed) return;
+            if (IsDisposed || Disposing || zoom.IsDisposed || imageZoom.IsDisposed) return;
             string value = Math.Round(activeCanvas.Zoom * 100d).ToString() + "%";
-            annotationZoomText.Text = value;
-            imageZoomText.Text = value;
+            string preset = activeCanvas.ViewState.IsFitted ? Strings.FitToWindow : value;
+            synchronizingZoomSelection = true;
+            try
+            {
+                foreach (WorkspaceComboBox selector in new[] { zoom, imageZoom })
+                {
+                    selector.SelectedIndex = selector.Items.IndexOf(preset);
+                    selector.UpdateReadout(value);
+                }
+            }
+            finally { synchronizingZoomSelection = false; }
         }
 
         /// <summary>
@@ -1023,13 +1053,14 @@ namespace Neurocle.WinForms
         /// <param name="toolName">工具顯示名稱。</param>
         /// <param name="shortcut">工具快捷鍵。</param>
         /// <param name="iconResource">工具圖示資源名稱。</param>
-        private void ConfigureAnnotationToolButton(Button button, string toolName, string shortcut, string iconResource)
+        private void ConfigureAnnotationToolButton(ThemeButton button, string toolName, string shortcut, string iconResource)
         {
             components.Add(button);
             button.Text = string.Empty;
             button.AccessibleName = toolName;
-            button.Size = new Size(32, 32);
-            button.Margin = new Padding(2);
+            button.GlyphSize = 35;
+            button.Size = new Size(60, 60);
+            button.Margin = new Padding(5);
             button.Image = LoadAnnotationToolIcon(iconResource);
             button.ImageAlign = ContentAlignment.MiddleCenter;
             annotationToolTips.SetToolTip(button, toolName + " " + shortcut);
@@ -1318,6 +1349,9 @@ namespace Neurocle.WinForms
             AnnotationSet selected = annotationSets.SelectedItem as AnnotationSet;
             bool selectedSetChanged = displayedAnnotationSetId != (selected == null ? null : selected.Id);
             displayedAnnotationSetId = selected == null ? null : selected.Id;
+            annotationSetCaption.Text = selected == null ? "標註集" : $"標註集（{selected.Type.ToString().ToUpperInvariant()}）：";
+            UpdateAnnotationSetReadout();
+            segWidths.Visible = selected?.Type == AnnotationSetType.Seg;
             canvas.ObdEnabled = project != null && selected != null && selected.Type == AnnotationSetType.Obd && selectedImageId != null;
             canvas.SegEnabled = project != null && selected != null && selected.Type == AnnotationSetType.Seg && selectedImageId != null;
             if (selected == null || selected.Type != AnnotationSetType.Obd) canvas.ObdSelectMode = false;
@@ -1342,6 +1376,7 @@ namespace Neurocle.WinForms
                 annotationTools.ResumeLayout();
             }
             annotationTools.Visible = requiredTools.Length > 0;
+            ResizeAnnotationTools();
             RefreshAnnotationToolButtons();
             AnnotationClass[] classes = project == null || selected == null ? new AnnotationClass[0] : project.GetClasses(selected.Id).ToArray();
             if (selected == null || selected.Type != AnnotationSetType.Seg || selectedSetChanged || !classes.Any(value => value.Id == selectedSegClassId)) selectedSegClassId = null;
@@ -1376,8 +1411,7 @@ namespace Neurocle.WinForms
                 foreach (AnnotationClass value in classes)
                 {
                     Color classColor = AnnotationColorFormat.ToColor(value.Color);
-                    var button = new ClassLabelButton { Text = value.Name, Tag = value.Id, AutoSize = false, Height = 34, ClassColor = classColor, BackColor = SystemColors.Control, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false, Theme = appearance };
-                    button.Width = Math.Max(1, annotationClasses.ClientSize.Width - button.Margin.Horizontal);
+                    var button = new ClassLabelButton { Text = value.Name, Tag = value.Id, AutoSize = false, Height = 48, ClassColor = classColor, BackColor = SystemColors.Control, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false, Theme = appearance };
                     button.AutoEllipsis = true;
                     annotationToolTips.SetToolTip(button, value.Name);
                     button.Click += (sender, args) =>
@@ -1420,6 +1454,7 @@ namespace Neurocle.WinForms
                     button.ContextMenuStrip = menu;
                     annotationClasses.Controls.Add(button);
                 }
+                ResizeAnnotationClassButtons();
                 annotationClasses.ResumeLayout();
                 existingButtons = annotationClasses.Controls.OfType<ClassLabelButton>().ToArray();
             }
@@ -1437,6 +1472,11 @@ namespace Neurocle.WinForms
                 button.Invalidate();
             }
             RefreshImageBrowser();
+        }
+
+        private void DisposeAnnotationClassButtons()
+        {
+            foreach (ClassLabelButton button in annotationClasses.Controls.OfType<ClassLabelButton>().ToArray()) button.Dispose();
         }
 
         private void AssignClaClassToSelectedImages(AnnotationSet selected, AnnotationClass value)
@@ -1472,11 +1512,6 @@ namespace Neurocle.WinForms
 
         // 取得目前選取的標註集模型。
         private AnnotationSet SelectedAnnotationSet { get { return annotationSets.SelectedItem as AnnotationSet; } }
-
-        private void DisposeAnnotationClassButtons()
-        {
-            foreach (ClassLabelButton button in annotationClasses.Controls.OfType<ClassLabelButton>().ToArray()) button.Dispose();
-        }
 
         /// <summary>
         /// 依目前模式和工具更新工具按鈕及提示。
