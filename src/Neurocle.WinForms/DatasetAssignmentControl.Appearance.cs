@@ -523,6 +523,12 @@ namespace Neurocle.WinForms
             if (editor != null) ArrangeEditor();
         }
 
+        protected override void OnVisibleChanged(EventArgs args)
+        {
+            base.OnVisibleChanged(args);
+            if (Visible && editor != null) ArrangeEditor();
+        }
+
         private void ArrangeEditor()
         {
             int inset = 4 * DeviceDpi / 96;

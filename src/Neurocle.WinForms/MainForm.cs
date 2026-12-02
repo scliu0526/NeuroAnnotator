@@ -66,7 +66,9 @@ namespace Neurocle.WinForms
         private WorkspaceTrackBar segStrokeWidthSlider;
         private WorkspaceTrackBar annotationOpacity;
         private bool synchronizingZoomSelection;
-        private NumericUpDown annotationOpacityValue;
+        private WorkspaceRatioInput annotationOpacityValue;
+        private Panel annotationOpacityFrame;
+        private Label annotationOpacitySuffix;
         private ThemeButton showAnnotations;
         private ThemeButton addClass;
         private ThemeButton obdSelect;

@@ -66,6 +66,14 @@ namespace Neurocle.WinForms
             imageCanvas.Paint += DrawEmptyImagePreview;
             annotationTools.Paint += DrawWorkspaceEdge;
             annotationSidebar.Paint += DrawWorkspaceEdge;
+            annotationOpacityFrame.Paint += DrawWorkspaceEdge;
+            annotationOpacityFrame.Layout += (sender, args) =>
+            {
+                int inset = Math.Max(2, 3 * DeviceDpi / 96);
+                int height = Math.Min(annotationOpacityValue.PreferredSize.Height, Math.Max(1, annotationOpacityFrame.ClientSize.Height - inset * 2));
+                annotationOpacityValue.SetBounds(inset, (annotationOpacityFrame.ClientSize.Height - height) / 2,
+                    Math.Max(1, annotationOpacityFrame.ClientSize.Width - annotationOpacitySuffix.Width - inset * 2), height);
+            };
             annotationClasses.Resize += (sender, args) => ResizeAnnotationClassButtons();
             imageCanvas.ImageLoaded += (path, version, success) => UpdateImageCommands();
             imageBrowser.SelectionChanged += (sender, args) => UpdateImageCommands();
@@ -118,8 +126,11 @@ namespace Neurocle.WinForms
                 theme.ColorSurface(panel, theme.Panel);
             foreach (Control rail in new Control[] { annotationTools, annotationSidebar, annotationClasses })
                 theme.ColorSurface(rail, theme.Input);
-            foreach (Control input in new Control[] { annotationSets, zoom, annotationOpacityValue, segStrokeWidth })
+            foreach (Control input in new Control[] { annotationSets, zoom, segStrokeWidth })
                 theme.ColorSurface(input, theme.Input);
+            annotationOpacityValue.ApplyTheme(theme);
+            theme.ColorSurface(annotationOpacityFrame, theme.Input);
+            theme.ColorSurface(annotationOpacitySuffix, theme.Input);
             theme.ColorSurface(annotationOpacity, theme.Panel);
             theme.ColorSurface(segStrokeWidthSlider, theme.Panel);
             annotationOpacity.ApplyTheme(theme);
@@ -205,8 +216,8 @@ namespace Neurocle.WinForms
             UpdateAnnotationSetReadout();
             zoom.Width = (compact ? 72 : 100) * dpi / 96;
             annotationOpacity.Width = (compact ? 100 : 218) * dpi / 96;
-            annotationOpacityValue.Width = (compact ? 52 : 76) * dpi / 96;
-            annotationOpacityValue.Margin = compact ? new Padding(3) : new Padding(3, 9, 24, 3);
+            annotationOpacityFrame.Size = new Size(76 * dpi / 96, (compact ? 34 : 38) * dpi / 96);
+            annotationOpacityFrame.Margin = compact ? new Padding(3) : new Padding(3, 6, 24, 3);
             fit.Margin = compact ? new Padding(3) : new Padding(15, 3, 3, 3);
             showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 20, 3);
             annotationZoomOut.Margin = compact ? new Padding(3) : new Padding(25, 3, 3, 3);

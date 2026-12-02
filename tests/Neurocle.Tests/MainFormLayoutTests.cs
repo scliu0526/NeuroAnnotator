@@ -7084,6 +7084,11 @@ namespace Neurocle.Tests
                     ComboBox sets = Field<ComboBox>(form, "annotationSets");
                     TrackBar opacity = Field<TrackBar>(form, "annotationOpacity");
                     NumericUpDown opacityValue = Field<NumericUpDown>(form, "annotationOpacityValue");
+                    Control opacityFrame = Field<Control>(form, "annotationOpacityFrame");
+                    Label opacitySuffix = Field<Label>(form, "annotationOpacitySuffix");
+                    Assert.AreSame(opacityFrame, opacityValue.Parent);
+                    Assert.AreSame(opacityFrame, opacitySuffix.Parent);
+                    Assert.AreEqual("%", opacitySuffix.Text);
                     Assert.AreEqual(0, opacityValue.Minimum);
                     Assert.AreEqual(100, opacityValue.Maximum);
                     Assert.AreEqual(40, opacityValue.Value);
@@ -7103,6 +7108,18 @@ namespace Neurocle.Tests
                     Assert.AreEqual(100, opacityValue.Value);
                     Assert.AreEqual(1f, form.AnnotationCanvas.ObdOpacity);
                     Assert.AreEqual(1f, form.AnnotationCanvas.SegOpacity);
+
+                    form.WindowState = FormWindowState.Normal;
+                    form.Size = new Size(900, 700);
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 1;
+                    System.Windows.Forms.Application.DoEvents();
+                    RaiseEvent(opacityValue, "OnMouseEnter", EventArgs.Empty);
+                    TextBox editor = opacityValue.Controls.OfType<TextBox>().Single();
+                    Control spinner = opacityValue.Controls.Cast<Control>().Single(control => control != editor);
+                    Assert.IsTrue(opacityFrame.ClientRectangle.Contains(opacityValue.Bounds));
+                    Assert.IsTrue(spinner.Visible);
+                    Assert.IsTrue(editor.Width >= TextRenderer.MeasureText("100", editor.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
 
                     Invoke(form, "RefreshAnnotationSets", new object[] { null });
                     Assert.AreEqual(100, opacity.Value, "Refreshing the current annotation set must not reset opacity.");
