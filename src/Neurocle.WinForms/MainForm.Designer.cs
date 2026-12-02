@@ -227,7 +227,7 @@ namespace Neurocle.WinForms
             this.annotationFooter.AutoSize = true;
             this.annotationFooter.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             this.annotationFooter.MinimumSize = new Size(0, 68);
-            this.annotationFooter.Padding = new Padding(12, 10, 12, 0);
+            this.annotationFooter.Padding = new Padding(12, 4, 12, 0);
             this.annotationFooter.FlowDirection = FlowDirection.RightToLeft;
             this.annotationFooter.WrapContents = true;
             this.annotationFooter.Name = "annotationFooter";
@@ -291,7 +291,7 @@ namespace Neurocle.WinForms
             this.annotationOpacityFrame.Name = "annotationOpacityFrame";
             this.annotationOpacityFrame.Size = new Size(76, 38);
             this.annotationOpacityFrame.Padding = new Padding(1);
-            this.annotationOpacityFrame.Margin = new Padding(3, 6, 24, 3);
+            this.annotationOpacityFrame.Margin = new Padding(3, 6, 42, 3);
             this.annotationOpacityFrame.Controls.Add(this.annotationOpacityValue);
             this.annotationOpacityFrame.Controls.Add(this.annotationOpacitySuffix);
             this.annotationOpacitySuffix.Dock = DockStyle.Right;
@@ -299,11 +299,12 @@ namespace Neurocle.WinForms
             this.annotationOpacitySuffix.Width = 18;
             this.annotationOpacitySuffix.Text = "%";
             this.segOpacityLabel.AutoSize = true;
+            this.segOpacityLabel.Font = new Font("Microsoft JhengHei UI", 15F, FontStyle.Regular);
             this.segOpacityLabel.Margin = new Padding(8, 6, 0, 0);
             this.segOpacityLabel.Name = "segOpacityLabel";
             this.segOpacityLabel.Text = "不透明度";
             this.showAnnotations.Size = new Size(44, 44);
-            this.showAnnotations.Margin = new Padding(3, 3, 20, 3);
+            this.showAnnotations.Margin = new Padding(3, 3, 48, 3);
             this.showAnnotations.Name = "showAnnotations";
             this.showAnnotations.AccessibleName = Strings.ShowAnnotations;
             this.segWidths.AutoSize = true;
@@ -333,8 +334,8 @@ namespace Neurocle.WinForms
             this.segWidths.Controls.Add(this.segWidthLabel, 0, 0);
             this.segWidths.Controls.Add(this.segStrokeWidth, 1, 0);
             this.segWidths.Controls.Add(this.segStrokeWidthSlider, 2, 0);
-            this.fit.Size = new Size(92, 44);
-            this.fit.Margin = new Padding(15, 3, 3, 3);
+            this.fit.Size = new Size(84, 44);
+            this.fit.Margin = new Padding(3);
             this.fit.Name = "fit";
             this.fit.Text = "適合";
             this.fit.AccessibleName = Strings.FitToWindow;
@@ -346,7 +347,7 @@ namespace Neurocle.WinForms
             this.annotationZoomOut.Size = new Size(44, 44);
             this.annotationZoomOut.Margin = new Padding(25, 3, 3, 3);
             this.zoom.DropDownStyle = ComboBoxStyle.DropDownList;
-            this.zoom.Width = 100;
+            this.zoom.Width = 84;
             this.zoom.Name = "zoom";
             this.zoom.Items.AddRange(new object[] { Strings.FitToWindow, "10%", "50%", "75%", "100%", "125%", "150%", "200%" });
             this.zoom.SelectedIndex = 0;

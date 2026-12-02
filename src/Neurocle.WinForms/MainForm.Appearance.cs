@@ -46,6 +46,9 @@ namespace Neurocle.WinForms
             ((ThemeButton)imageFit).TextSize = 15F;
             ((ThemeButton)imageFit).OverlayOnCanvas = true;
             fit.Glyph = ((ThemeButton)imageFit).Glyph;
+            fit.GlyphSize = 18;
+            fit.GlyphTextGap = 6;
+            fit.CenterContent = true;
             annotationZoomIn.Glyph = UiGlyph.Add;
             annotationZoomOut.Glyph = UiGlyph.Subtract;
             newSet.Glyph = addClass.Glyph = UiGlyph.Add;
@@ -67,6 +70,7 @@ namespace Neurocle.WinForms
             annotationTools.Paint += DrawWorkspaceEdge;
             annotationSidebar.Paint += DrawWorkspaceEdge;
             annotationOpacityFrame.Paint += DrawWorkspaceEdge;
+            annotationFooter.Paint += DrawAnnotationFooter;
             annotationOpacityFrame.Layout += (sender, args) =>
             {
                 int inset = Math.Max(2, 3 * DeviceDpi / 96);
@@ -154,6 +158,25 @@ namespace Neurocle.WinForms
                 args.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);
         }
 
+        private void DrawAnnotationFooter(object sender, PaintEventArgs args)
+        {
+            DrawWorkspaceEdge(sender, args);
+            if (compactWorkspace) return;
+            using (var divider = new Pen(appearance.Border))
+            {
+                DrawAnnotationDivider(args.Graphics, divider, showAnnotations, segOpacityLabel);
+                DrawAnnotationDivider(args.Graphics, divider, annotationOpacityFrame, annotationZoomOut);
+            }
+        }
+
+        private void DrawAnnotationDivider(Graphics graphics, Pen divider, Control left, Control right)
+        {
+            int inset = 4 * DeviceDpi / 96;
+            if (right.Left - left.Right < 2 * inset || right.Top >= left.Bottom || left.Top >= right.Bottom) return;
+            int x = (left.Right + right.Left) / 2;
+            graphics.DrawLine(divider, x, left.Top + inset, x, left.Bottom - inset);
+        }
+
         private void UpdateWorkspaceStatusColor()
         {
             bool projectNameOnly = project != null && status.Text == System.IO.Path.GetFileName(project.ProjectPath);
@@ -205,7 +228,7 @@ namespace Neurocle.WinForms
             appearanceSettingsButton.Height = (compact ? 40 : 64) * dpi / 96;
             annotationFooter.MinimumSize = new Size(0, (compact ? 58 : 68) * dpi / 96);
             int footerInset = 12 * dpi / 96;
-            annotationFooter.Padding = new Padding(footerInset, (compact ? 4 : 10) * dpi / 96, footerInset, 0);
+            annotationFooter.Padding = new Padding(footerInset, 4 * dpi / 96, footerInset, 0);
             annotationSets.Width = (compact ? 178 : 308) * dpi / 96;
             annotationSetCaption.Visible = !compact;
             annotationHeader.Padding = compact ? new Padding(8, 4, 8, 1) : new Padding(16, 12, 12, 6);
@@ -214,12 +237,11 @@ namespace Neurocle.WinForms
             importAnnotationButton.Size = new Size((compact ? 40 : 114) * dpi / 96, (compact ? 34 : 44) * dpi / 96);
             importAnnotationButton.Text = compact ? string.Empty : "匯入";
             UpdateAnnotationSetReadout();
-            zoom.Width = (compact ? 72 : 100) * dpi / 96;
+            zoom.Width = (compact ? 72 : 84) * dpi / 96;
             annotationOpacity.Width = (compact ? 100 : 218) * dpi / 96;
             annotationOpacityFrame.Size = new Size(76 * dpi / 96, (compact ? 34 : 38) * dpi / 96);
-            annotationOpacityFrame.Margin = compact ? new Padding(3) : new Padding(3, 6, 24, 3);
-            fit.Margin = compact ? new Padding(3) : new Padding(15, 3, 3, 3);
-            showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 20, 3);
+            annotationOpacityFrame.Margin = compact ? new Padding(3) : new Padding(3, 6, 42, 3);
+            showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 48, 3);
             annotationZoomOut.Margin = compact ? new Padding(3) : new Padding(25, 3, 3, 3);
             annotationTools.Padding = new Padding(3, (compact ? 0 : 23) * dpi / 96, 0, 0);
             annotationZoomIn.Width = annotationZoomOut.Width = (compact ? 38 : 44) * dpi / 96;
