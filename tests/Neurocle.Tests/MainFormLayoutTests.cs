@@ -23,6 +23,101 @@ namespace Neurocle.Tests
     public class MainFormLayoutTests
     {
         [STATestMethod]
+        public void Running_json_job_blocks_canvas_edits_and_undo_for_only_the_target_set()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (var store = ProjectStore.Create(Path.Combine(directory, "locked.neurocle")))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                using (var started = new ManualResetEventSlim())
+                using (var release = new ManualResetEventSlim())
+                {
+                    AnnotationSet target = store.CreateAnnotationSet("target", AnnotationSetType.Obd);
+                    AnnotationSet other = store.CreateAnnotationSet("other", AnnotationSetType.Obd);
+                    string original = Path.Combine(directory, "part.png");
+                    CreateSolidImage(original, Color.Blue, 100);
+                    ProjectImage image = store.ImportFiles(new[] { original }).Single();
+                    store.AddObdAnnotation(target.Id, image.Id, store.GetClasses(target.Id).Single().Id, 10, 10, 12, 12);
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    form.Controls.OfType<TabControl>().Single().SelectedIndex = 1;
+                    var sets = Field<ComboBox>(form, "annotationSets");
+                    sets.SelectedItem = AnnotationSet(sets, target.Id);
+                    form.ImageBrowser.SelectImage(image.Id);
+                    WaitForImage(form.AnnotationCanvas, Path.Combine(store.ImagesDirectory, image.ManagedFileName));
+
+                    Field<ImportJobQueue>(form, "importJobQueue").Dispose();
+                    using (var queue = new ImportJobQueue((request, cancellationRequested, progress) =>
+                    {
+                        started.Set();
+                        if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+                        return new ImportJobResult(false, new string[0]);
+                    }))
+                    {
+                        SetField(form, "importJobQueue", queue);
+                        queue.JobsChanged += jobs => Invoke(form, "ImageImportJobsChanged", jobs);
+                        RaiseKey(form, new KeyEventArgs(Keys.R));
+                        Assert.IsFalse(form.AnnotationCanvas.ObdSelectMode);
+                        try
+                        {
+                            queue.Enqueue(new JsonExportJobRequest(target.Id, Path.Combine(directory, "target.json")));
+                            Assert.IsTrue(started.Wait(TimeSpan.FromSeconds(5)));
+                            System.Windows.Forms.Application.DoEvents();
+                            Assert.IsFalse(Field<FlowLayoutPanel>(form, "annotationTools").Enabled);
+                            Assert.IsFalse(form.ImageBrowser.RetestContextMenuEnabled);
+                            RaiseKey(form, new KeyEventArgs(Keys.V));
+                            RaiseKey(form, new KeyEventArgs(Keys.Control | Keys.Z));
+                            DrawRectangle(form.AnnotationCanvas);
+                            Assert.IsFalse(form.AnnotationCanvas.ObdSelectMode);
+                            Assert.AreEqual(1, store.GetObdAnnotations(target.Id, image.Id).Count);
+
+                            sets.SelectedItem = AnnotationSet(sets, other.Id);
+                            Assert.IsTrue(Field<FlowLayoutPanel>(form, "annotationTools").Enabled);
+                            Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
+                            RaiseKey(form, new KeyEventArgs(Keys.R));
+                            DrawRectangle(form.AnnotationCanvas);
+                            Assert.AreEqual(1, store.GetObdAnnotations(other.Id, image.Id).Count);
+
+                            sets.SelectedItem = AnnotationSet(sets, target.Id);
+                            Assert.IsFalse(Field<FlowLayoutPanel>(form, "annotationTools").Enabled);
+                            release.Set();
+                            Assert.IsTrue(queue.WaitUntilIdle(TimeSpan.FromSeconds(5)));
+                            var tools = Field<FlowLayoutPanel>(form, "annotationTools");
+                            DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                            while (!tools.Enabled && DateTime.UtcNow < deadline)
+                            {
+                                System.Windows.Forms.Application.DoEvents();
+                                Thread.Sleep(1);
+                            }
+                            Assert.IsTrue(tools.Enabled, "The completion event must unlock the selected annotation set.");
+                            Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
+                            RaiseKey(form, new KeyEventArgs(Keys.R));
+                            DrawRectangle(form.AnnotationCanvas);
+                            Assert.AreEqual(2, store.GetObdAnnotations(target.Id, image.Id).Count);
+                            RaiseKey(form, new KeyEventArgs(Keys.Control | Keys.Z));
+                            Assert.AreEqual(1, store.GetObdAnnotations(target.Id, image.Id).Count);
+                            RaiseKey(form, new KeyEventArgs(Keys.Control | Keys.Y));
+                            Assert.AreEqual(2, store.GetObdAnnotations(target.Id, image.Id).Count);
+                        }
+                        finally { release.Set(); }
+                    }
+                }
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        private static void DrawRectangle(ImageCanvasControl canvas)
+        {
+            Point start = ImagePointToScreen(canvas, 35, 35);
+            Point end = ImagePointToScreen(canvas, 55, 55);
+            RaiseMouse(canvas, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, start.X, start.Y, 0));
+            RaiseMouse(canvas, "OnMouseMove", new MouseEventArgs(MouseButtons.Left, 0, end.X, end.Y, 0));
+            RaiseMouse(canvas, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, end.X, end.Y, 0));
+        }
+
+        [STATestMethod]
         public void First_and_daily_appearance_only_persist_confirmed_choices()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
@@ -2356,8 +2451,8 @@ namespace Neurocle.Tests
                     System.Windows.Forms.Application.DoEvents();
                     CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
-                    Assert.IsTrue(imageList.Columns.Cast<ColumnHeader>().Sum(column => column.Width) + SystemInformation.VerticalScrollBarWidth <= imageList.ClientSize.Width,
-                        "All approved left-list columns must remain visible without horizontal scrolling when the vertical scrollbar is present.");
+                    Assert.AreEqual(imageList.ClientSize.Width, imageList.Columns.Cast<ColumnHeader>().Sum(column => column.Width),
+                        "An annotation list without vertical scrolling must fill its entire header with the themed columns.");
 
                     pages.SelectedTab = Field<TabPage>(form, "datasetPage");
                     System.Windows.Forms.Application.DoEvents();

@@ -361,7 +361,7 @@ namespace Neurocle.WinForms
                 SetColumnWidth(fileNameColumn, Math.Max(126, available - sequenceColumn.Width));
                 return;
             }
-            int details = Math.Max(344, available - (showWorkflowSequence ? 0 : SystemInformation.VerticalScrollBarWidth));
+            int details = Math.Max(344, available);
             SetColumnWidth(classColumn, details * (showWorkflowSequence ? 11 : 12) / 100);
             SetColumnWidth(annotationCountColumn, details * (showWorkflowSequence ? 14 : 13) / 100);
             SetColumnWidth(datasetColumn, details * (showWorkflowSequence ? 15 : 16) / 100);

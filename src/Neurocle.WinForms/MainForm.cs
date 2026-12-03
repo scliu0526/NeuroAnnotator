@@ -638,7 +638,7 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">引發事件的新增標註集按鈕。</param>
         /// <param name="args">按鈕點擊事件資料。</param>
-        private void NewSet_Click(object sender, EventArgs args) { RunAnnotationCommand(CreateAnnotationSet); }
+        private void NewSet_Click(object sender, EventArgs args) { RunAnnotationCommand(CreateAnnotationSet, changesSelectedSet: false); }
 
         /// <summary>
         /// 執行重新命名所選標註集命令。
@@ -762,8 +762,7 @@ namespace Neurocle.WinForms
             canvas.DiscardUnfinishedShape();
             ArrangeImageBrowser();
             if (pages.SelectedTab == datasetPage) RefreshDatasetAssignments();
-            imageBrowser.RetestContextMenuEnabled = pages.SelectedTab == annotationPage
-                || pages.SelectedTab == exportPage;
+            UpdateImageContextMenuAvailability(IsSelectedAnnotationSetLocked());
             if (project != null) RefreshImageBrowser();
         }
 
@@ -1023,7 +1022,7 @@ namespace Neurocle.WinForms
         /// <returns>若符合摘要所述條件則為 true，否則為 false。</returns>
         private bool TrySelectAnnotationToolByShortcut(Keys key)
         {
-            if (pages.SelectedTab != annotationPage) return false;
+            if (pages.SelectedTab != annotationPage || IsSelectedAnnotationSetLocked()) return false;
             AnnotationSet selected = SelectedAnnotationSet;
             if (selected == null) return false;
             if (selected.Type == AnnotationSetType.Obd)
@@ -1872,6 +1871,7 @@ namespace Neurocle.WinForms
         /// <returns>代表非同步操作的工作。</returns>
         private async Task RunSegOperationAsync(IProjectSession session, string annotationSetId, string imageId, Action command)
         {
+            if (IsSelectedAnnotationSetLocked()) return;
             Exception failure = null;
             annotationOperationInProgress = true;
             UpdateProjectMenuAvailability();
@@ -2194,8 +2194,10 @@ namespace Neurocle.WinForms
         /// 執行標註命令並處理失敗與畫面更新。
         /// </summary>
         /// <param name="command">要執行的專案或標註命令。</param>
-        private void RunAnnotationCommand(Action command)
+        /// <param name="changesSelectedSet">命令是否修改目前選取的標註集。</param>
+        private void RunAnnotationCommand(Action command, bool changesSelectedSet = true)
         {
+            if (changesSelectedSet && IsSelectedAnnotationSetLocked()) return;
             try { command(); }
             catch (SegGeometryPrototype.BridgeNetworkException) { ShowSegBridgeNetworkFailure(); }
             catch (ArgumentException) { MessageBox.Show(this, Strings.AnnotationValidationFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
@@ -2520,6 +2522,8 @@ namespace Neurocle.WinForms
         {
             bool projectChangeAllowed = !importInProgress && !annotationOperationInProgress;
             bool annotationSetLocked = IsSelectedAnnotationSetLocked();
+            canvas.SetAnnotationEditingLocked(annotationSetLocked);
+            UpdateImageContextMenuAvailability(annotationSetLocked);
             projectMenu.Enabled = true;
             newProjectMenuItem.Enabled = projectChangeAllowed;
             openProjectMenuItem.Enabled = projectChangeAllowed;
@@ -2534,13 +2538,19 @@ namespace Neurocle.WinForms
             annotationTools.Enabled = !annotationSetLocked;
             annotationClasses.Enabled = !annotationSetLocked;
             newSet.Enabled = projectChangeAllowed;
-            renameSet.Enabled = projectChangeAllowed;
-            deleteSet.Enabled = projectChangeAllowed;
-            addClass.Enabled = projectChangeAllowed;
+            renameSet.Enabled = projectChangeAllowed && !annotationSetLocked;
+            deleteSet.Enabled = projectChangeAllowed && !annotationSetLocked;
+            addClass.Enabled = projectChangeAllowed && !annotationSetLocked;
             foreach (Button classButton in annotationClasses.Controls.OfType<Button>())
             {
                 if (classButton.ContextMenuStrip != null) classButton.ContextMenuStrip.Enabled = projectChangeAllowed;
             }
+        }
+
+        private void UpdateImageContextMenuAvailability(bool annotationSetLocked)
+        {
+            imageBrowser.RetestContextMenuEnabled = !annotationSetLocked &&
+                (pages.SelectedTab == annotationPage || pages.SelectedTab == exportPage);
         }
 
         private bool IsSelectedAnnotationSetLocked()

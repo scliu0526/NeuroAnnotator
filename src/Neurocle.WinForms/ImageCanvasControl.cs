@@ -107,6 +107,7 @@ namespace Neurocle.WinForms
         // 保存目前圖片載入作業的取消權杖。
         private CancellationTokenSource imageLoad;
         private bool imageInteractionBlocked;
+        private bool annotationEditingLocked;
         private long imageLoadVersion;
         // 指出目前是否以滑鼠拖曳平移畫布。
         private bool panning;
@@ -365,7 +366,7 @@ namespace Neurocle.WinForms
         /// <returns>若符合摘要所述條件則為 true，否則為 false。</returns>
         internal bool NudgeSelectedAnnotations(int deltaX, int deltaY)
         {
-            if ((deltaX == 0 && deltaY == 0) || !AnnotationsVisible || image == null) return false;
+            if (annotationEditingLocked || (deltaX == 0 && deltaY == 0) || !AnnotationsVisible || image == null) return false;
             bool moveObd = ObdEnabled && ObdSelectMode && selectedObdIds.Count > 0;
             bool moveSeg = SegEnabled && SegTool == SegToolKind.Select && selectedSegIds.Count > 0;
             if (!moveObd && !moveSeg) return false;
@@ -804,6 +805,19 @@ namespace Neurocle.WinForms
             CancelInProgressGesture();
             selectedSegIds.Clear();
             selectedSegId = null;
+        }
+
+        internal void SetAnnotationEditingLocked(bool locked)
+        {
+            if (annotationEditingLocked == locked) return;
+            annotationEditingLocked = locked;
+            if (locked) CancelInProgressGesture();
+            else
+            {
+                RefreshToolCursor();
+                ApplyToolCursor();
+                Invalidate();
+            }
         }
 
         /// <summary>
@@ -1463,6 +1477,11 @@ namespace Neurocle.WinForms
                     return;
                 }
             }
+            if (annotationEditingLocked)
+            {
+                base.OnMouseDown(args);
+                return;
+            }
             bool drawingTool = ObdEnabled && !ObdSelectMode
                 || SegEnabled && SegTool.HasValue && SegTool != SegToolKind.Select;
             if (!panning && args.Button == MouseButtons.Left && image != null && drawingTool && !IsScreenPointInsideImage(args.Location))
@@ -1849,7 +1868,7 @@ namespace Neurocle.WinForms
         /// </summary>
         private void RefreshToolCursor()
         {
-            hasToolCursor = pointerInside && image != null && IsPointerInsideImage() && !IsPointerOverThumbnail();
+            hasToolCursor = !annotationEditingLocked && pointerInside && image != null && IsPointerInsideImage() && !IsPointerOverThumbnail();
             if (!hasToolCursor) return;
             PointF imagePoint = viewport.ScreenToImage(lastMousePosition);
             bool widthTool = SegEnabled && (SegTool == SegToolKind.Brush || SegTool == SegToolKind.Line || SegTool == SegToolKind.Eraser);
@@ -2116,13 +2135,13 @@ namespace Neurocle.WinForms
                 return;
             }
             if (args.KeyCode == Keys.Escape) { DiscardUnfinishedShape(); args.Handled = true; }
-            else if (args.KeyCode == Keys.Delete && ObdEnabled && selectedObdIds.Count > 0)
+            else if (!annotationEditingLocked && args.KeyCode == Keys.Delete && ObdEnabled && selectedObdIds.Count > 0)
             {
                 ObdAnnotationsDeleteRequested?.Invoke(selectedObdIds.ToArray());
                 args.Handled = true;
                 args.SuppressKeyPress = true;
             }
-            else if (args.KeyCode == Keys.Delete && SegEnabled && selectedSegIds.Count > 0)
+            else if (!annotationEditingLocked && args.KeyCode == Keys.Delete && SegEnabled && selectedSegIds.Count > 0)
             {
                 SegRegionsDeleteRequested?.Invoke(selectedSegIds.ToArray());
                 args.Handled = true;

@@ -70,13 +70,33 @@ namespace Neurocle.WinForms
             annotationTools.Paint += DrawWorkspaceEdge;
             annotationSidebar.Paint += DrawWorkspaceEdge;
             annotationOpacityFrame.Paint += DrawWorkspaceEdge;
+            annotationHeader.Paint += (sender, args) =>
+            {
+                if (compactWorkspace) return;
+                using (var divider = new Pen(appearance.Border))
+                    DrawAnnotationDivider(args.Graphics, divider, deleteSet, importAnnotationButton);
+            };
             annotationFooter.Paint += DrawAnnotationFooter;
+            TextBox opacityEditor = annotationOpacityValue.Controls.OfType<TextBox>().Single();
+            Control opacityStepper = annotationOpacityValue.Controls.Cast<Control>().Single(control => control != opacityEditor);
+            annotationOpacitySuffix.BringToFront();
+            void PositionOpacitySuffix()
+            {
+                int gap = Math.Max(1, 2 * DeviceDpi / 96);
+                int edge = opacityStepper.Visible ? annotationOpacityValue.Right : annotationOpacityValue.Left + opacityEditor.Right;
+                int rightmost = annotationOpacityFrame.ClientSize.Width - annotationOpacitySuffix.Width - annotationOpacityFrame.Padding.Right;
+                annotationOpacitySuffix.SetBounds(Math.Min(edge + gap, rightmost), annotationOpacityFrame.Padding.Top,
+                    annotationOpacitySuffix.Width, Math.Max(0, annotationOpacityFrame.ClientSize.Height - annotationOpacityFrame.Padding.Vertical));
+            }
+            opacityEditor.SizeChanged += (sender, args) => PositionOpacitySuffix();
+            opacityStepper.VisibleChanged += (sender, args) => PositionOpacitySuffix();
             annotationOpacityFrame.Layout += (sender, args) =>
             {
                 int inset = Math.Max(2, 3 * DeviceDpi / 96);
                 int height = Math.Min(annotationOpacityValue.PreferredSize.Height, Math.Max(1, annotationOpacityFrame.ClientSize.Height - inset * 2));
                 annotationOpacityValue.SetBounds(inset, (annotationOpacityFrame.ClientSize.Height - height) / 2,
                     Math.Max(1, annotationOpacityFrame.ClientSize.Width - annotationOpacitySuffix.Width - inset * 2), height);
+                PositionOpacitySuffix();
             };
             annotationClasses.Resize += (sender, args) => ResizeAnnotationClassButtons();
             imageCanvas.ImageLoaded += (path, version, success) => UpdateImageCommands();
@@ -231,10 +251,15 @@ namespace Neurocle.WinForms
             annotationFooter.Padding = new Padding(footerInset, 4 * dpi / 96, footerInset, 0);
             annotationSets.Width = (compact ? 178 : 308) * dpi / 96;
             annotationSetCaption.Visible = !compact;
-            annotationHeader.Padding = compact ? new Padding(8, 4, 8, 1) : new Padding(16, 12, 12, 6);
+            annotationHeader.Padding = compact ? new Padding(8, 4, 8, 1) : new Padding(6, 12, 12, 6);
+            annotationSets.Margin = compact ? new Padding(4, 8, 12, 3) : new Padding(4, 8, 28, 3);
             foreach (ThemeButton button in new[] { newSet, renameSet, deleteSet })
-                button.Size = new Size((compact ? 34 : 49) * dpi / 96, (compact ? 34 : 44) * dpi / 96);
+            {
+                button.Size = new Size((compact ? 34 : 44) * dpi / 96, (compact ? 34 : 44) * dpi / 96);
+                button.Margin = compact ? new Padding(3) : new Padding(3, 7, 19, 3);
+            }
             importAnnotationButton.Size = new Size((compact ? 40 : 114) * dpi / 96, (compact ? 34 : 44) * dpi / 96);
+            importAnnotationButton.Margin = compact ? new Padding(3) : new Padding(42, 7, 3, 3);
             importAnnotationButton.Text = compact ? string.Empty : "匯入";
             UpdateAnnotationSetReadout();
             zoom.Width = (compact ? 72 : 84) * dpi / 96;
