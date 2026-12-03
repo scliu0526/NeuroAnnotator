@@ -1536,9 +1536,11 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="button">要更新的按鈕。</param>
         /// <param name="active">是否為目前作用中項目。</param>
-        private static void SetAnnotationToolButtonState(ThemeButton button, bool active)
+        private void SetAnnotationToolButtonState(ThemeButton button, bool active)
         {
             button.Primary = active;
+            button.RestingBackground = active ? appearance.AnnotationToolSelection : (Color?)null;
+            button.RestingForeground = active ? appearance.Text : (Color?)null;
             button.Invalidate();
         }
 

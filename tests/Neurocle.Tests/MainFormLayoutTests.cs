@@ -598,6 +598,13 @@ namespace Neurocle.Tests
                         {
                             SelectAppearance(form, settings, theme.Key, true, form.BackColor);
                             Assert.AreEqual(theme.Canvas, form.AnnotationCanvas.BackColor);
+                            CollectionAssert.AreEqual(new[] { image.Id }, form.ImageBrowser.SelectedImageIds.ToArray());
+                            if (set.Type != AnnotationSetType.Cla)
+                            {
+                                var selectedTool = tools.Controls.OfType<ThemeButton>().Single(button => button.Primary);
+                                Assert.AreEqual((Color?)theme.AnnotationToolSelection, selectedTool.RestingBackground);
+                                Assert.AreEqual((Color?)theme.Text, selectedTool.RestingForeground);
+                            }
                             CollectionAssert.AreEqual(baseline, workspace.Select(control => control.Bounds).ToArray());
                             CollectionAssert.AreEqual(glyphs, workspace.OfType<ThemeButton>().Select(button => button.Glyph).ToArray());
                             CollectionAssert.AreEqual(toolIcons, tools.Controls.OfType<ThemeButton>().Select(button => button.Image).ToArray());

@@ -83,7 +83,7 @@ namespace Neurocle.WinForms
             annotationOpacitySuffix.BringToFront();
             void PositionOpacitySuffix()
             {
-                int gap = Math.Max(1, 2 * DeviceDpi / 96);
+                int gap = opacityStepper.Visible ? Math.Max(1, 2 * DeviceDpi / 96) : 0;
                 int edge = opacityStepper.Visible ? annotationOpacityValue.Right : annotationOpacityValue.Left + opacityEditor.Right;
                 int rightmost = annotationOpacityFrame.ClientSize.Width - annotationOpacitySuffix.Width - annotationOpacityFrame.Padding.Right;
                 annotationOpacitySuffix.SetBounds(Math.Min(edge + gap, rightmost), annotationOpacityFrame.Padding.Top,
@@ -162,6 +162,7 @@ namespace Neurocle.WinForms
             segStrokeWidthSlider.ApplyTheme(theme);
             addClass.RestingBackground = theme.Panel;
             foreach (ThemeButton button in annotationButtons) button.ApplyTheme(theme);
+            RefreshAnnotationToolButtons();
             foreach (ClassLabelButton button in annotationClasses.Controls)
             {
                 button.Theme = theme;
