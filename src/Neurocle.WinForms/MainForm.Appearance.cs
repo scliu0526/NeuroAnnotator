@@ -69,6 +69,7 @@ namespace Neurocle.WinForms
             imageCanvas.Paint += DrawEmptyImagePreview;
             annotationTools.Paint += DrawWorkspaceEdge;
             annotationSidebar.Paint += DrawWorkspaceEdge;
+            annotationClassHeader.Paint += DrawAnnotationClassHeader;
             annotationOpacityFrame.Paint += DrawWorkspaceEdge;
             annotationHeader.Paint += (sender, args) =>
             {
@@ -176,6 +177,17 @@ namespace Neurocle.WinForms
             if (bounds.Width < 2 || bounds.Height < 2) return;
             using (var border = new Pen(appearance.Border))
                 args.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);
+        }
+
+        private void DrawAnnotationClassHeader(object sender, PaintEventArgs args)
+        {
+            Rectangle bounds = annotationClassHeader.ClientRectangle;
+            bounds.Width -= 1;
+            bounds.Height -= annotationClassHeader.Padding.Bottom;
+            if (bounds.Width <= 2 || bounds.Height <= 2) return;
+            using (var frame = UiTheme.RoundedFrame(bounds, 6 * DeviceDpi / 96))
+            using (var border = new Pen(appearance.Border))
+                args.Graphics.DrawPath(border, frame);
         }
 
         private void DrawAnnotationFooter(object sender, PaintEventArgs args)

@@ -396,10 +396,11 @@ namespace Neurocle.WinForms
             this.annotationTools.Controls.AddRange(new Control[] { this.obdSelect, this.obdRectangle, this.segSelect, this.segRectangle, this.segEllipse, this.segPolygon, this.segBrush, this.segLine, this.segEraser });
             this.annotationClassHeader.Dock = DockStyle.Top;
             this.annotationClassHeader.Height = 58;
+            this.annotationClassHeader.Padding = new Padding(1, 1, 10, 8);
             this.annotationClassCaption.Text = "類別";
             this.annotationClassCaption.Dock = DockStyle.Fill;
             this.annotationClassCaption.TextAlign = ContentAlignment.MiddleLeft;
-            this.annotationClassCaption.Padding = new Padding(14, 0, 0, 0);
+            this.annotationClassCaption.Padding = new Padding(11, 0, 0, 0);
             this.addClass.Dock = DockStyle.Right;
             this.addClass.Width = 50;
             this.addClass.Name = "addClass";

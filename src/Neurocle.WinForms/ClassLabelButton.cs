@@ -29,8 +29,8 @@ namespace Neurocle.WinForms
             if (IsActive)
             {
                 using (var frame = UiTheme.RoundedFrame(bounds, 6 * DeviceDpi / 96))
-                using (var selection = new SolidBrush(Color.FromArgb(48, Theme?.Accent ?? accentColor)))
-                using (var border = new Pen(accentColor))
+                using (var selection = new SolidBrush(Theme?.ClassSelection ?? Color.FromArgb(48, accentColor)))
+                using (var border = new Pen(accentColor, Math.Max(1f, 1.5f * DeviceDpi / 96)))
                 {
                     graphics.FillPath(selection, frame);
                     graphics.DrawPath(border, frame);
@@ -45,7 +45,7 @@ namespace Neurocle.WinForms
             using (var path = RoundedRectangle(colorBounds, 6))
             using (var fill = new SolidBrush(ClassColor)) graphics.FillPath(fill, path);
             Color textColor = Theme == null ? ForeColor : Enabled ? Theme.Text : Theme.DisabledText;
-            int textStart = colorBounds.Right + 12 * DeviceDpi / 96;
+            int textStart = colorBounds.Right + 16 * DeviceDpi / 96;
             TextRenderer.DrawText(graphics, Text, Font, new Rectangle(textStart, 0, Math.Max(0, Width - textStart), Height), textColor, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             if (Focused && Theme != null && bounds.Width > 6 && bounds.Height > 6)
                 ControlPaint.DrawFocusRectangle(graphics, Rectangle.Inflate(bounds, -3, -3), Theme.Focus, backgroundColor);
