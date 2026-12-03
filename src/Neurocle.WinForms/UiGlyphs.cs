@@ -281,10 +281,9 @@ namespace Neurocle.WinForms
                             graphics.DrawPolygon(pen, new[] { P(4, 14), P(16, 2), P(20, 6), P(8, 18), P(4, 18) });
                             break;
                         case UiGlyph.ImportFile:
-                            graphics.DrawLines(pen, new[] { P(8, 7), P(8, 3), P(17, 3), P(21, 7), P(21, 21), P(8, 21), P(8, 17) });
-                            graphics.DrawLines(pen, new[] { P(17, 3), P(17, 7), P(21, 7) });
-                            graphics.DrawLine(pen, 2, 12, 13, 12);
-                            graphics.DrawLines(pen, new[] { P(10, 9), P(13, 12), P(10, 15) });
+                            graphics.DrawLines(pen, new[] { P(3, 13), P(3, 20), P(21, 20), P(21, 13) });
+                            graphics.DrawLine(pen, 12, 3, 12, 15);
+                            graphics.DrawLines(pen, new[] { P(8, 11), P(12, 15), P(16, 11) });
                             break;
                         case UiGlyph.Zip:
                         case UiGlyph.Json:

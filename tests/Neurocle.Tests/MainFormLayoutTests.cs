@@ -3743,11 +3743,13 @@ namespace Neurocle.Tests
                     form.Controls.Add(host);
                     form.Show();
                     System.Windows.Forms.Application.DoEvents();
+                    int unscrolledHeight = canvas.ClientSize.Height;
                     canvas.LoadImage(wideImagePath);
                     WaitForImage(canvas, wideImagePath);
                     canvas.SetZoomPercent(100d);
                     Assert.IsTrue(host.HorizontalScrollBar.Visible);
                     Assert.IsFalse(host.VerticalScrollBar.Visible);
+                    Assert.AreEqual(SystemInformation.HorizontalScrollBarHeight, unscrolledHeight - canvas.ClientSize.Height);
 
                     canvas.LoadImage(squareImagePath);
                     WaitForImage(canvas, squareImagePath);
@@ -3780,6 +3782,7 @@ namespace Neurocle.Tests
                     canvas.SetZoomPercent(25d);
                     Assert.IsFalse(host.HorizontalScrollBar.Visible);
                     Assert.IsFalse(host.VerticalScrollBar.Visible);
+                    Assert.AreEqual(unscrolledHeight, canvas.ClientSize.Height);
 
                     form.ClientSize = new Size(300, 300);
                     System.Windows.Forms.Application.DoEvents();

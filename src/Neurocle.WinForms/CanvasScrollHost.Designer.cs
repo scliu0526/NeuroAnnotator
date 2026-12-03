@@ -17,7 +17,7 @@ namespace Neurocle.WinForms
             this.layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, System.Windows.Forms.SystemInformation.VerticalScrollBarWidth));
             this.layout.RowCount = 2;
             this.layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, System.Windows.Forms.SystemInformation.HorizontalScrollBarHeight));
+            this.layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
             this.layout.Controls.Add(this.horizontal, 0, 1);
             this.layout.Controls.Add(this.vertical, 1, 0);
             this.layout.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -29,6 +29,7 @@ namespace Neurocle.WinForms
             // horizontal
             //
             this.horizontal.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.horizontal.Margin = new System.Windows.Forms.Padding(3, 0, 3, 0);
             this.horizontal.Name = "horizontalCanvasScroll";
             this.horizontal.TabIndex = 1;
             //
