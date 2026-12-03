@@ -361,6 +361,7 @@ namespace Neurocle.WinForms
             this.annotationFooter.Controls.AddRange(new Control[] { this.fit, this.annotationZoomIn, this.zoom, this.annotationZoomOut, this.annotationOpacityFrame, this.annotationOpacity, this.segOpacityLabel, this.showAnnotations });
             this.annotationSidebar.Dock = DockStyle.Right;
             this.annotationSidebar.Width = 268;
+            this.annotationSidebar.Padding = new Padding(1, 16, 1, 1);
             this.annotationSidebar.Name = "annotationSidebar";
             this.annotationClasses.Dock = DockStyle.Fill;
             this.annotationClasses.AutoScroll = false;
@@ -394,7 +395,7 @@ namespace Neurocle.WinForms
             this.segEraser.Text = "橡皮擦 E";
             this.annotationTools.Controls.AddRange(new Control[] { this.obdSelect, this.obdRectangle, this.segSelect, this.segRectangle, this.segEllipse, this.segPolygon, this.segBrush, this.segLine, this.segEraser });
             this.annotationClassHeader.Dock = DockStyle.Top;
-            this.annotationClassHeader.Height = 48;
+            this.annotationClassHeader.Height = 58;
             this.annotationClassCaption.Text = "類別";
             this.annotationClassCaption.Dock = DockStyle.Fill;
             this.annotationClassCaption.TextAlign = ContentAlignment.MiddleLeft;
