@@ -217,8 +217,8 @@ namespace Neurocle.WinForms
             this.imageControls.Controls.AddRange(new Control[] { this.importImagesButton, this.importFolderButton, this.deleteSelectedImagesButton, this.deleteAllImagesButton });
             this.imageHeader.Controls.Add(this.imageControls);
             this.imageFooter.Dock = DockStyle.Bottom;
-            this.imageFooter.Height = 68;
-            this.imageFooter.Padding = new Padding(4, 3, 4, 0);
+            this.imageFooter.Height = 77;
+            this.imageFooter.Padding = new Padding(4, 12, 4, 0);
             this.imageFooter.FlowDirection = FlowDirection.RightToLeft;
             this.imageFooter.WrapContents = false;
             this.imageFooter.Name = "imageFooter";
@@ -226,8 +226,8 @@ namespace Neurocle.WinForms
             this.annotationFooter.Dock = DockStyle.Bottom;
             this.annotationFooter.AutoSize = true;
             this.annotationFooter.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            this.annotationFooter.MinimumSize = new Size(0, 68);
-            this.annotationFooter.Padding = new Padding(12, 4, 12, 0);
+            this.annotationFooter.MinimumSize = new Size(0, 77);
+            this.annotationFooter.Padding = new Padding(12, 13, 12, 0);
             this.annotationFooter.FlowDirection = FlowDirection.RightToLeft;
             this.annotationFooter.WrapContents = true;
             this.annotationFooter.Name = "annotationFooter";
@@ -371,7 +371,7 @@ namespace Neurocle.WinForms
             this.annotationTools.Dock = DockStyle.Right;
             this.annotationTools.Width = 78;
             this.annotationTools.AutoScroll = true;
-            this.annotationTools.Padding = new Padding(3, 23, 0, 0);
+            this.annotationTools.Padding = new Padding(0, 23, 0, 0);
             this.annotationTools.FlowDirection = FlowDirection.TopDown;
             this.annotationTools.WrapContents = false;
             this.annotationTools.Name = "annotationTools";

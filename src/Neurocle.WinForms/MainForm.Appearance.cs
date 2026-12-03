@@ -246,9 +246,11 @@ namespace Neurocle.WinForms
             pages.ItemSize = new Size(0, (compact ? 48 : 78) * dpi / 96);
             menu.Height = (compact ? 36 : 43) * dpi / 96;
             appearanceSettingsButton.Height = (compact ? 40 : 64) * dpi / 96;
-            annotationFooter.MinimumSize = new Size(0, (compact ? 58 : 68) * dpi / 96);
+            annotationFooter.MinimumSize = new Size(0, (compact ? 58 : 77) * dpi / 96);
             int footerInset = 12 * dpi / 96;
-            annotationFooter.Padding = new Padding(footerInset, 4 * dpi / 96, footerInset, 0);
+            annotationFooter.Padding = new Padding(footerInset, (compact ? 4 : 13) * dpi / 96, footerInset, 0);
+            int imageFooterInset = 4 * dpi / 96;
+            imageFooter.Padding = new Padding(imageFooterInset, (compact ? 3 : 12) * dpi / 96, imageFooterInset, 0);
             annotationSets.Width = (compact ? 178 : 308) * dpi / 96;
             annotationSetCaption.Visible = !compact;
             annotationHeader.Padding = compact ? new Padding(8, 4, 8, 1) : new Padding(6, 12, 12, 6);
@@ -268,7 +270,7 @@ namespace Neurocle.WinForms
             annotationOpacityFrame.Margin = compact ? new Padding(3) : new Padding(3, 6, 42, 3);
             showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 48, 3);
             annotationZoomOut.Margin = compact ? new Padding(3) : new Padding(25, 3, 3, 3);
-            annotationTools.Padding = new Padding(3, (compact ? 0 : 23) * dpi / 96, 0, 0);
+            annotationTools.Padding = new Padding((compact ? 3 : 0) * dpi / 96, (compact ? 0 : 23) * dpi / 96, 0, 0);
             annotationZoomIn.Width = annotationZoomOut.Width = (compact ? 38 : 44) * dpi / 96;
             var widths = compact ? new[] { 122, 132, 143, 143 } : new[] { 184, 220, 239, 234 };
             for (int index = 0; index < widths.Length; index++)
@@ -391,14 +393,15 @@ namespace Neurocle.WinForms
             if (annotationTools.Controls.Count == 0) return;
             int size = 60 * DeviceDpi / 96;
             int spacing = 5 * DeviceDpi / 96;
+            int leftSpacing = (compactWorkspace ? 5 : 1) * DeviceDpi / 96;
             int verticalSpacing = (compactWorkspace ? 5 : 7) * DeviceDpi / 96;
             int requiredHeight = annotationTools.Controls.Count * (size + verticalSpacing * 2) + annotationTools.Padding.Vertical;
             int scrollWidth = requiredHeight > annotationTools.ClientSize.Height ? SystemInformation.VerticalScrollBarWidth : 0;
-            int width = Math.Max(1, Math.Min(size, annotationTools.Width - annotationTools.Padding.Horizontal - spacing * 2 - scrollWidth));
+            int width = Math.Max(1, Math.Min(size, annotationTools.Width - annotationTools.Padding.Horizontal - leftSpacing - spacing - scrollWidth));
             annotationTools.SuspendLayout();
             foreach (Control button in annotationTools.Controls)
             {
-                button.Margin = new Padding(spacing, verticalSpacing, spacing, verticalSpacing);
+                button.Margin = new Padding(leftSpacing, verticalSpacing, spacing, verticalSpacing);
                 button.Size = new Size(width, size);
             }
             annotationTools.ResumeLayout();
