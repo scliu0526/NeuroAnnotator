@@ -17,6 +17,9 @@ namespace Neurocle.WinForms
         private readonly List<DatasetRow> rows = new List<DatasetRow>();
         // 保存套用篩選條件後的可見資料集列。
         private readonly List<DatasetRow> visibleRows = new List<DatasetRow>();
+        private string classFilterAnnotationSetId;
+        private bool updatingClassFilter;
+        private bool restoringSelection;
         private IReadOnlyList<string> contextImageIds = new string[0];
 
         /// <summary>
@@ -25,6 +28,7 @@ namespace Neurocle.WinForms
         public DatasetAssignmentControl()
         {
             InitializeComponent();
+            InitializeWorkspaceAppearance();
         }
 
         /// <summary>
@@ -46,7 +50,12 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">引發事件的篩選欄位。</param>
         /// <param name="args">選取項目變更事件資料。</param>
-        private void Filter_SelectedIndexChanged(object sender, EventArgs args) { RefreshRows(); }
+        private void Filter_SelectedIndexChanged(object sender, EventArgs args)
+        {
+            if (!updatingClassFilter) RefreshRows();
+        }
+
+        private void FileNameSearch_TextChanged(object sender, EventArgs args) { RefreshRows(); }
 
         /// <summary>
         /// 提供虛擬清單目前索引所需的圖片列。
@@ -60,7 +69,10 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">選取項目變更的清單。</param>
         /// <param name="args">選取項目變更事件資料。</param>
-        private void List_SelectedIndexChanged(object sender, EventArgs args) { UpdateSplitButtons(); }
+        private void List_SelectedIndexChanged(object sender, EventArgs args)
+        {
+            if (!restoringSelection) UpdateSplitButtons();
+        }
 
         /// <summary>
         /// Shift 點選完成後，以最終選取集合更新切分所選按鈕。
@@ -109,9 +121,10 @@ namespace Neurocle.WinForms
         /// <param name="args">按鈕點擊事件資料。</param>
         private void SplitSelectedButton_Click(object sender, EventArgs args)
         {
-            int count = SelectedImageIds.Count(id => rows.Any(row => row.Image.Id == id && !row.Image.IsMissing));
+            string[] imageIds = SelectedAvailableRows().Select(row => row.Image.Id).ToArray();
+            int count = imageIds.Length;
             if (count > 0 && MessageBox.Show(string.Format(Strings.DatasetSplitSelectedConfirm, count), Strings.DatasetSplitSelected, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
-                AutoSplitSelectedRequested?.Invoke(SelectedImageIds, (int)trainPercent.Value);
+                AutoSplitSelectedRequested?.Invoke(imageIds, (int)trainPercent.Value);
         }
 
         /// <summary>
@@ -122,7 +135,7 @@ namespace Neurocle.WinForms
         private void SplitAllButton_Click(object sender, EventArgs args)
         {
             int count = rows.Count(row => !row.Image.IsMissing);
-            if (MessageBox.Show(string.Format(Strings.DatasetSplitAllConfirm, count), Strings.DatasetSplitAll, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
+            if (count > 0 && MessageBox.Show(string.Format(Strings.DatasetSplitAllConfirm, count), Strings.DatasetSplitAll, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
                 AutoSplitAllRequested?.Invoke((int)trainPercent.Value);
         }
 
@@ -135,7 +148,7 @@ namespace Neurocle.WinForms
 
         private void DatasetMenu_Opening(object sender, System.ComponentModel.CancelEventArgs args)
         {
-            Point location = list.PointToClient(Cursor.Position);
+            Point location = list.ContextMenuPoint ?? list.PointToClient(Cursor.Position);
             ListViewItem item = list.HitTest(location).Item;
             if (item == null || !item.Selected)
             {
@@ -201,17 +214,38 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="values">要載入的值集合。</param>
         /// <param name="showAnnotationCount">是否顯示標註數量欄位。</param>
-        public void LoadRows(IEnumerable<DatasetRow> values, bool showAnnotationCount = false)
+        /// <param name="classNames">目前標註集的類別名稱。</param>
+        /// <param name="annotationSetId">目前標註集的識別碼。</param>
+        public void LoadRows(IEnumerable<DatasetRow> values, bool showAnnotationCount = false,
+            IEnumerable<string> classNames = null, string annotationSetId = null)
         {
-            if (showAnnotationCount && !list.Columns.Contains(annotationCountColumn)) list.Columns.Insert(5, annotationCountColumn);
-            if (!showAnnotationCount && list.Columns.Contains(annotationCountColumn)) list.Columns.Remove(annotationCountColumn);
+            if (showAnnotationCount != list.Columns.Contains(annotationCountColumn))
+            {
+                if (showAnnotationCount) list.Columns.Insert(5, annotationCountColumn);
+                else list.Columns.Remove(annotationCountColumn);
+                SizeListColumns(force: true);
+            }
             rows.Clear();
             rows.AddRange(values ?? Enumerable.Empty<DatasetRow>());
-            string selectedClass = classFilter.SelectedItem as string;
-            classFilter.Items.Clear();
-            classFilter.Items.Add(Strings.DatasetFilterAll);
-            foreach (string value in rows.SelectMany(row => row.ClassNames).Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.Ordinal)) classFilter.Items.Add(value);
-            classFilter.SelectedItem = classFilter.Items.Contains(selectedClass) ? selectedClass : Strings.DatasetFilterAll;
+            splitAllButton.Enabled = rows.Any(row => !row.Image.IsMissing);
+            string selectedClass = classFilterAnnotationSetId == annotationSetId && classFilter.SelectedIndex > 0
+                ? classFilter.SelectedItem as string
+                : null;
+            classFilterAnnotationSetId = annotationSetId;
+            string[] names = (classNames ?? rows.SelectMany(row => row.ClassNames))
+                .Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            updatingClassFilter = true;
+            try
+            {
+                classFilter.Items.Clear();
+                classFilter.Items.Add(Strings.DatasetFilterAll);
+                classFilter.Items.AddRange(names);
+                classFilter.SelectedIndex = Array.IndexOf(names, selectedClass) + 1;
+            }
+            finally
+            {
+                updatingClassFilter = false;
+            }
             RefreshRows();
         }
 
@@ -223,21 +257,32 @@ namespace Neurocle.WinForms
             if (list == null) return;
             var selectedIds = new HashSet<string>(list.SelectedIndices.Cast<int>().Where(index => index >= 0 && index < visibleRows.Count).Select(index => visibleRows[index].Image.Id), StringComparer.Ordinal);
             string set = setFilter.SelectedItem as string;
-            string className = classFilter.SelectedItem as string;
+            string className = classFilter.SelectedIndex > 0 ? classFilter.SelectedItem as string : null;
             string annotation = annotationFilter.SelectedItem as string;
             string retest = retestFilter.SelectedItem as string;
+            string searchTerm = fileNameSearch.Text.Trim();
             IEnumerable<DatasetRow> filtered = rows.Where(row =>
+                (searchTerm.Length == 0 || row.Image.OriginalFileName.IndexOf(searchTerm, StringComparison.OrdinalIgnoreCase) >= 0) &&
                 (set == Strings.DatasetFilterAll || DatasetText(row.Assignment.Status) == set) &&
-                (className == Strings.DatasetFilterAll || row.ClassNames.Any(value => string.Equals(value, className, StringComparison.Ordinal))) &&
+                (className == null || row.ClassNames.Any(value => string.Equals(value, className, StringComparison.Ordinal))) &&
                 (annotation == Strings.DatasetFilterAll || (annotation == Strings.DatasetFilterAnnotated) == row.HasAnnotation) &&
                 (retest == Strings.DatasetFilterAll || (retest == Strings.DatasetFilterRetest) == row.Assignment.Retest));
             visibleRows.Clear();
             visibleRows.AddRange(filtered);
-            list.VirtualListSize = visibleRows.Count;
-            list.SelectedIndices.Clear();
-            foreach (int index in visibleRows.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index))
-                list.SelectedIndices.Add(index);
+            restoringSelection = true;
+            try
+            {
+                list.VirtualListSize = visibleRows.Count;
+                list.SelectedIndices.Clear();
+                for (int index = 0; index < visibleRows.Count; index++)
+                    if (selectedIds.Contains(visibleRows[index].Image.Id)) list.SelectedIndices.Add(index);
+            }
+            finally
+            {
+                restoringSelection = false;
+            }
             list.Invalidate();
+            if (emptyResults != null) emptyResults.Visible = rows.Count > 0 && visibleRows.Count == 0;
             UpdateSplitButtons();
         }
 
@@ -246,7 +291,15 @@ namespace Neurocle.WinForms
         /// </summary>
         private void UpdateSplitButtons()
         {
-            if (splitSelectedButton != null) splitSelectedButton.Enabled = list.SelectedIndices.Count > 0;
+            if (splitSelectedButton != null) splitSelectedButton.Enabled = SelectedAvailableRows().Any();
+        }
+
+        private IEnumerable<DatasetRow> SelectedAvailableRows()
+        {
+            return list.SelectedIndices.Cast<int>()
+                .Where(index => index >= 0 && index < visibleRows.Count)
+                .Select(index => visibleRows[index])
+                .Where(row => !row.Image.IsMissing);
         }
 
         /// <summary>

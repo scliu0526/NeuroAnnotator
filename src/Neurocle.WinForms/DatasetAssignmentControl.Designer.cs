@@ -6,12 +6,14 @@ namespace Neurocle.WinForms
     {
         private System.ComponentModel.IContainer components = null;
         private SelectionPreservingListView list;
-        private System.Windows.Forms.ComboBox setFilter;
-        private System.Windows.Forms.ComboBox classFilter;
-        private System.Windows.Forms.ComboBox annotationFilter;
-        private System.Windows.Forms.ComboBox retestFilter;
-        private System.Windows.Forms.NumericUpDown trainPercent;
-        private System.Windows.Forms.NumericUpDown testPercent;
+        private System.Windows.Forms.Label fileNameSearchLabel;
+        private System.Windows.Forms.TextBox fileNameSearch;
+        private WorkspaceComboBox setFilter;
+        private WorkspaceComboBox classFilter;
+        private WorkspaceComboBox annotationFilter;
+        private WorkspaceComboBox retestFilter;
+        private WorkspaceRatioInput trainPercent;
+        private WorkspaceRatioInput testPercent;
         private System.Windows.Forms.ColumnHeader sequenceColumn;
         private System.Windows.Forms.ColumnHeader fileNameColumn;
         private System.Windows.Forms.ColumnHeader datasetColumn;
@@ -19,13 +21,13 @@ namespace Neurocle.WinForms
         private System.Windows.Forms.ColumnHeader annotatedColumn;
         private System.Windows.Forms.ColumnHeader annotationCountColumn;
         private System.Windows.Forms.ColumnHeader retestColumn;
-        private System.Windows.Forms.Button trainButton;
-        private System.Windows.Forms.Button testButton;
-        private System.Windows.Forms.Button unassignedButton;
-        private System.Windows.Forms.Button notUsedButton;
-        private System.Windows.Forms.Button retestButton;
-        private System.Windows.Forms.Button splitSelectedButton;
-        private System.Windows.Forms.Button splitAllButton;
+        private ThemeButton trainButton;
+        private ThemeButton testButton;
+        private ThemeButton unassignedButton;
+        private ThemeButton notUsedButton;
+        private ThemeButton retestButton;
+        private ThemeButton splitSelectedButton;
+        private ThemeButton splitAllButton;
         private System.Windows.Forms.ToolStripMenuItem clearRetestItem;
         private System.Windows.Forms.ToolStripMenuItem clearClassItem;
         private System.Windows.Forms.ToolStripMenuItem clearSetItem;
@@ -45,9 +47,6 @@ namespace Neurocle.WinForms
         private System.Windows.Forms.Label randomSplitLabel;
         private System.Windows.Forms.Label manualSplitLabel;
         private System.Windows.Forms.Label retestSectionLabel;
-        private System.Windows.Forms.Label randomSplitDescription;
-        private System.Windows.Forms.Label manualSplitDescription;
-        private System.Windows.Forms.Label retestDescription;
         private System.Windows.Forms.TableLayoutPanel manualActions;
         private System.Windows.Forms.TableLayoutPanel splitPercentages;
         private System.Windows.Forms.TableLayoutPanel splitActions;
@@ -62,12 +61,14 @@ namespace Neurocle.WinForms
         {
             this.components = new System.ComponentModel.Container();
             this.list = new SelectionPreservingListView();
-            this.setFilter = new System.Windows.Forms.ComboBox();
-            this.classFilter = new System.Windows.Forms.ComboBox();
-            this.annotationFilter = new System.Windows.Forms.ComboBox();
-            this.retestFilter = new System.Windows.Forms.ComboBox();
-            this.trainPercent = new System.Windows.Forms.NumericUpDown();
-            this.testPercent = new System.Windows.Forms.NumericUpDown();
+            this.fileNameSearchLabel = new System.Windows.Forms.Label();
+            this.fileNameSearch = new System.Windows.Forms.TextBox();
+            this.setFilter = new WorkspaceComboBox();
+            this.classFilter = new WorkspaceComboBox();
+            this.annotationFilter = new WorkspaceComboBox();
+            this.retestFilter = new WorkspaceComboBox();
+            this.trainPercent = new WorkspaceRatioInput();
+            this.testPercent = new WorkspaceRatioInput();
             this.sequenceColumn = new System.Windows.Forms.ColumnHeader();
             this.fileNameColumn = new System.Windows.Forms.ColumnHeader();
             this.datasetColumn = new System.Windows.Forms.ColumnHeader();
@@ -75,13 +76,13 @@ namespace Neurocle.WinForms
             this.annotatedColumn = new System.Windows.Forms.ColumnHeader();
             this.annotationCountColumn = new System.Windows.Forms.ColumnHeader();
             this.retestColumn = new System.Windows.Forms.ColumnHeader();
-            this.trainButton = new System.Windows.Forms.Button();
-            this.testButton = new System.Windows.Forms.Button();
-            this.unassignedButton = new System.Windows.Forms.Button();
-            this.notUsedButton = new System.Windows.Forms.Button();
-            this.retestButton = new System.Windows.Forms.Button();
-            this.splitSelectedButton = new System.Windows.Forms.Button();
-            this.splitAllButton = new System.Windows.Forms.Button();
+            this.trainButton = new ThemeButton();
+            this.testButton = new ThemeButton();
+            this.unassignedButton = new ThemeButton();
+            this.notUsedButton = new ThemeButton();
+            this.retestButton = new ThemeButton();
+            this.splitSelectedButton = new ThemeButton();
+            this.splitAllButton = new ThemeButton();
             this.actions = new System.Windows.Forms.FlowLayoutPanel();
             this.filters = new System.Windows.Forms.FlowLayoutPanel();
             this.trainLabel = new System.Windows.Forms.Label();
@@ -98,9 +99,6 @@ namespace Neurocle.WinForms
             this.randomSplitLabel = new System.Windows.Forms.Label();
             this.manualSplitLabel = new System.Windows.Forms.Label();
             this.retestSectionLabel = new System.Windows.Forms.Label();
-            this.randomSplitDescription = new System.Windows.Forms.Label();
-            this.manualSplitDescription = new System.Windows.Forms.Label();
-            this.retestDescription = new System.Windows.Forms.Label();
             this.manualActions = new System.Windows.Forms.TableLayoutPanel();
             this.splitPercentages = new System.Windows.Forms.TableLayoutPanel();
             this.splitActions = new System.Windows.Forms.TableLayoutPanel();
@@ -174,7 +172,7 @@ namespace Neurocle.WinForms
             this.trainPercent.Maximum = 99;
             this.trainPercent.Value = 80;
             this.trainPercent.Margin = new System.Windows.Forms.Padding(6, 0, 2, 4);
-            this.trainPercent.Width = 48;
+            this.trainPercent.Width = 64;
             this.trainPercent.Name = "trainPercent";
             this.trainPercent.TabIndex = 6;
             this.trainPercent.ValueChanged += new System.EventHandler(this.TrainPercent_ValueChanged);
@@ -192,7 +190,7 @@ namespace Neurocle.WinForms
             this.testPercent.Maximum = 99;
             this.testPercent.Value = 20;
             this.testPercent.Margin = new System.Windows.Forms.Padding(6, 0, 2, 4);
-            this.testPercent.Width = 48;
+            this.testPercent.Width = 64;
             this.testPercent.Name = "testPercent";
             this.testPercent.TabIndex = 8;
             this.testPercent.ValueChanged += new System.EventHandler(this.TestPercent_ValueChanged);
@@ -213,22 +211,21 @@ namespace Neurocle.WinForms
             // splitPercentages
             //
             this.splitPercentages.AutoSize = true;
-            this.splitPercentages.ColumnCount = 4;
-            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 42F));
-            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 8F));
-            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 42F));
-            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 8F));
-            this.splitPercentages.RowCount = 2;
-            this.splitPercentages.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
-            this.splitPercentages.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+            this.splitPercentages.ColumnCount = 6;
+            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 19.5F));
+            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 19.5F));
+            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 11F));
+            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 19.5F));
+            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 19.5F));
+            this.splitPercentages.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 11F));
+            this.splitPercentages.RowCount = 1;
+            this.splitPercentages.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 58F));
             this.splitPercentages.Controls.Add(this.trainLabel, 0, 0);
-            this.splitPercentages.SetColumnSpan(this.trainLabel, 2);
-            this.splitPercentages.Controls.Add(this.testLabel, 2, 0);
-            this.splitPercentages.SetColumnSpan(this.testLabel, 2);
-            this.splitPercentages.Controls.Add(this.trainPercent, 0, 1);
-            this.splitPercentages.Controls.Add(this.trainPercentSuffix, 1, 1);
-            this.splitPercentages.Controls.Add(this.testPercent, 2, 1);
-            this.splitPercentages.Controls.Add(this.testPercentSuffix, 3, 1);
+            this.splitPercentages.Controls.Add(this.trainPercent, 1, 0);
+            this.splitPercentages.Controls.Add(this.trainPercentSuffix, 2, 0);
+            this.splitPercentages.Controls.Add(this.testLabel, 3, 0);
+            this.splitPercentages.Controls.Add(this.testPercent, 4, 0);
+            this.splitPercentages.Controls.Add(this.testPercentSuffix, 5, 0);
             this.splitPercentages.Dock = System.Windows.Forms.DockStyle.Top;
             this.splitPercentages.Name = "splitPercentages";
             this.splitPercentages.TabIndex = 6;
@@ -244,6 +241,7 @@ namespace Neurocle.WinForms
             this.splitSelectedButton.Click += new System.EventHandler(this.SplitSelectedButton_Click);
             // splitAllButton
             this.splitAllButton.AutoSize = true;
+            this.splitAllButton.Enabled = false;
             this.splitAllButton.Name = "splitAllButton";
             this.splitAllButton.TabIndex = 10;
             this.splitAllButton.Text = Strings.DatasetSplitAll;
@@ -265,21 +263,12 @@ namespace Neurocle.WinForms
             this.randomSplitLabel.AutoSize = true;
             this.randomSplitLabel.Text = Strings.DatasetRandomSplitTitle;
             this.randomSplitLabel.Margin = new System.Windows.Forms.Padding(4, 8, 4, 2);
-            this.randomSplitDescription.AutoSize = true;
-            this.randomSplitDescription.Text = Strings.DatasetRandomSplitDescription;
-            this.randomSplitDescription.Margin = new System.Windows.Forms.Padding(4, 0, 4, 4);
             this.manualSplitLabel.AutoSize = true;
             this.manualSplitLabel.Text = Strings.DatasetManualSplitTitle;
             this.manualSplitLabel.Margin = new System.Windows.Forms.Padding(4, 16, 4, 2);
-            this.manualSplitDescription.AutoSize = true;
-            this.manualSplitDescription.Text = Strings.DatasetManualSplitDescription;
-            this.manualSplitDescription.Margin = new System.Windows.Forms.Padding(4, 0, 4, 4);
             this.retestSectionLabel.AutoSize = true;
             this.retestSectionLabel.Text = Strings.DatasetRetestTitle;
             this.retestSectionLabel.Margin = new System.Windows.Forms.Padding(4, 16, 4, 2);
-            this.retestDescription.AutoSize = true;
-            this.retestDescription.Text = Strings.DatasetRetestDescription;
-            this.retestDescription.Margin = new System.Windows.Forms.Padding(4, 0, 4, 4);
             this.manualActions.AutoSize = true;
             this.manualActions.ColumnCount = 2;
             this.manualActions.RowCount = 2;
@@ -293,14 +282,11 @@ namespace Neurocle.WinForms
             // actions controls
             //
             this.actions.Controls.Add(this.randomSplitLabel);
-            this.actions.Controls.Add(this.randomSplitDescription);
             this.actions.Controls.Add(this.splitPercentages);
             this.actions.Controls.Add(this.splitActions);
             this.actions.Controls.Add(this.manualSplitLabel);
-            this.actions.Controls.Add(this.manualSplitDescription);
             this.actions.Controls.Add(this.manualActions);
             this.actions.Controls.Add(this.retestSectionLabel);
-            this.actions.Controls.Add(this.retestDescription);
             this.actions.Controls.Add(this.retestButton);
             //
             // filters
@@ -309,6 +295,21 @@ namespace Neurocle.WinForms
             this.filters.Dock = System.Windows.Forms.DockStyle.Top;
             this.filters.Name = "filters";
             this.filters.TabIndex = 2;
+            //
+            // fileNameSearchLabel
+            //
+            this.fileNameSearchLabel.AutoSize = true;
+            this.fileNameSearchLabel.Margin = new System.Windows.Forms.Padding(6, 8, 2, 2);
+            this.fileNameSearchLabel.Name = "fileNameSearchLabel";
+            this.fileNameSearchLabel.Text = Strings.ImageSearchPlaceholder;
+            //
+            // fileNameSearch
+            //
+            this.fileNameSearch.AccessibleName = Strings.ImageSearchPlaceholder;
+            this.fileNameSearch.Name = "fileNameSearch";
+            this.fileNameSearch.TabIndex = 0;
+            this.fileNameSearch.Width = 150;
+            this.fileNameSearch.TextChanged += new System.EventHandler(this.FileNameSearch_TextChanged);
             //
             // setFilterLabel
             //
@@ -380,6 +381,8 @@ namespace Neurocle.WinForms
             //
             // filters controls
             //
+            this.filters.Controls.Add(this.fileNameSearchLabel);
+            this.filters.Controls.Add(this.fileNameSearch);
             this.filters.Controls.Add(this.setFilterLabel);
             this.filters.Controls.Add(this.setFilter);
             this.filters.Controls.Add(this.classFilterLabel);

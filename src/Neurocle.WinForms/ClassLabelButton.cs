@@ -12,6 +12,7 @@ namespace Neurocle.WinForms
     {
         public Color ClassColor { get; set; }
         public bool IsActive { get; set; }
+        internal UiTheme Theme { get; set; }
 
         /// <summary>
         /// 繪製類別按鈕背景、類別色塊、名稱及目前選取狀態。
@@ -22,21 +23,32 @@ namespace Neurocle.WinForms
             Graphics graphics = args.Graphics;
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle bounds = new Rectangle(1, 1, Width - 2, Height - 2);
-            Color backgroundColor = IsActive ? SystemColors.Control : BackColor;
+            Color backgroundColor = Theme?.Input ?? (IsActive ? SystemColors.Control : BackColor);
+            Color accentColor = Theme?.Focus ?? SystemColors.Highlight;
             using (var background = new SolidBrush(backgroundColor)) graphics.FillRectangle(background, ClientRectangle);
             if (IsActive)
             {
-                using (var selection = new SolidBrush(Color.FromArgb(32, SystemColors.Highlight))) graphics.FillRectangle(selection, bounds);
+                using (var frame = UiTheme.RoundedFrame(bounds, 6 * DeviceDpi / 96))
+                using (var selection = new SolidBrush(Theme?.ClassSelection ?? Color.FromArgb(48, accentColor)))
+                using (var border = new Pen(accentColor, Math.Max(1f, 1.5f * DeviceDpi / 96)))
+                {
+                    graphics.FillPath(selection, frame);
+                    graphics.DrawPath(border, frame);
+                }
+                if (Theme == null)
+                    using (var accent = new SolidBrush(accentColor)) graphics.FillRectangle(accent, 0, 0, 3, Height);
             }
-            if (IsActive)
-            {
-                using (var accent = new SolidBrush(SystemColors.Highlight)) graphics.FillRectangle(accent, 0, 0, 3, Height);
-            }
-            Rectangle colorBounds = new Rectangle(10, 7, 28, Math.Max(8, Height - 14));
+            else using (var divider = new Pen(Theme?.Border ?? SystemColors.ControlDark))
+                graphics.DrawLine(divider, bounds.Left, bounds.Bottom, bounds.Right, bounds.Bottom);
+            int swatch = 29 * DeviceDpi / 96;
+            Rectangle colorBounds = new Rectangle(Theme == null ? 10 : swatch, (Height - swatch) / 2, swatch, swatch);
             using (var path = RoundedRectangle(colorBounds, 6))
             using (var fill = new SolidBrush(ClassColor)) graphics.FillPath(fill, path);
-            TextRenderer.DrawText(graphics, Text, Font, new Rectangle(48, 0, Math.Max(0, Width - 56), Height), ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            using (var pen = new Pen(IsActive ? SystemColors.Highlight : SystemColors.ControlDark, IsActive ? 2f : 1f)) graphics.DrawRectangle(pen, bounds);
+            Color textColor = Theme == null ? ForeColor : Enabled ? Theme.Text : Theme.DisabledText;
+            int textStart = colorBounds.Right + 16 * DeviceDpi / 96;
+            TextRenderer.DrawText(graphics, Text, Font, new Rectangle(textStart, 0, Math.Max(0, Width - textStart), Height), textColor, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if (Focused && Theme != null && bounds.Width > 6 && bounds.Height > 6)
+                ControlPaint.DrawFocusRectangle(graphics, Rectangle.Inflate(bounds, -3, -3), Theme.Focus, backgroundColor);
         }
 
         /// <summary>

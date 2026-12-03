@@ -1,119 +1,215 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
-using System.IO;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using Neurocle.Application.Projects;
 using Neurocle.WinForms.Resources;
 using AnnotationSetKind = Neurocle.Application.Projects.AnnotationSetType;
 
 namespace Neurocle.WinForms
 {
-    // 收集標註集名稱與標註類型，供建立流程使用。
     internal sealed partial class AnnotationSetCreationDialog : Form
     {
-        // 保存對話框載入的嵌入式類型圖示，以便關閉時釋放。
-        private readonly List<Image> typeIcons = new List<Image>();
-        // 保存使用者目前選取的標註類型。
+        private readonly UiTheme theme;
+        private readonly Font dialogFont = new Font("Microsoft JhengHei UI", 14F);
         private AnnotationSetKind? selectedType;
 
-        /// <summary>
-        /// 初始化標註類型卡片、文字及互動事件。
-        /// </summary>
-        internal AnnotationSetCreationDialog()
+        internal AnnotationSetCreationDialog() : this(UiTheme.GraphiteBlue) { }
+
+        internal AnnotationSetCreationDialog(UiTheme theme)
         {
+            this.theme = theme;
+            Font = dialogFont;
             InitializeComponent();
             Text = Strings.NewAnnotationSet;
-            titleLabel.Text = Strings.NewAnnotationSet;
-            subtitleLabel.Text = Strings.AnnotationSetCreateSubtitle;
-            typeLabel.Text = Strings.AnnotationSetType;
-            nameLabel.Text = Strings.AnnotationSetNamePrompt;
-            claCard.Text = "CLA\r\n" + Strings.AnnotationSetTypeCla + "\r\n" + Strings.AnnotationSetTypeClaDescription;
-            obdCard.Text = "OBD\r\n" + Strings.AnnotationSetTypeObd + "\r\n" + Strings.AnnotationSetTypeObdDescription;
-            segCard.Text = "SEG\r\n" + Strings.AnnotationSetTypeSeg + "\r\n" + Strings.AnnotationSetTypeSegDescription;
-            createButton.Text = Strings.CreateAnnotationSet;
-            cancelButton.Text = Strings.Cancel;
+            typeLabel.Text = "類型";
+            nameLabel.Text = name.AccessibleName = Strings.AnnotationSetNamePrompt;
+            theme.ColorSurface(this, theme.Background);
+            theme.ColorSurface(name, theme.Input);
+            namePanel.BackColor = theme.Input;
+            ConfigureCard(claCard, AnnotationSetKind.Cla, UiGlyph.Classification, "CLA", Strings.AnnotationSetTypeCla, Strings.AnnotationSetTypeClaDescription);
+            ConfigureCard(obdCard, AnnotationSetKind.Obd, UiGlyph.Detection, "OBD", Strings.AnnotationSetTypeObd, Strings.AnnotationSetTypeObdDescription);
+            ConfigureCard(segCard, AnnotationSetKind.Seg, UiGlyph.Segmentation, "SEG", Strings.AnnotationSetTypeSeg, Strings.AnnotationSetTypeSegDescription);
+            ConfigureButton(closeButton, UiGlyph.Close, "");
+            closeButton.AccessibleName = Strings.Cancel;
+            closeButton.UseParentSurface = true;
+            closeButton.ShowBorder = false;
+            ConfigureButton(createButton, UiGlyph.Check, Strings.CreateAnnotationSet);
+            createButton.Primary = true;
+            if (theme == UiTheme.GraphiteBlue) createButton.RestingBackground = theme.Focus;
             createButton.Enabled = false;
-            claCard.Image = LoadTypeIcon("CLA.png");
-            obdCard.Image = LoadTypeIcon("OBD.png");
-            segCard.Image = LoadTypeIcon("SEG.png");
-            claCard.Click += (sender, args) => SelectType(AnnotationSetKind.Cla);
-            obdCard.Click += (sender, args) => SelectType(AnnotationSetKind.Obd);
-            segCard.Click += (sender, args) => SelectType(AnnotationSetKind.Seg);
+            ConfigureButton(cancelButton, UiGlyph.Close, Strings.Cancel);
+            cancelButton.RestingBorder = theme.Muted;
+
+            headerPanel.Paint += DrawHeader;
+            headerPanel.MouseDown += (sender, args) =>
+            {
+                if (args.Button == MouseButtons.Left) WorkspaceCaption.BeginDrag(this, headerPanel.PointToScreen(args.Location));
+            };
+            footerPanel.Paint += (sender, args) => DrawDivider(args.Graphics, footerPanel.Width, 0);
+            namePanel.Paint += DrawNameFrame;
+            namePanel.Click += (sender, args) => name.Focus();
+            name.Enter += (sender, args) =>
+            {
+                contentPanel.ScrollControlIntoView(namePanel);
+                namePanel.Invalidate();
+            };
+            name.Leave += (sender, args) => namePanel.Invalidate();
             name.TextChanged += (sender, args) => UpdateCreateButton();
         }
 
-        // 取得使用者選取的標註類型；尚未選取時為 null。
-        internal AnnotationSetKind? AnnotationSetType { get { return selectedType; } }
-        // 取得名稱欄位目前的文字。
-        internal string AnnotationSetName { get { return name.Text; } }
+        internal AnnotationSetKind? AnnotationSetType => selectedType;
+        internal string AnnotationSetName => name.Text;
 
-        /// <summary>
-        /// 從嵌入式資源載入類型圖示並記錄其生命週期。
-        /// </summary>
-        /// <param name="resourceName">對應嵌入式圖片資源的名稱。</param>
-        /// <returns>載入的圖片資源。</returns>
-        /// <exception cref="InvalidOperationException">目前狀態不允許此操作。</exception>
-        private Image LoadTypeIcon(string resourceName)
+        protected override void OnLoad(EventArgs args)
         {
-            string manifestName = "Neurocle.WinForms.model_type." + resourceName;
-            using (Stream stream = typeof(AnnotationSetCreationDialog).Assembly.GetManifestResourceStream(manifestName))
-            {
-                if (stream == null) throw new InvalidOperationException("Missing embedded model type icon: " + resourceName);
-                using (Image source = Image.FromStream(stream))
-                {
-                    Image icon = new Bitmap(source, new Size(48, 48));
-                    typeIcons.Add(icon);
-                    return icon;
-                }
-            }
+            contentPanel.AutoScrollMinSize = new Size(0, ScaleLogical(270));
+            Rectangle area = Screen.FromControl(Owner ?? this).WorkingArea;
+            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+            Location = new Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)));
+            base.OnLoad(args);
         }
 
-        /// <summary>
-        /// 更新目前選取的類型卡片並重新檢查建立按鈕狀態。
-        /// </summary>
-        /// <param name="type">要處理的工具或資料類型。</param>
+        private void ConfigureCard(AnnotationTypeCard card, AnnotationSetKind type, UiGlyph glyph, string title, string label, string description)
+        {
+            card.ApplyAppearance(theme, glyph, title, label, description);
+            card.Click += (sender, args) => SelectType(type);
+        }
+
+        private void ConfigureButton(ThemeButton button, UiGlyph glyph, string label)
+        {
+            button.Glyph = glyph;
+            button.Text = label;
+            button.CenterContent = true;
+            button.ApplyTheme(theme);
+        }
+
         private void SelectType(AnnotationSetKind type)
         {
             selectedType = type;
-            UpdateCard(claCard, type == AnnotationSetKind.Cla);
-            UpdateCard(obdCard, type == AnnotationSetKind.Obd);
-            UpdateCard(segCard, type == AnnotationSetKind.Seg);
+            claCard.SetSelected(type == AnnotationSetKind.Cla);
+            obdCard.SetSelected(type == AnnotationSetKind.Obd);
+            segCard.SetSelected(type == AnnotationSetKind.Seg);
             UpdateCreateButton();
         }
 
-        /// <summary>
-        /// 依選取狀態更新單一卡片的底色與邊框。
-        /// </summary>
-        /// <param name="card">要更新的工作卡片。</param>
-        /// <param name="selected">目前選取的值或項目。</param>
-        private void UpdateCard(Button card, bool selected)
-        {
-            card.BackColor = selected ? SystemColors.GradientActiveCaption : SystemColors.Window;
-            card.FlatAppearance.BorderColor = selected ? SystemColors.Highlight : SystemColors.ControlDark;
-            card.FlatAppearance.BorderSize = selected ? 2 : 1;
-        }
-
-        /// <summary>
-        /// 僅在已選取類型且名稱非空白時啟用建立按鈕。
-        /// </summary>
         private void UpdateCreateButton()
         {
             createButton.Enabled = selectedType.HasValue && !string.IsNullOrWhiteSpace(name.Text);
         }
 
-        /// <summary>
-        /// 釋放表單元件及自行載入的圖示影像。
-        /// </summary>
-        /// <param name="disposing">指出是否正在處置元件的旗標。</param>
+        private int ScaleLogical(int value) => value * DeviceDpi / 96;
+
+        private void DrawHeader(object sender, PaintEventArgs args)
+        {
+            int iconSize = ScaleLogical(24);
+            UiGlyphs.Draw(args.Graphics, UiGlyph.Brand, new Rectangle(ScaleLogical(14), (headerPanel.Height - iconSize) / 2, iconSize, iconSize), theme.Focus);
+            TextRenderer.DrawText(args.Graphics, Text, Font, new Rectangle(ScaleLogical(48), 0, headerPanel.Width - ScaleLogical(100), headerPanel.Height),
+                theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
+            DrawDivider(args.Graphics, headerPanel.Width, headerPanel.Height - 1);
+        }
+
+        private void DrawNameFrame(object sender, PaintEventArgs args)
+        {
+            var bounds = new Rectangle(1, 1, namePanel.Width - 3, namePanel.Height - 3);
+            args.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var frame = UiTheme.RoundedFrame(bounds, ScaleLogical(5)))
+            using (var edge = new Pen(name.Focused ? theme.Focus : theme.Muted))
+                args.Graphics.DrawPath(edge, frame);
+        }
+
+        private void DrawDivider(Graphics graphics, int width, int y)
+        {
+            using (var border = new Pen(theme.Border))
+                graphics.DrawLine(border, 0, y, width, y);
+        }
+
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-            {
-                components?.Dispose();
-                foreach (Image icon in typeIcons) icon.Dispose();
-            }
             base.Dispose(disposing);
+            if (disposing) dialogFont.Dispose();
+        }
+    }
+
+    internal sealed class AnnotationTypeCard : Button
+    {
+        private UiTheme theme;
+        private bool selected;
+        private string title;
+        private string label;
+        private string description;
+
+        internal UiGlyph Glyph { get; private set; }
+
+        public AnnotationTypeCard()
+        {
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        internal void ApplyAppearance(UiTheme value, UiGlyph glyph, string title, string label, string description)
+        {
+            theme = value;
+            Glyph = glyph;
+            this.title = title;
+            this.label = label;
+            this.description = description;
+            Text = title + "\r\n" + label + "\r\n" + description;
+            AccessibleName = title + " " + label;
+            AccessibleDescription = description;
+        }
+
+        internal void SetSelected(bool value)
+        {
+            selected = value;
+            Invalidate();
+        }
+
+        private int ScaleLogical(int value) => value * DeviceDpi / 96;
+
+        protected override void OnPaint(PaintEventArgs args)
+        {
+            if (theme == null)
+            {
+                base.OnPaint(args);
+                return;
+            }
+            Graphics graphics = args.Graphics;
+            UiTheme.Fill(graphics, theme.Background, ClientRectangle);
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var outline = new Rectangle(1, 1, Width - 3, Height - 3);
+            using (var path = UiTheme.RoundedFrame(outline, ScaleLogical(7)))
+            using (var background = new SolidBrush(selected ? theme.Hover : theme.Input))
+            using (var border = new Pen(selected || (Focused && ShowFocusCues) ? theme.Focus : theme.Muted, ScaleLogical(selected ? 2 : 1)))
+            {
+                graphics.FillPath(background, path);
+                graphics.DrawPath(border, path);
+            }
+
+            int split = ScaleLogical(75);
+            int glyphSize = ScaleLogical(52);
+            UiGlyphs.Draw(graphics, Glyph, new Rectangle(ScaleLogical(16), (Height - glyphSize) / 2, glyphSize, glyphSize), theme.Text);
+            using (var divider = new Pen(theme.Border))
+                graphics.DrawLine(divider, split, ScaleLogical(20), split, Height - ScaleLogical(20));
+            int left = split + ScaleLogical(14);
+            int width = Math.Max(0, Width - left - ScaleLogical(8));
+            using (var titleFont = new Font(Font.FontFamily, Font.Size + 2F, FontStyle.Bold))
+            using (var descriptionFont = new Font(Font.FontFamily, Font.Size * 0.73F))
+            {
+                const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;
+                TextRenderer.DrawText(graphics, title, titleFont, new Rectangle(left, ScaleLogical(14), width, ScaleLogical(24)), theme.Text, flags);
+                TextRenderer.DrawText(graphics, label, Font, new Rectangle(left, ScaleLogical(43), width, ScaleLogical(24)), theme.Text, flags);
+                TextRenderer.DrawText(graphics, description, descriptionFont, new Rectangle(left, ScaleLogical(71), width, ScaleLogical(22)), theme.Text, flags);
+            }
+            if (selected)
+            {
+                int size = ScaleLogical(22);
+                var mark = new Rectangle(Width - size - ScaleLogical(9), ScaleLogical(8), size, size);
+                Color color = theme == UiTheme.GraphiteBlue ? Color.FromArgb(156, 233, 199) : theme.Focus;
+                using (var circle = new Pen(color, ScaleLogical(2))) graphics.DrawEllipse(circle, mark);
+                mark.Inflate(-ScaleLogical(4), -ScaleLogical(4));
+                UiGlyphs.Draw(graphics, UiGlyph.Check, mark, color);
+            }
         }
     }
 }

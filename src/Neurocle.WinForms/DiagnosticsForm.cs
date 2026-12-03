@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Windows.Forms;
 using Neurocle.WinForms.Resources;
 
@@ -9,21 +10,54 @@ namespace Neurocle.WinForms
     {
         // 提供記錄用量查詢及資料夾開啟功能。
         private DiagnosticLog diagnosticLog;
+        private readonly Font dialogFont = new Font("Microsoft JhengHei UI", 14F);
+        private readonly Font usageFont = new Font("Microsoft JhengHei UI", 16F);
 
         /// <summary>
         /// 初始化診斷資訊表單。
         /// </summary>
-        internal DiagnosticsForm()
+        internal DiagnosticsForm() : this(UiTheme.GraphiteBlue) { }
+
+        private DiagnosticsForm(UiTheme theme)
         {
+            Font = dialogFont;
             InitializeComponent();
+            WorkspaceListChrome.ApplyCaption(this, theme, caption, closeCaption);
+            WorkspaceListChrome.ApplyFooter(footer, theme);
+            usage.Font = usageFont;
+            usage.Paint += (sender, args) =>
+            {
+                int dpi = usage.DeviceDpi;
+                int size = 30 * dpi / 96;
+                UiGlyphs.Draw(args.Graphics, UiGlyph.Document, new Rectangle(29 * dpi / 96, (usage.Height - size) / 2, size, size), theme.Text);
+            };
+            closeButton.RestingBorder = theme.Muted;
+            closeButton.CenterContent = true;
+            closeButton.ApplyTheme(theme);
+            openFolder.Glyph = UiGlyph.Folder;
+            openFolder.GlyphSize = 27;
+            openFolder.CenterContent = true;
+            openFolder.Primary = true;
+            if (theme == UiTheme.GraphiteBlue) openFolder.RestingBackground = theme.Focus;
+            openFolder.ApplyTheme(theme);
         }
 
         /// <summary>
         /// 建立並設定此表單使用的診斷記錄器。
         /// </summary>
-        public DiagnosticsForm(DiagnosticLog diagnosticLog) : this()
+        public DiagnosticsForm(DiagnosticLog diagnosticLog) : this(diagnosticLog, UiTheme.GraphiteBlue) { }
+
+        internal DiagnosticsForm(DiagnosticLog diagnosticLog, UiTheme theme) : this(theme)
         {
             this.diagnosticLog = diagnosticLog ?? throw new ArgumentNullException(nameof(diagnosticLog));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (!disposing) return;
+            usageFont.Dispose();
+            dialogFont.Dispose();
         }
 
         /// <summary>

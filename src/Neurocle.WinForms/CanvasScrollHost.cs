@@ -73,6 +73,12 @@ namespace Neurocle.WinForms
                 PointF origin = canvas.ViewState.Origin;
                 Configure(horizontal, canvas.HorizontalScrollMaximum, canvas.ClientSize.Width, -origin.X);
                 Configure(vertical, canvas.VerticalScrollMaximum, canvas.ClientSize.Height, -origin.Y);
+                // 捲軸可能在表格配置途中隱藏，等這輪配置結束再收合該列。
+                if (IsHandleCreated && Visible && !horizontal.Visible)
+                {
+                    int[] heights = layout.GetRowHeights();
+                    if (heights.Length > 1 && heights[1] > 0) BeginInvoke((Action)(() => layout.PerformLayout()));
+                }
             }
             finally { updatingScrollBars = false; }
         }

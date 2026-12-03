@@ -778,6 +778,31 @@ namespace Neurocle.Tests
         }
 
         [TestMethod]
+        public void Exporting_a_set_without_images_preserves_its_type_and_classes()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                using (ProjectStore store = ProjectStore.Create(Path.Combine(directory, "empty.neurocle")))
+                {
+                    AnnotationSet set = store.CreateAnnotationSet("labels", AnnotationSetType.Seg);
+                    store.AddClass(set.Id, "Scratch", "#DE8A13");
+                    string[] classNames = store.GetClasses(set.Id).Select(value => value.Name).ToArray();
+                    string output = Path.Combine(directory, "labels.json");
+                    ImportJobResult result = ExecuteMainFormImport(store, new JsonExportJobRequest(set.Id, output), () => false, value => { });
+
+                    Assert.AreEqual(output, result.OutputPath);
+                    AnnotationJsonImportPreview exported = AnnotationJsonImportPreview.Parse(File.ReadAllText(result.OutputPath));
+                    Assert.AreEqual(AnnotationSetType.Seg, exported.Type);
+                    CollectionAssert.AreEquivalent(classNames, exported.ClassNames.ToArray());
+                    Assert.AreEqual(0, exported.Images.Count);
+                }
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [TestMethod]
         public void Image_zip_export_request_keeps_selected_ids_fixed_and_writes_a_safe_archive()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));

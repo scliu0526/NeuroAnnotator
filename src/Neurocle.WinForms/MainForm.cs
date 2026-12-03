@@ -18,7 +18,8 @@ namespace Neurocle.WinForms
     // 管理專案操作、標註工作流程及主視窗頁面。
     public sealed partial class MainForm : Form
     {
-        private const int ImageBrowserWidth = 500;
+        private const int ImageBrowserWidth = 442;
+        private const int AnnotationBrowserWidth = 420;
         // 提供建立、開啟、儲存與替換專案的生命週期操作。
         private readonly IProjectLifecycle projectLifecycle;
         // 保存主視窗共用的診斷事件記錄器。
@@ -36,7 +37,7 @@ namespace Neurocle.WinForms
         private ImageCanvasControl imageCanvas;
         // 保存標註頁使用的畫布。
         private ImageCanvasControl canvas;
-        private TabControl pages;
+        private WorkspaceTabs pages;
         private TabPage imagesPage;
         private TabPage annotationPage;
         private TabPage datasetPage;
@@ -46,10 +47,13 @@ namespace Neurocle.WinForms
         // 保存資料集指派頁面的操作控制項。
         private DatasetAssignmentControl datasetAssignments;
         // 保存標註頁目前選取的標註集欄位。
-        private ComboBox annotationSets;
+        private WorkspaceComboBox annotationSets;
         // 保存資料集頁面目前選取的標註集欄位。
-        private ComboBox datasetAnnotationSets;
+        private WorkspaceComboBox datasetAnnotationSets;
         private Panel annotationSidebar;
+        private Panel annotationClassHeader;
+        private Label annotationClassCaption;
+        private Label annotationSetCaption;
         // 承載目前標註集的類別控制項。
         private FlowLayoutPanel annotationClasses;
         // 承載標註工具按鈕並管理其版面。
@@ -57,22 +61,25 @@ namespace Neurocle.WinForms
         // 提供工具名稱及快捷鍵提示。
         private ToolTip annotationToolTips;
         // 保留自載入的工具圖示以便視窗結束時釋放。
-        private readonly List<Image> annotationToolIcons = new List<Image>();
+        private readonly Dictionary<UiGlyph, Image> annotationToolIcons = new Dictionary<UiGlyph, Image>();
         private NumericUpDown segStrokeWidth;
-        private TrackBar segStrokeWidthSlider;
-        private TrackBar annotationOpacity;
-        private NumericUpDown annotationOpacityValue;
-        private CheckBox showAnnotations;
-        private Button addClass;
-        private Button obdSelect;
-        private Button obdRectangle;
-        private Button segSelect;
-        private Button segRectangle;
-        private Button segEllipse;
-        private Button segPolygon;
-        private Button segBrush;
-        private Button segLine;
-        private Button segEraser;
+        private WorkspaceTrackBar segStrokeWidthSlider;
+        private WorkspaceTrackBar annotationOpacity;
+        private bool synchronizingZoomSelection;
+        private WorkspaceRatioInput annotationOpacityValue;
+        private Panel annotationOpacityFrame;
+        private Label annotationOpacitySuffix;
+        private ThemeButton showAnnotations;
+        private ThemeButton addClass;
+        private ThemeButton obdSelect;
+        private ThemeButton obdRectangle;
+        private ThemeButton segSelect;
+        private ThemeButton segRectangle;
+        private ThemeButton segEllipse;
+        private ThemeButton segPolygon;
+        private ThemeButton segBrush;
+        private ThemeButton segLine;
+        private ThemeButton segEraser;
         private MenuStrip menu;
         private ToolStripMenuItem helpMenu;
         private ToolStripMenuItem newProjectMenuItem;
@@ -93,27 +100,27 @@ namespace Neurocle.WinForms
         private FlowLayoutPanel imageControls;
         private FlowLayoutPanel annotationHeader;
         private FlowLayoutPanel datasetHeader;
-        private Button newSet;
-        private Button renameSet;
-        private Button deleteSet;
-        private Button importAnnotationButton;
-        private Button fit;
-        private ComboBox zoom;
+        private ThemeButton newSet;
+        private ThemeButton renameSet;
+        private ThemeButton deleteSet;
+        private ThemeButton importAnnotationButton;
+        private ThemeButton fit;
+        private ThemeButton annotationZoomIn;
+        private ThemeButton annotationZoomOut;
+        private WorkspaceComboBox zoom;
         private Button imageFit;
         private Button importImagesButton;
         private Button importFolderButton;
-        private ComboBox imageZoom;
-        private Label annotationZoomText;
-        private Label imageZoomText;
+        private WorkspaceComboBox imageZoom;
         private Button deleteSelectedImagesButton;
         private Button deleteAllImagesButton;
         private TableLayoutPanel segWidths;
         private Label segWidthLabel;
         private Label segOpacityLabel;
         private Label datasetSetLabel;
-        private Button exportJson;
-        private Button exportSelected;
-        private Button exportAll;
+        private ThemeButton exportJson;
+        private ThemeButton exportSelected;
+        private ThemeButton exportAll;
         // 保存目前選取圖片的檔案路徑。
         private string selectedImagePath;
         // 保存目前選取圖片的專案識別碼。
@@ -156,9 +163,9 @@ namespace Neurocle.WinForms
         // 提供圖片刪除確認的可替換判斷函式。
         private Func<string, bool> confirmImageDeletion;
         // 提供文字輸入提示的可替換函式。
-        private Func<string, string> promptText = Prompt;
+        private Func<string, string> promptText = null;
         // 提供刪除拒絕提示的可替換函式。
-        private Action<string> showDeleteWarning = message => MessageBox.Show(message, Strings.DeleteAnnotationSet, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        private Action<string> showDeleteWarning = null;
 
         // 提供測試存取圖片瀏覽控制項。
         internal ImageBrowserControl ImageBrowser { get { return imageBrowser; } }
@@ -183,14 +190,23 @@ namespace Neurocle.WinForms
         }
 
         public MainForm(IProjectLifecycle projectLifecycle, DiagnosticLog diagnosticLog)
+            : this(projectLifecycle, diagnosticLog, null, UiTheme.GraphiteBlue)
+        {
+        }
+
+        internal MainForm(IProjectLifecycle projectLifecycle, DiagnosticLog diagnosticLog, AppearancePreference appearancePreference, UiTheme initialAppearance)
         {
             this.projectLifecycle = projectLifecycle ?? throw new ArgumentNullException(nameof(projectLifecycle));
             this.diagnosticLog = diagnosticLog ?? throw new ArgumentNullException(nameof(diagnosticLog));
+            this.appearancePreference = appearancePreference;
+            appearance = initialAppearance;
             confirmImageDeletion = message => MessageBox.Show(this, message, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
             InitializeComponent();
+            InitializeWorkspaceChrome();
             WindowState = FormWindowState.Maximized;
             activeCanvas = imageCanvas;
             InitializeRuntimeBehavior();
+            InitializeAppearance();
         }
 
         /// <summary>
@@ -259,7 +275,9 @@ namespace Neurocle.WinForms
             DisposeToastMessage();
             importJobQueue?.Dispose();
             importQueueForm?.Dispose();
-            project?.Dispose();
+            IProjectSession closedProject = project;
+            project = null;
+            closedProject?.Dispose();
             ImageDecodeCache.Clear();
         }
 
@@ -356,7 +374,7 @@ namespace Neurocle.WinForms
             }
             if (args.KeyCode == Keys.OemOpenBrackets && pages.SelectedTab == annotationPage)
             {
-                showAnnotations.Checked = !showAnnotations.Checked;
+                SetAnnotationsVisible(!canvas.AnnotationsVisible);
                 args.Handled = true;
                 args.SuppressKeyPress = true;
                 return;
@@ -379,16 +397,18 @@ namespace Neurocle.WinForms
         /// </summary>
         private void InitializeRuntimeBehavior()
         {
-            ConfigureAnnotationToolButton(obdSelect, "選取", "V", "01_cursor.png");
-            ConfigureAnnotationToolButton(obdRectangle, "矩形", "R", "06_square.png");
-            ConfigureAnnotationToolButton(segRectangle, "矩形", "R", "06_square.png");
-            ConfigureAnnotationToolButton(segEllipse, "圓形", "C", "07_circle.png");
-            ConfigureAnnotationToolButton(segPolygon, "畫筆", "P", "04_pencil.png");
-            ConfigureAnnotationToolButton(segBrush, "筆刷", "B", "03_brush.png");
-            ConfigureAnnotationToolButton(segLine, "線形", "L", "05_line.png");
-            ConfigureAnnotationToolButton(segEraser, "橡皮擦", "E", "02_eraser.png");
-            ConfigureAnnotationToolButton(segSelect, "選取", "V", "01_cursor.png");
+            ConfigureAnnotationToolButton(obdSelect, "選取", "V", UiGlyph.Pointer);
+            ConfigureAnnotationToolButton(obdRectangle, "矩形", "R", UiGlyph.RectangleTool);
+            ConfigureAnnotationToolButton(segRectangle, "矩形", "R", UiGlyph.RectangleTool);
+            ConfigureAnnotationToolButton(segEllipse, "圓形", "C", UiGlyph.EllipseTool);
+            ConfigureAnnotationToolButton(segPolygon, "畫筆", "P", UiGlyph.PolygonTool);
+            ConfigureAnnotationToolButton(segBrush, "筆刷", "B", UiGlyph.BrushTool);
+            ConfigureAnnotationToolButton(segLine, "線形", "L", UiGlyph.LineTool);
+            ConfigureAnnotationToolButton(segEraser, "橡皮擦", "E", UiGlyph.EraserTool);
+            ConfigureAnnotationToolButton(segSelect, "選取", "V", UiGlyph.Pointer);
             annotationTools.Controls.Clear();
+            annotationTools.Visible = false;
+            annotationTools.Resize += (sender, args) => ResizeAnnotationTools();
             imageCanvas.ViewChanged += (sender, args) => SynchronizeCanvasView(imageCanvas, canvas);
             canvas.ViewChanged += (sender, args) => SynchronizeCanvasView(canvas, imageCanvas);
             imageCanvas.ImageLoaded += (path, version, success) => ImageCanvasLoaded(path, version, success);
@@ -597,7 +617,7 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">引發事件的快捷鍵選單項目。</param>
         /// <param name="args">選單點擊事件資料。</param>
-        private void ShortcutsMenuItem_Click(object sender, EventArgs args) { using (var dialog = new KeyboardShortcutsForm()) dialog.ShowDialog(this); }
+        private void ShortcutsMenuItem_Click(object sender, EventArgs args) { using (var dialog = new KeyboardShortcutsForm(appearance)) dialog.ShowDialog(this); }
 
         /// <summary>
         /// 處理標註頁標註集選取變更。
@@ -618,7 +638,7 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">引發事件的新增標註集按鈕。</param>
         /// <param name="args">按鈕點擊事件資料。</param>
-        private void NewSet_Click(object sender, EventArgs args) { RunAnnotationCommand(CreateAnnotationSet); }
+        private void NewSet_Click(object sender, EventArgs args) { RunAnnotationCommand(CreateAnnotationSet, changesSelectedSet: false); }
 
         /// <summary>
         /// 執行重新命名所選標註集命令。
@@ -672,9 +692,9 @@ namespace Neurocle.WinForms
         /// <summary>
         /// 切換目前標註集的標註可見狀態。
         /// </summary>
-        /// <param name="sender">狀態已變更的顯示標註核取方塊。</param>
-        /// <param name="args">核取狀態變更事件資料。</param>
-        private void ShowAnnotations_CheckedChanged(object sender, EventArgs args) { SetAnnotationsVisible(showAnnotations.Checked); }
+        /// <param name="sender">使用者點擊的標註顯示按鈕。</param>
+        /// <param name="args">按鈕的點擊事件資料。</param>
+        private void ShowAnnotations_Click(object sender, EventArgs args) { SetAnnotationsVisible(!canvas.AnnotationsVisible); }
 
         /// <summary>
         /// 將目前作用中的畫布調整為符合視窗大小。
@@ -740,16 +760,10 @@ namespace Neurocle.WinForms
                 UpdateZoomText();
             }
             canvas.DiscardUnfinishedShape();
+            ArrangeImageBrowser();
             if (pages.SelectedTab == datasetPage) RefreshDatasetAssignments();
-            imageBrowser.RetestContextMenuEnabled = pages.SelectedTab == annotationPage
-                || pages.SelectedTab == datasetPage
-                || pages.SelectedTab == exportPage;
+            UpdateImageContextMenuAvailability(IsSelectedAnnotationSetLocked());
             if (project != null) RefreshImageBrowser();
-        }
-
-        private void ImageBrowser_Resize(object sender, EventArgs args)
-        {
-            if (imageBrowser.Width != ImageBrowserWidth) imageBrowser.Width = ImageBrowserWidth;
         }
 
         /// <summary>
@@ -758,8 +772,23 @@ namespace Neurocle.WinForms
         /// <param name="selected">符合視窗文字或以百分比表示的縮放值。</param>
         private void SetCanvasZoom(string selected)
         {
+            if (synchronizingZoomSelection || selected == null) return;
             if (selected == Strings.FitToWindow) activeCanvas.FitToWindow();
             else activeCanvas.SetZoomPercent(double.Parse(selected.TrimEnd('%')));
+        }
+
+        private void AnnotationZoomIn_Click(object sender, EventArgs args) { StepAnnotationZoom(true); }
+
+        private void AnnotationZoomOut_Click(object sender, EventArgs args) { StepAnnotationZoom(false); }
+
+        private void StepAnnotationZoom(bool increase)
+        {
+            int current = (int)Math.Round(canvas.Zoom * 100d);
+            IEnumerable<int> levels = zoom.Items.OfType<string>().Where(value => value.EndsWith("%", StringComparison.Ordinal))
+                .Select(value => int.Parse(value.TrimEnd('%')));
+            int next = increase ? levels.Where(level => level > current).DefaultIfEmpty(current).Min()
+                : levels.Where(level => level < current).DefaultIfEmpty(current).Max();
+            if (next != current) canvas.SetZoomPercent(next);
         }
 
         /// <summary>
@@ -767,10 +796,19 @@ namespace Neurocle.WinForms
         /// </summary>
         private void UpdateZoomText()
         {
-            if (IsDisposed || Disposing || annotationZoomText.IsDisposed || imageZoomText.IsDisposed) return;
+            if (IsDisposed || Disposing || zoom.IsDisposed || imageZoom.IsDisposed) return;
             string value = Math.Round(activeCanvas.Zoom * 100d).ToString() + "%";
-            annotationZoomText.Text = value;
-            imageZoomText.Text = value;
+            string preset = activeCanvas.ViewState.IsFitted ? Strings.FitToWindow : value;
+            synchronizingZoomSelection = true;
+            try
+            {
+                foreach (WorkspaceComboBox selector in new[] { zoom, imageZoom })
+                {
+                    selector.SelectedIndex = selector.Items.IndexOf(preset);
+                    selector.UpdateReadout(value);
+                }
+            }
+            finally { synchronizingZoomSelection = false; }
         }
 
         /// <summary>
@@ -984,7 +1022,7 @@ namespace Neurocle.WinForms
         /// <returns>若符合摘要所述條件則為 true，否則為 false。</returns>
         private bool TrySelectAnnotationToolByShortcut(Keys key)
         {
-            if (pages.SelectedTab != annotationPage) return false;
+            if (pages.SelectedTab != annotationPage || IsSelectedAnnotationSetLocked()) return false;
             AnnotationSet selected = SelectedAnnotationSet;
             if (selected == null) return false;
             if (selected.Type == AnnotationSetType.Obd)
@@ -1017,36 +1055,33 @@ namespace Neurocle.WinForms
         /// <param name="button">要更新的按鈕。</param>
         /// <param name="toolName">工具顯示名稱。</param>
         /// <param name="shortcut">工具快捷鍵。</param>
-        /// <param name="iconResource">工具圖示資源名稱。</param>
-        private void ConfigureAnnotationToolButton(Button button, string toolName, string shortcut, string iconResource)
+        /// <param name="glyph">視窗使用的共用圖示。</param>
+        private void ConfigureAnnotationToolButton(ThemeButton button, string toolName, string shortcut, UiGlyph glyph)
         {
+            components.Add(button);
             button.Text = string.Empty;
-            button.Size = new Size(32, 32);
-            button.Margin = new Padding(2);
-            button.Image = LoadAnnotationToolIcon(iconResource);
+            button.AccessibleName = toolName;
+            button.GlyphSize = 35;
+            button.Size = new Size(60, 60);
+            button.Margin = new Padding(5);
+            button.Image = GetAnnotationToolIcon(glyph);
             button.ImageAlign = ContentAlignment.MiddleCenter;
             annotationToolTips.SetToolTip(button, toolName + " " + shortcut);
         }
 
         /// <summary>
-        /// 從內嵌資源載入標註工具圖示。
+        /// 繪製並快取共用的標註工具圖示。
         /// </summary>
-        /// <param name="resourceName">對應嵌入式圖片資源的名稱。</param>
-        /// <returns>載入的圖片資源。</returns>
-        /// <exception cref="InvalidOperationException">目前狀態不允許此操作。</exception>
-        private Image LoadAnnotationToolIcon(string resourceName)
+        /// <param name="glyph">要繪製的工具圖示。</param>
+        /// <returns>可依風格著色的圖片。</returns>
+        private Image GetAnnotationToolIcon(UiGlyph glyph)
         {
-            string manifestName = "Neurocle.WinForms.Label_tool." + resourceName;
-            using (Stream stream = typeof(MainForm).Assembly.GetManifestResourceStream(manifestName))
-            {
-                if (stream == null) throw new InvalidOperationException("Missing embedded annotation tool icon: " + resourceName);
-                using (Image source = Image.FromStream(stream))
-                {
-                    Image icon = new Bitmap(source, new Size(22, 22));
-                    annotationToolIcons.Add(icon);
-                    return icon;
-                }
-            }
+            if (annotationToolIcons.TryGetValue(glyph, out Image existing)) return existing;
+            var icon = new Bitmap(96, 96);
+            using (Graphics graphics = Graphics.FromImage(icon))
+                UiGlyphs.Draw(graphics, glyph, new Rectangle(0, 0, icon.Width, icon.Height), Color.White);
+            annotationToolIcons.Add(glyph, icon);
+            return icon;
         }
 
         /// <summary>
@@ -1161,7 +1196,7 @@ namespace Neurocle.WinForms
         private void ManageMissingImages()
         {
             if (project == null) return;
-            using (var dialog = new MissingImagesForm(project)) dialog.ShowDialog(this);
+            using (var dialog = new MissingImagesForm(project, appearance)) dialog.ShowDialog(this);
             UpdateProjectStatus();
             imageBrowser.LoadImages(project.GetImages(), GetImagesDirectory(project.ProjectPath));
             RefreshAnnotationSets();
@@ -1173,7 +1208,7 @@ namespace Neurocle.WinForms
         /// </summary>
         private void ManageDiagnostics()
         {
-            using (var dialog = new DiagnosticsForm(diagnosticLog)) dialog.ShowDialog(this);
+            using (var dialog = new DiagnosticsForm(diagnosticLog, appearance)) dialog.ShowDialog(this);
         }
 
         /// <summary>
@@ -1182,7 +1217,7 @@ namespace Neurocle.WinForms
         private void CreateAnnotationSet()
         {
             if (project == null) return;
-            using (var dialog = new AnnotationSetCreationDialog())
+            using (var dialog = new AnnotationSetCreationDialog(appearance))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK || !dialog.AnnotationSetType.HasValue || string.IsNullOrWhiteSpace(dialog.AnnotationSetName)) return;
                 CreateAnnotationSet(dialog.AnnotationSetType.Value, dialog.AnnotationSetName.Trim());
@@ -1294,6 +1329,11 @@ namespace Neurocle.WinForms
         {
             imageCanvas.AnnotationsVisible = visible;
             canvas.AnnotationsVisible = visible;
+            showAnnotations.Glyph = visible ? UiGlyph.Eye : UiGlyph.EyeOff;
+            string action = visible ? "隱藏標註" : Strings.ShowAnnotations;
+            showAnnotations.AccessibleName = action;
+            annotationToolTips.SetToolTip(showAnnotations, action + " [");
+            showAnnotations.Invalidate();
         }
 
         /// <summary>
@@ -1305,6 +1345,9 @@ namespace Neurocle.WinForms
             AnnotationSet selected = annotationSets.SelectedItem as AnnotationSet;
             bool selectedSetChanged = displayedAnnotationSetId != (selected == null ? null : selected.Id);
             displayedAnnotationSetId = selected == null ? null : selected.Id;
+            annotationSetCaption.Text = selected == null ? "標註集" : $"標註集（{selected.Type.ToString().ToUpperInvariant()}）：";
+            UpdateAnnotationSetReadout();
+            segWidths.Visible = selected?.Type == AnnotationSetType.Seg;
             canvas.ObdEnabled = project != null && selected != null && selected.Type == AnnotationSetType.Obd && selectedImageId != null;
             canvas.SegEnabled = project != null && selected != null && selected.Type == AnnotationSetType.Seg && selectedImageId != null;
             if (selected == null || selected.Type != AnnotationSetType.Obd) canvas.ObdSelectMode = false;
@@ -1328,6 +1371,8 @@ namespace Neurocle.WinForms
                 annotationTools.Controls.AddRange(requiredTools);
                 annotationTools.ResumeLayout();
             }
+            annotationTools.Visible = requiredTools.Length > 0;
+            ResizeAnnotationTools();
             RefreshAnnotationToolButtons();
             AnnotationClass[] classes = project == null || selected == null ? new AnnotationClass[0] : project.GetClasses(selected.Id).ToArray();
             if (selected == null || selected.Type != AnnotationSetType.Seg || selectedSetChanged || !classes.Any(value => value.Id == selectedSegClassId)) selectedSegClassId = null;
@@ -1346,7 +1391,7 @@ namespace Neurocle.WinForms
             canvas.SegRegions = canvas.SegEnabled ? project.GetSegRegions(selected.Id, selectedImageId) : null;
             if (project == null || selected == null)
             {
-                annotationClasses.Controls.Clear();
+                DisposeAnnotationClassButtons();
                 RefreshImageBrowser();
                 return;
             }
@@ -1358,12 +1403,14 @@ namespace Neurocle.WinForms
             if (!reuseButtons)
             {
                 annotationClasses.SuspendLayout();
-                annotationClasses.Controls.Clear();
+                DisposeAnnotationClassButtons();
+                int dpi = annotationClasses.DeviceDpi;
+                int inset = Math.Max(1, dpi / 96);
                 foreach (AnnotationClass value in classes)
                 {
                     Color classColor = AnnotationColorFormat.ToColor(value.Color);
-                    var button = new ClassLabelButton { Text = value.Name, Tag = value.Id, AutoSize = false, Height = 34, ClassColor = classColor, BackColor = SystemColors.Control, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false };
-                    button.Width = Math.Max(1, annotationClasses.ClientSize.Width - button.Margin.Horizontal);
+                    var button = new ClassLabelButton { Text = value.Name, Tag = value.Id, AutoSize = false, Height = 54 * dpi / 96, ClassColor = classColor, BackColor = SystemColors.Control, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false, Theme = appearance };
+                    button.Margin = new Padding(inset, annotationClasses.Controls.Count == 0 ? 3 * dpi / 96 : 0, inset, 0);
                     button.AutoEllipsis = true;
                     annotationToolTips.SetToolTip(button, value.Name);
                     button.Click += (sender, args) =>
@@ -1383,13 +1430,30 @@ namespace Neurocle.WinForms
                             else RefreshAnnotationClasses();
                         }
                     };
-                    var menu = new ContextMenuStrip();
-                    menu.Items.Add(Strings.RenameAnnotationClass, null, (sender, args) => RunAnnotationCommand(() => RenameAnnotationClass(value)));
-                    menu.Items.Add(Strings.ChangeAnnotationClassColor, null, (sender, args) => RunAnnotationCommand(() => ChangeAnnotationClassColor(value)));
-                    menu.Items.Add(Strings.DeleteAnnotationClass, null, (sender, args) => RunAnnotationCommand(() => DeleteAnnotationClass(value)));
+                    var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = false, AutoSize = false };
+                    menu.Items.Add(Strings.RenameAnnotationClass, null, (sender, args) => RunAnnotationCommand(() => RenameAnnotationClass(value))).Tag = UiGlyph.Edit;
+                    menu.Items.Add(Strings.ChangeAnnotationClassColor, null, (sender, args) => RunAnnotationCommand(() => ChangeAnnotationClassColor(value))).Tag = UiGlyph.Color;
+                    menu.Items.Add(Strings.DeleteAnnotationClass, null, (sender, args) => RunAnnotationCommand(() => DeleteAnnotationClass(value))).Tag = UiGlyph.Delete;
+                    menu.Opening += (sender, args) =>
+                    {
+                        menu.Renderer = new WorkspaceMenuRenderer(appearance);
+                        menu.Font = button.Font;
+                        int width = 232 * menu.DeviceDpi / 96;
+                        int height = 36 * menu.DeviceDpi / 96;
+                        int inset = 3 * menu.DeviceDpi / 96;
+                        menu.Padding = new Padding(inset);
+                        menu.Size = new Size(width + 2 * inset, 3 * height + 2 * inset);
+                        foreach (ToolStripItem item in menu.Items)
+                        {
+                            item.AutoSize = false;
+                            item.Size = new Size(width, height);
+                        }
+                    };
+                    button.Disposed += (sender, args) => menu.Dispose();
                     button.ContextMenuStrip = menu;
                     annotationClasses.Controls.Add(button);
                 }
+                ResizeAnnotationClassButtons();
                 annotationClasses.ResumeLayout();
                 existingButtons = annotationClasses.Controls.OfType<ClassLabelButton>().ToArray();
             }
@@ -1409,6 +1473,11 @@ namespace Neurocle.WinForms
             RefreshImageBrowser();
         }
 
+        private void DisposeAnnotationClassButtons()
+        {
+            foreach (ClassLabelButton button in annotationClasses.Controls.OfType<ClassLabelButton>().ToArray()) button.Dispose();
+        }
+
         private void AssignClaClassToSelectedImages(AnnotationSet selected, AnnotationClass value)
         {
             if (project == null || selected == null || value == null) return;
@@ -1416,28 +1485,27 @@ namespace Neurocle.WinForms
             if (imageIds.Length == 0 && selectedImageId != null) imageIds = new[] { selectedImageId };
             if (imageIds.Length == 0) return;
 
-            Dictionary<string, string> displayNames = imageBrowser.Rows.ToDictionary(row => row.Image.Id, row => row.Image.OriginalFileName, StringComparer.Ordinal);
-            var failures = new List<string>();
-            int succeededCount = 0;
-            foreach (string imageId in imageIds)
+            if (imageIds.Length == 1)
             {
-                try
+                RunAnnotationCommand(() =>
                 {
-                    project.SetClaClass(selected.Id, imageId, value.Id);
-                    succeededCount++;
-                }
-                catch (System.Exception exception)
-                {
-                    string fileName;
-                    string reason = string.IsNullOrWhiteSpace(exception.Message) ? Strings.ProjectOperationFailed : exception.Message;
-                    failures.Add((displayNames.TryGetValue(imageId, out fileName) ? fileName : imageId) + ": " + reason);
-                }
+                    project.SetClaClass(selected.Id, imageIds[0], value.Id);
+                    RefreshAnnotationClasses();
+                });
+                return;
             }
 
-            RefreshAnnotationClasses();
-            if (failures.Count > 0)
+            bool hadFailure = false;
+            foreach (string imageId in imageIds)
             {
-                using (var dialog = new ClaBatchResultDialog(succeededCount, failures)) dialog.ShowDialog(this);
+                try { project.SetClaClass(selected.Id, imageId, value.Id); }
+                catch (Exception) { hadFailure = true; }
+            }
+            RefreshAnnotationClasses();
+            if (hadFailure)
+            {
+                try { diagnosticLog.Write(DiagnosticEvent.OperationFailed); }
+                catch (DiagnosticLogException exception) { System.Diagnostics.Trace.TraceWarning("CLA batch diagnostic write failed: {0}", exception.Failure); }
             }
         }
 
@@ -1468,14 +1536,12 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="button">要更新的按鈕。</param>
         /// <param name="active">是否為目前作用中項目。</param>
-        private static void SetAnnotationToolButtonState(Button button, bool active)
+        private void SetAnnotationToolButtonState(ThemeButton button, bool active)
         {
-            button.FlatStyle = FlatStyle.Flat;
-            button.UseVisualStyleBackColor = false;
-            button.BackColor = active ? SystemColors.GradientActiveCaption : SystemColors.Control;
-            button.ForeColor = SystemColors.ControlText;
-            button.FlatAppearance.BorderSize = active ? 2 : 1;
-            button.FlatAppearance.BorderColor = active ? SystemColors.Highlight : SystemColors.ControlDark;
+            button.Primary = active;
+            button.RestingBackground = active ? appearance.AnnotationToolSelection : (Color?)null;
+            button.RestingForeground = active ? appearance.Text : (Color?)null;
+            button.Invalidate();
         }
 
         /// <summary>
@@ -1497,7 +1563,7 @@ namespace Neurocle.WinForms
                 string[] classNames = (summary == null ? new string[0] : summary.ClassIds).Where(classes.ContainsKey).Select(classId => classes[classId]).ToArray();
                 rows.Add(new DatasetRow(image, assignment, classNames, summary == null ? 0 : summary.AnnotationCount));
             }
-            datasetAssignments.LoadRows(rows, selected.Type != AnnotationSetType.Cla);
+            datasetAssignments.LoadRows(rows, selected.Type != AnnotationSetType.Cla, classes.Values, selected.Id);
         }
 
         /// <summary>
@@ -1510,6 +1576,7 @@ namespace Neurocle.WinForms
             if (selected == null)
             {
                 imageBrowser.LoadImages(project.GetImages(), GetImagesDirectory(project.ProjectPath));
+                UpdateImageCommands();
                 return;
             }
             var classes = project.GetClasses(selected.Id).ToDictionary(value => value.Id, value => value.Name, StringComparer.Ordinal);
@@ -1530,7 +1597,8 @@ namespace Neurocle.WinForms
                 return new ImageListRow(image, classNames, summary == null ? 0 : summary.AnnotationCount, showClass, showCount,
                     assignment.Status, assignment.Retest, showDataset, showDataset);
             });
-            imageBrowser.LoadRows(rows, GetImagesDirectory(project.ProjectPath));
+            imageBrowser.LoadRows(rows, GetImagesDirectory(project.ProjectPath), showEmptyWorkflowColumns: pages.SelectedTab == exportPage);
+            UpdateImageCommands();
         }
 
         /// <summary>
@@ -1543,6 +1611,15 @@ namespace Neurocle.WinForms
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null || imageIds.Count == 0) return;
             project.SetDatasetAssignments(selected.Id, imageIds, status);
+            RefreshDatasetViews();
+        }
+
+        /// <summary>
+        /// 同步圖片摘要與資料集分配的清單。
+        /// </summary>
+        private void RefreshDatasetViews()
+        {
+            RefreshImageBrowser();
             RefreshDatasetAssignments();
         }
 
@@ -1556,7 +1633,7 @@ namespace Neurocle.WinForms
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null || imageIds.Count == 0) return;
             project.SetRetest(selected.Id, imageIds, retest);
-            RefreshDatasetAssignments();
+            RefreshDatasetViews();
         }
 
         private void ConfirmAndClearRetest(IReadOnlyList<string> imageIds)
@@ -1612,7 +1689,7 @@ namespace Neurocle.WinForms
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null) return;
             DatasetSplitPlan plan = project.AutoSplitDataset(selected.Id, trainPercent, imageIds);
-            RefreshDatasetAssignments();
+            RefreshDatasetViews();
             if (plan.Warnings.Count > 0) MessageBox.Show(Strings.DatasetSplitCannotMeet, Strings.DatasetSplitWarning, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
@@ -1624,7 +1701,7 @@ namespace Neurocle.WinForms
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || importJobQueue == null || selected == null) return;
             AnnotationClass[] existingClasses = project.GetClasses(selected.Id).ToArray();
-            using (var options = new AnnotationJsonImportDialog(selected.Type, filePath => InspectAnnotationJson(filePath, selected.Type, existingClasses)))
+            using (var options = new AnnotationJsonImportDialog(selected.Type, filePath => InspectAnnotationJson(filePath, selected.Type, existingClasses), appearance))
             {
                 if (options.ShowDialog(this) != DialogResult.OK) return;
                 if (MessageBox.Show(this, Strings.ImportAnnotationIrreversiblePrompt, Strings.ImportAnnotationJson, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
@@ -1742,6 +1819,7 @@ namespace Neurocle.WinForms
         /// <returns>代表非同步操作的工作。</returns>
         private async Task CreateSegPathAsync(SegRegionType type, IReadOnlyList<SegPoint> points, int width)
         {
+            if (IsDisposed || Disposing) return;
             AnnotationSet selected = SelectedAnnotationSet;
             IProjectSession session = project;
             string imageId = selectedImageId;
@@ -1798,6 +1876,7 @@ namespace Neurocle.WinForms
         /// <returns>代表非同步操作的工作。</returns>
         private async Task RunSegOperationAsync(IProjectSession session, string annotationSetId, string imageId, Action command)
         {
+            if (IsSelectedAnnotationSetLocked()) return;
             Exception failure = null;
             annotationOperationInProgress = true;
             UpdateProjectMenuAvailability();
@@ -1805,28 +1884,31 @@ namespace Neurocle.WinForms
             try
             {
                 await Task.Run(command);
+                if (!IsDisposed && !Disposing && ReferenceEquals(project, session) &&
+                    SelectedAnnotationSet?.Id == annotationSetId && selectedImageId == imageId)
+                    RefreshAnnotationClasses();
             }
             catch (Exception exception) { failure = exception; }
             finally
             {
-                UseWaitCursor = false;
                 annotationOperationInProgress = false;
-                UpdateProjectMenuAvailability();
+                if (!IsDisposed && !Disposing)
+                {
+                    UseWaitCursor = false;
+                    UpdateProjectMenuAvailability();
+                }
             }
+            if (IsDisposed || Disposing || !ReferenceEquals(project, session)) return;
             if (failure is SegGeometryPrototype.BridgeNetworkException)
                 ShowSegBridgeNetworkFailure();
             else if (failure is ArgumentException || failure is InvalidOperationException)
                 MessageBox.Show(this, Strings.AnnotationValidationFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             else if (failure != null)
                 MessageBox.Show(this, Strings.ProjectOperationFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-            else if (ReferenceEquals(project, session) && SelectedAnnotationSet?.Id == annotationSetId && selectedImageId == imageId)
-            {
-                RefreshAnnotationClasses();
-            }
             ImageSelectedEventArgs pending = pendingImageSelection;
             pendingImageSelection = null;
             if (failure != null) imageBrowser.SelectImage(imageId);
-            else if (ReferenceEquals(project, session) && pending != null)
+            else if (pending != null)
             {
                 imageBrowser.SelectImage(pending.Image.Id);
                 if (selectedImageId != pending.Image.Id) ApplyImageSelection(pending);
@@ -2017,7 +2099,7 @@ namespace Neurocle.WinForms
         {
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null) return;
-            string name = promptText(Strings.AnnotationSetNamePrompt);
+            string name = PromptForAnnotationName(Strings.RenameAnnotationSet, Strings.AnnotationSetNamePrompt);
             if (name == null) return;
             project.RenameAnnotationSet(selected.Id, name);
             RefreshAnnotationSets();
@@ -2030,11 +2112,13 @@ namespace Neurocle.WinForms
         {
             AnnotationSet selected = SelectedAnnotationSet;
             if (project == null || selected == null) return;
-            string name = promptText(Strings.DeleteAnnotationSetPrompt);
+            string name = PromptForAnnotationName(Strings.DeleteAnnotationSet, Strings.DeleteAnnotationSetPrompt, true);
             if (name == null) return;
             if (!project.DeleteAnnotationSet(selected.Id, name))
             {
-                showDeleteWarning(string.Format(Strings.DeleteAnnotationSetMismatch, selected.Name));
+                string warning = string.Format(Strings.DeleteAnnotationSetMismatch, selected.Name);
+                if (showDeleteWarning != null) showDeleteWarning(warning);
+                else MessageBox.Show(this, warning, Strings.DeleteAnnotationSet, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             RefreshAnnotationSets();
@@ -2064,7 +2148,7 @@ namespace Neurocle.WinForms
         /// <param name="value">要套用或檢查的值。</param>
         private void RenameAnnotationClass(AnnotationClass value)
         {
-            string name = promptText(Strings.AnnotationClassNamePrompt);
+            string name = PromptForAnnotationName(Strings.RenameAnnotationClass, Strings.AnnotationClassNamePrompt);
             if (name == null) return;
             project.RenameClass(value.Id, name);
             RefreshAnnotationClasses();
@@ -2115,8 +2199,10 @@ namespace Neurocle.WinForms
         /// 執行標註命令並處理失敗與畫面更新。
         /// </summary>
         /// <param name="command">要執行的專案或標註命令。</param>
-        private void RunAnnotationCommand(Action command)
+        /// <param name="changesSelectedSet">命令是否修改目前選取的標註集。</param>
+        private void RunAnnotationCommand(Action command, bool changesSelectedSet = true)
         {
+            if (changesSelectedSet && IsSelectedAnnotationSetLocked()) return;
             try { command(); }
             catch (SegGeometryPrototype.BridgeNetworkException) { ShowSegBridgeNetworkFailure(); }
             catch (ArgumentException) { MessageBox.Show(this, Strings.AnnotationValidationFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
@@ -2137,16 +2223,12 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="prompt">要顯示的提示文字。</param>
         /// <returns>轉換或取得的文字結果。</returns>
-        private static string Prompt(string prompt)
+        private string PromptForAnnotationName(string title, string prompt, bool deleting = false)
         {
-            using (var dialog = new Form { Text = prompt, Width = 320, Height = 125, StartPosition = FormStartPosition.CenterParent })
-            using (var input = new TextBox { Dock = DockStyle.Top })
-            using (var ok = new Button { Text = Strings.Ok, Dock = DockStyle.Bottom, DialogResult = DialogResult.OK })
+            if (promptText != null) return promptText(prompt);
+            using (var dialog = new AnnotationNameDialog(appearance, title, prompt, deleting))
             {
-                dialog.Controls.Add(input);
-                dialog.Controls.Add(ok);
-                dialog.AcceptButton = ok;
-                return dialog.ShowDialog() == DialogResult.OK ? input.Text : null;
+                return dialog.ShowDialog(this) == DialogResult.OK ? dialog.EnteredName : null;
             }
         }
         /// <summary>
@@ -2155,7 +2237,7 @@ namespace Neurocle.WinForms
         private void ManageBackups()
         {
             if (project == null) return;
-            using (var dialog = new BackupManagementForm(project))
+            using (var dialog = new BackupManagementForm(project, appearance))
             {
                 if (dialog.ShowDialog(this) == DialogResult.OK && dialog.RestoredProject != null) ReplaceProject(dialog.RestoredProject);
             }
@@ -2445,6 +2527,8 @@ namespace Neurocle.WinForms
         {
             bool projectChangeAllowed = !importInProgress && !annotationOperationInProgress;
             bool annotationSetLocked = IsSelectedAnnotationSetLocked();
+            canvas.SetAnnotationEditingLocked(annotationSetLocked);
+            UpdateImageContextMenuAvailability(annotationSetLocked);
             projectMenu.Enabled = true;
             newProjectMenuItem.Enabled = projectChangeAllowed;
             openProjectMenuItem.Enabled = projectChangeAllowed;
@@ -2454,21 +2538,24 @@ namespace Neurocle.WinForms
             missingImagesMenuItem.Enabled = projectChangeAllowed;
             importQueueMenuItem.Enabled = project != null;
             importAnnotationButton.Enabled = project != null && SelectedAnnotationSet != null && !importInProgress && !annotationSetLocked;
-            deleteSelectedImagesButton.Enabled = !importInProgress;
-            deleteAllImagesButton.Enabled = !importInProgress;
-            exportSelected.Enabled = !importInProgress;
-            exportAll.Enabled = !importInProgress;
+            UpdateImageCommands();
             datasetAssignments.Enabled = !annotationSetLocked;
             annotationTools.Enabled = !annotationSetLocked;
             annotationClasses.Enabled = !annotationSetLocked;
             newSet.Enabled = projectChangeAllowed;
-            renameSet.Enabled = projectChangeAllowed;
-            deleteSet.Enabled = projectChangeAllowed;
-            addClass.Enabled = projectChangeAllowed;
+            renameSet.Enabled = projectChangeAllowed && !annotationSetLocked;
+            deleteSet.Enabled = projectChangeAllowed && !annotationSetLocked;
+            addClass.Enabled = projectChangeAllowed && !annotationSetLocked;
             foreach (Button classButton in annotationClasses.Controls.OfType<Button>())
             {
                 if (classButton.ContextMenuStrip != null) classButton.ContextMenuStrip.Enabled = projectChangeAllowed;
             }
+        }
+
+        private void UpdateImageContextMenuAvailability(bool annotationSetLocked)
+        {
+            imageBrowser.RetestContextMenuEnabled = !annotationSetLocked &&
+                (pages.SelectedTab == annotationPage || pages.SelectedTab == exportPage);
         }
 
         private bool IsSelectedAnnotationSetLocked()
@@ -2488,6 +2575,7 @@ namespace Neurocle.WinForms
             if (importQueueForm == null || importQueueForm.IsDisposed)
             {
                 importQueueForm = new ImportQueueForm();
+                importQueueForm.ApplyAppearance(appearance);
                 importQueueForm.CancelRequested += id => importJobQueue?.Cancel(id);
                 importQueueForm.ClearCompletedRequested += () => importJobQueue?.ClearCompleted();
                 importQueueForm.ViewImportedImagesRequested += ViewImportedImages;
@@ -2548,12 +2636,13 @@ namespace Neurocle.WinForms
         private void ReplaceProject(IProjectSession replacement)
         {
             IProjectSession previous = project;
+            pendingImageSelection = null;
             project = replacement;
             previous?.Dispose();
             ImageDecodeCache.Clear();
             InitializeImageImportQueue(replacement);
             ResetAnnotationOpacity();
-            showAnnotations.Checked = true;
+            SetAnnotationsVisible(true);
             canvas.DiscardUnfinishedShape();
             UpdateProjectStatus();
             imageBrowser.LoadImages(project.GetImages(), GetImagesDirectory(project.ProjectPath));

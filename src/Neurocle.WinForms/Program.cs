@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Windows.Forms;
 using Neurocle.Infrastructure.Persistence;
 
@@ -35,7 +36,29 @@ namespace Neurocle.WinForms
             {
                 MessageBox.Show(DiagnosticLogMessages.GetFailureMessage(exception), Resources.Strings.ApplicationTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-            System.Windows.Forms.Application.Run(new MainForm(new ProjectLifecycle(), diagnosticLog));
+            var preference = new AppearancePreference(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+            UiTheme theme;
+            try
+            {
+                theme = preference.Load();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                MessageBox.Show("無法讀取外觀偏好，本次將使用石墨藍。請確認 Windows 使用者設定目錄可存取。",
+                    Resources.Strings.ApplicationTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                theme = UiTheme.GraphiteBlue;
+            }
+
+            if (theme == null)
+            {
+                using (var dialog = new AppearanceDialog(null, preference))
+                {
+                    if (dialog.ShowDialog() != DialogResult.OK) return;
+                    theme = dialog.Selection;
+                }
+            }
+
+            System.Windows.Forms.Application.Run(new MainForm(new ProjectLifecycle(), diagnosticLog, preference, theme));
         }
     }
 }

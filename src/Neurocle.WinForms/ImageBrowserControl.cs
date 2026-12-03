@@ -27,6 +27,48 @@ namespace Neurocle.WinForms
         // 避免重新整理清單時觸發使用者選取通知。
         private bool refreshing;
         private IReadOnlyList<string> contextImageIds = new string[0];
+        private UiTheme appearance;
+        private readonly ImageList rowSpacing = new ImageList { ImageSize = new Size(1, 44) };
+        private readonly ImageList exportRowSpacing = new ImageList { ImageSize = new Size(1, 42) };
+        private readonly Label searchHint = new Label { Text = Strings.ImageSearchPlaceholder + "…", AutoSize = true, TabStop = false };
+        private readonly Font imageListFont;
+        private readonly Font detailListFont;
+        private readonly Font listMetricsFont;
+        private readonly Font exportMetricsFont;
+        private readonly Font clearMenuFont;
+        private bool showWorkflowSequence;
+        private bool showExportEmptyState;
+        private bool sizingColumns;
+        private readonly Panel exportEmptyState = new Panel { Name = "exportEmptyState", AccessibleName = "專案尚無圖片", TabStop = false, Visible = false };
+
+        internal bool ShowWorkflowSequence
+        {
+            set
+            {
+                if (showWorkflowSequence == value) return;
+                showWorkflowSequence = value;
+                searchBar.Height = (value ? 71 : 74) * DeviceDpi / 96;
+                ImageList spacing = value ? exportRowSpacing : rowSpacing;
+                spacing.ImageSize = new Size(1, Math.Min(256, (value ? 42 : 44) * DeviceDpi / 96));
+                if (list.OwnerDraw)
+                {
+                    list.SmallImageList = spacing;
+                    list.Font = value ? exportMetricsFont : listMetricsFont;
+                }
+                LayoutSearch();
+                SizeBrowserColumns();
+                LayoutExportEmptyState();
+            }
+        }
+
+        internal bool ShowExportEmptyState
+        {
+            set
+            {
+                showExportEmptyState = value;
+                LayoutExportEmptyState();
+            }
+        }
         private readonly ContextMenuStrip imageMenu = new ContextMenuStrip();
         private readonly ToolStripMenuItem clearRetestItem = new ToolStripMenuItem(Strings.DatasetClearRetest);
         private readonly ToolStripMenuItem clearClassItem = new ToolStripMenuItem(Strings.DatasetClearClass);
@@ -34,6 +76,7 @@ namespace Neurocle.WinForms
 
         // 通知主視窗目前清單所選圖片及其受管理檔案路徑。
         public event EventHandler<ImageSelectedEventArgs> ImageSelected;
+        internal event EventHandler SelectionChanged;
         public event Action<IReadOnlyList<string>> ClearRetestRequested;
         public event Action<IReadOnlyList<string>> ClearClassRequested;
         // 通知主視窗要求清除所選圖片的資料集狀態。
@@ -47,6 +90,7 @@ namespace Neurocle.WinForms
 
         // 取得目前選取圖片的識別碼。
         public IReadOnlyList<string> SelectedImageIds { get { return list.SelectedIndices.Cast<int>().Select(index => visible[index].Image.Id).ToArray(); } }
+        internal int SelectedImageCount { get { return list.SelectedIndices.Count; } }
         // 取得尚未篩選與排序的圖片列。
         internal IReadOnlyList<ImageListRow> Rows { get { return source; } }
 
@@ -100,6 +144,38 @@ namespace Neurocle.WinForms
         public ImageBrowserControl()
         {
             InitializeComponent();
+            imageListFont = new Font("Microsoft JhengHei UI", 13.5F);
+            detailListFont = new Font(imageListFont.FontFamily, 12F);
+            listMetricsFont = new Font(imageListFont.FontFamily, 25F);
+            exportMetricsFont = new Font(imageListFont.FontFamily, 24F);
+            clearMenuFont = new Font(imageListFont.FontFamily, 15F);
+            search.Font = searchHint.Font = detailListFont;
+            searchBar.Layout += (sender, args) => LayoutSearch();
+            searchBar.Paint += DrawSearch;
+            searchBar.MouseDown += (sender, args) => search.Focus();
+            searchBar.Controls.Add(searchHint);
+            searchHint.BringToFront();
+            searchHint.MouseDown += (sender, args) => search.Focus();
+            search.GotFocus += (sender, args) => UpdateSearchHint();
+            search.LostFocus += (sender, args) => UpdateSearchHint();
+            search.TextChanged += (sender, args) => UpdateSearchHint();
+            list.ClientSizeChanged += (sender, args) => { SizeBrowserColumns(); LayoutExportEmptyState(); };
+            list.LocationChanged += (sender, args) => LayoutExportEmptyState();
+            Controls.Add(exportEmptyState);
+            exportEmptyState.BringToFront();
+            exportEmptyState.Paint += DrawExportEmptyState;
+            LayoutSearch();
+            Disposed += (sender, args) =>
+            {
+                rowSpacing.Dispose();
+                exportRowSpacing.Dispose();
+                imageListFont.Dispose();
+                detailListFont.Dispose();
+                listMetricsFont.Dispose();
+                exportMetricsFont.Dispose();
+                imageMenu.Dispose();
+                clearMenuFont.Dispose();
+            };
             imageMenu.Items.Add(clearRetestItem);
             imageMenu.Items.Add(clearClassItem);
             imageMenu.Items.Add(clearSetItem);
@@ -111,7 +187,7 @@ namespace Neurocle.WinForms
 
         private void ImageMenu_Opening(object sender, System.ComponentModel.CancelEventArgs args)
         {
-            Point location = list.PointToClient(Cursor.Position);
+            Point location = list.ContextMenuPoint ?? list.PointToClient(Cursor.Position);
             ListViewItem item = list.HitTest(location).Item;
             if (item == null || !item.Selected)
             {
@@ -142,7 +218,12 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="sender">選取項目已變更的圖片清單。</param>
         /// <param name="args">選取項目變更事件資料。</param>
-        private void List_SelectedIndexChanged(object sender, EventArgs args) { ShowSelectionAsync(); }
+        private void List_SelectedIndexChanged(object sender, EventArgs args)
+        {
+            if (refreshing) return;
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+            ShowSelectionAsync();
+        }
 
         /// <summary>
         /// 依點擊欄位切換圖片清單的排序欄位與方向。
@@ -175,15 +256,16 @@ namespace Neurocle.WinForms
         /// </summary>
         /// <param name="rows">要載入或篩選的資料列。</param>
         /// <param name="managedImagesDirectory">圖片實際檔案所在的受管理目錄。</param>
-        public void LoadRows(IEnumerable<ImageListRow> rows, string managedImagesDirectory)
+        /// <param name="showEmptyWorkflowColumns">匯出頁有標註集時保留資料欄位。</param>
+        public void LoadRows(IEnumerable<ImageListRow> rows, string managedImagesDirectory, bool showEmptyWorkflowColumns = false)
         {
             source.Clear();
             if (rows != null) source.AddRange(rows);
             imagesDirectory = managedImagesDirectory;
-            bool showClass = source.Any(row => row.ShowClass);
+            bool showClass = showEmptyWorkflowColumns || source.Any(row => row.ShowClass);
             bool showAnnotationCount = source.Any(row => row.ShowAnnotationCount);
-            bool showDataset = source.Any(row => row.ShowDataset);
-            bool showRetest = source.Any(row => row.ShowRetest);
+            bool showDataset = showEmptyWorkflowColumns || source.Any(row => row.ShowDataset);
+            bool showRetest = showEmptyWorkflowColumns || source.Any(row => row.ShowRetest);
             if ((!showClass && column == ImageListSortColumn.Classes) || (!showAnnotationCount && column == ImageListSortColumn.AnnotationCount)
                 || (!showDataset && column == ImageListSortColumn.Dataset) || (!showRetest && column == ImageListSortColumn.Retest))
             {
@@ -197,6 +279,7 @@ namespace Neurocle.WinForms
             if (showAnnotationCount) list.Columns.Add(annotationCountColumn);
             if (showDataset) list.Columns.Add(datasetColumn);
             if (showRetest) list.Columns.Add(retestColumn);
+            SizeBrowserColumns();
             refreshing = true;
             try { RefreshList(); }
             finally { refreshing = false; }
@@ -229,6 +312,196 @@ namespace Neurocle.WinForms
             foreach (int selectedIndex in visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index))
                 list.SelectedIndices.Add(selectedIndex);
             list.Invalidate();
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        internal void ApplyAppearance(UiTheme theme)
+        {
+            appearance = theme;
+            Padding = new Padding(1);
+            theme.ColorSurface(this, theme.Border);
+            theme.ColorSurface(searchBar, theme.Panel);
+            theme.ColorSurface(list, theme.Input);
+            theme.ColorSurface(exportEmptyState, theme.Input);
+            exportEmptyState.Invalidate();
+            theme.ColorSurface(search, theme.Input);
+            theme.ColorSurface(searchHint, theme.Input);
+            searchHint.ForeColor = theme.Muted;
+            WorkspaceMenuRenderer.ApplyClearCommands(imageMenu, clearRetestItem, clearClassItem, clearSetItem, theme, clearMenuFont, DeviceDpi);
+            if (!list.OwnerDraw)
+            {
+                list.DrawColumnHeader += DrawImageHeader;
+                list.DrawSubItem += DrawImageCell;
+                list.GotFocus += (sender, args) => list.Invalidate();
+                list.LostFocus += (sender, args) => list.Invalidate();
+                list.SmallImageList = rowSpacing;
+                list.Font = listMetricsFont;
+                list.OwnerDraw = true;
+            }
+            SizeBrowserColumns();
+            searchBar.Invalidate();
+            list.Invalidate();
+        }
+
+        private void SizeBrowserColumns()
+        {
+            if (sizingColumns) return;
+            sizingColumns = true;
+            try { ResizeBrowserColumns(); }
+            finally { sizingColumns = false; }
+        }
+
+        private void ResizeBrowserColumns()
+        {
+            bool imageOnly = list.Columns.Count == 2;
+            int available = Math.Max(1, list.ClientSize.Width);
+            SetColumnWidth(sequenceColumn, (imageOnly ? 92 : showWorkflowSequence ? 42 : 0) * DeviceDpi / 96);
+            if (imageOnly)
+            {
+                SetColumnWidth(fileNameColumn, Math.Max(126, available - sequenceColumn.Width));
+                return;
+            }
+            int details = Math.Max(344, available);
+            SetColumnWidth(classColumn, details * (showWorkflowSequence ? 11 : 12) / 100);
+            SetColumnWidth(annotationCountColumn, details * (showWorkflowSequence ? 14 : 13) / 100);
+            SetColumnWidth(datasetColumn, details * (showWorkflowSequence ? 15 : 16) / 100);
+            SetColumnWidth(retestColumn, details * (showWorkflowSequence ? 17 : 19) / 100);
+            int remaining = details;
+            foreach (ColumnHeader column in list.Columns)
+                if (column != fileNameColumn) remaining -= column.Width;
+            SetColumnWidth(fileNameColumn, remaining);
+        }
+
+        private void LayoutExportEmptyState()
+        {
+            exportEmptyState.Visible = showWorkflowSequence && showExportEmptyState;
+            if (!showWorkflowSequence || !showExportEmptyState) return;
+            int headingHeight = 47 * DeviceDpi / 96;
+            exportEmptyState.SetBounds(list.Left, list.Top + headingHeight, list.ClientSize.Width, Math.Max(0, list.ClientSize.Height - headingHeight));
+        }
+
+        private void DrawExportEmptyState(object sender, PaintEventArgs e)
+        {
+            if (appearance == null) return;
+            int size = 26 * DeviceDpi / 96;
+            int middle = exportEmptyState.Height / 2;
+            var icon = new Rectangle((exportEmptyState.Width - size) / 2, middle - size - 7, size, size);
+            UiGlyphs.Draw(e.Graphics, UiGlyph.Images, icon, appearance.Muted);
+            TextRenderer.DrawText(e.Graphics, exportEmptyState.AccessibleName, imageListFont, new Rectangle(0, middle, exportEmptyState.Width, size),
+                appearance.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        private static void SetColumnWidth(ColumnHeader column, int width)
+        {
+            if (column.Width != width) column.Width = width;
+        }
+
+        private void LayoutSearch()
+        {
+            int scale = DeviceDpi;
+            search.Location = new Point((showWorkflowSequence ? 57 : 60) * scale / 96,
+                (searchBar.Height - search.PreferredHeight) / 2 + (showWorkflowSequence ? 0 : 4) * scale / 96);
+            search.Width = Math.Max(1, searchBar.Width - search.Left - 22 * scale / 96);
+            searchHint.Location = search.Location;
+        }
+
+        private void UpdateSearchHint()
+        {
+            searchHint.Visible = !search.Focused && string.IsNullOrEmpty(search.Text);
+            searchBar.Invalidate();
+        }
+
+        private void DrawSearch(object sender, PaintEventArgs args)
+        {
+            if (appearance == null) return;
+            int inset = 11 * DeviceDpi / 96;
+            int height = 45 * DeviceDpi / 96;
+            var bounds = new Rectangle(inset, (searchBar.Height - height) / 2 + (showWorkflowSequence ? 0 : 4) * DeviceDpi / 96, searchBar.Width - 2 * inset, height);
+            if (bounds.Width <= 2) return;
+            using (var frame = UiTheme.RoundedFrame(bounds, 6 * DeviceDpi / 96))
+            using (var fill = new SolidBrush(appearance.Input))
+            using (var pen = new Pen(search.Focused ? appearance.Focus : appearance.Border))
+            {
+                args.Graphics.FillPath(fill, frame);
+                args.Graphics.DrawPath(pen, frame);
+            }
+            int icon = 24 * DeviceDpi / 96;
+            UiGlyphs.Draw(args.Graphics, UiGlyph.Search, new Rectangle(bounds.Left + inset, bounds.Top + (bounds.Height - icon) / 2, icon, icon), appearance.Text);
+        }
+
+        private void DrawImageHeader(object sender, DrawListViewColumnHeaderEventArgs args)
+        {
+            UiTheme.Fill(args.Graphics, appearance.ListHeader, args.Bounds);
+            string label = args.Header == annotationCountColumn ? "標註數" : args.Header == retestColumn && !showWorkflowSequence ? "再測" : args.Header.Text;
+            Rectangle text = args.Bounds;
+            if ((args.Header == sequenceColumn && !showWorkflowSequence) || args.Header == fileNameColumn)
+            {
+                int inset = 10 * DeviceDpi / 96;
+                text.X += inset;
+                text.Width -= inset;
+            }
+            DrawImageListText(args.Graphics, label, text, appearance.Text);
+        }
+
+        private void DrawImageCell(object sender, DrawListViewSubItemEventArgs args)
+        {
+            if (args.Bounds.Width <= 0) return;
+            bool selected = list.SelectedIndices.Contains(args.ItemIndex);
+            Color text = selected ? appearance.SelectionText : appearance.Text;
+            Color background = selected ? appearance.Selection : appearance.Input;
+            bool roundedSelection = selected;
+            UiTheme.Fill(args.Graphics, roundedSelection ? appearance.Input : background, args.Bounds);
+            if (roundedSelection)
+            {
+                var row = new Rectangle(0, args.Bounds.Top, list.ClientSize.Width - 1, args.Bounds.Height - 1);
+                var saved = args.Graphics.Save();
+                args.Graphics.SetClip(args.Bounds, System.Drawing.Drawing2D.CombineMode.Intersect);
+                args.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var frame = UiTheme.RoundedFrame(row, 6 * DeviceDpi / 96))
+                using (var fill = new SolidBrush(background))
+                using (var border = new Pen(appearance.Focus))
+                {
+                    args.Graphics.FillPath(fill, frame);
+                    args.Graphics.DrawPath(border, frame);
+                }
+                args.Graphics.Restore(saved);
+            }
+            else using (var border = new Pen(appearance.Border))
+                args.Graphics.DrawLine(border, args.Bounds.Left, args.Bounds.Bottom - 1, args.Bounds.Right, args.Bounds.Bottom - 1);
+            Rectangle bounds = args.Bounds;
+            if (args.ColumnIndex == 0)
+            {
+                int inset = (showWorkflowSequence ? 12 : 22) * DeviceDpi / 96;
+                bounds.X += inset;
+                bounds.Width -= inset;
+            }
+            else if (args.ColumnIndex == 1)
+            {
+                int icon = (showWorkflowSequence ? 22 : 24) * DeviceDpi / 96;
+                int padding = (showWorkflowSequence ? 7 : list.Columns.Count == 2 ? 12 : 11) * DeviceDpi / 96;
+                UiGlyphs.Draw(args.Graphics, UiGlyph.Images, new Rectangle(bounds.Left + padding, bounds.Top + (bounds.Height - icon) / 2, icon, icon), text);
+                bounds.X += icon + 2 * padding;
+                bounds.Width = Math.Max(0, bounds.Width - icon - 2 * padding);
+            }
+            string display = args.SubItem.Text;
+            if (args.ColumnIndex < list.Columns.Count)
+            {
+                ColumnHeader column = list.Columns[args.ColumnIndex];
+                if (column == datasetColumn && display == Strings.DatasetTrain) display = "Train";
+                else if (column == datasetColumn && display == Strings.DatasetTest) display = "Test";
+            }
+            DrawImageListText(args.Graphics, display, bounds, text);
+            if (list.Focused && list.FocusedItem?.Index == args.ItemIndex)
+                ControlPaint.DrawFocusRectangle(args.Graphics, args.Bounds, text, background);
+        }
+
+        private void DrawImageListText(Graphics graphics, string text, Rectangle bounds, Color color)
+        {
+            int inset = (list.Columns.Count == 2 ? 4 : 2) * DeviceDpi / 96;
+            bounds.Inflate(-inset, 0);
+            if (bounds.Width <= 0) return;
+            TextRenderer.DrawText(graphics, text, list.Columns.Count == 2 ? imageListFont : detailListFont, bounds, color,
+                TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
         }
 
         /// <summary>
@@ -289,9 +562,19 @@ namespace Neurocle.WinForms
     internal class SelectionPreservingListView : ListView
     {
         private const int RightButtonDownMessage = 0x0204;
+        private const int ContextMenuMessage = 0x007B;
+        internal Point? ContextMenuPoint { get; private set; }
 
         protected override void WndProc(ref Message message)
         {
+            if (message.Msg == ContextMenuMessage && message.LParam != new IntPtr(-1))
+            {
+                long coordinates = message.LParam.ToInt64();
+                ContextMenuPoint = PointToClient(new Point((short)coordinates, (short)(coordinates >> 16)));
+                try { base.WndProc(ref message); }
+                finally { ContextMenuPoint = null; }
+                return;
+            }
             if (message.Msg == RightButtonDownMessage)
             {
                 long coordinates = message.LParam.ToInt64();

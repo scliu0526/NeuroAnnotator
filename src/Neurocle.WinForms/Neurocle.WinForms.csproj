@@ -51,6 +51,26 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="UiTheme.cs" />
+    <Compile Include="WorkspaceTabs.cs" />
+    <Compile Include="DatasetAssignmentControl.Appearance.cs">
+      <DependentUpon>DatasetAssignmentControl.cs</DependentUpon>
+    </Compile>
+    <Compile Include="WorkspaceComboBox.cs" />
+    <Compile Include="WorkspaceTrackBar.cs" />
+    <Compile Include="WorkspaceMenuRenderer.cs" />
+    <Compile Include="WorkspaceCaption.cs" />
+    <Compile Include="WorkspaceRecordList.cs" />
+    <Compile Include="AnnotationNameDialog.cs" />
+    <Compile Include="MainForm.Chrome.cs" />
+    <Compile Include="MainForm.ExportLayout.cs" />
+    <Compile Include="UiGlyphs.cs" />
+    <Compile Include="ThemeButton.cs" />
+    <Compile Include="AppearanceDialog.cs" />
+    <Compile Include="AppearancePreference.cs" />
+    <Compile Include="MainForm.Appearance.cs">
+      <DependentUpon>MainForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="SingleInstanceGuard.cs" />
     <Compile Include="WinFormsAssembly.cs" />
     <Compile Include="DiagnosticLog.cs" />
@@ -122,7 +142,6 @@
     <Compile Include="ImageBrowserControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="ClaBatchResultDialog.cs" />
     <Compile Include="ImageBrowserControl.Designer.cs">
       <DependentUpon>ImageBrowserControl.cs</DependentUpon>
     </Compile>
@@ -142,27 +161,6 @@
     <Compile Include="ImageCanvasControl.cs">
       <SubType>Component</SubType>
     </Compile>
-    <EmbeddedResource Include="..\..\icon\Label_tool\01_cursor.png">
-      <LogicalName>Neurocle.WinForms.Label_tool.01_cursor.png</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\..\icon\Label_tool\02_eraser.png">
-      <LogicalName>Neurocle.WinForms.Label_tool.02_eraser.png</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\..\icon\Label_tool\03_brush.png">
-      <LogicalName>Neurocle.WinForms.Label_tool.03_brush.png</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\..\icon\Label_tool\04_pencil.png">
-      <LogicalName>Neurocle.WinForms.Label_tool.04_pencil.png</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\..\icon\Label_tool\05_line.png">
-      <LogicalName>Neurocle.WinForms.Label_tool.05_line.png</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\..\icon\Label_tool\06_square.png">
-      <LogicalName>Neurocle.WinForms.Label_tool.06_square.png</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\..\icon\Label_tool\07_circle.png">
-      <LogicalName>Neurocle.WinForms.Label_tool.07_circle.png</LogicalName>
-    </EmbeddedResource>
     <EmbeddedResource Include="..\..\icon\model_type\CLA.png">
       <LogicalName>Neurocle.WinForms.model_type.CLA.png</LogicalName>
     </EmbeddedResource>
