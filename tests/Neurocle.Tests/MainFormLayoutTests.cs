@@ -287,11 +287,15 @@ namespace Neurocle.Tests
                     System.Windows.Forms.Application.DoEvents();
 
                     var sidebar = Field<FlowLayoutPanel>(form, "annotationClasses");
+                    Control first = sidebar.Controls[0];
+                    Assert.AreEqual(54 * sidebar.DeviceDpi / 96, first.Height);
+                    Assert.AreEqual(first.Bottom, sidebar.Controls[1].Top, "Adjacent class rows should share the same divider without a gap.");
                     var last = sidebar.Controls.OfType<ClassLabelButton>().Last();
                     Assert.IsTrue(sidebar.VerticalScroll.Visible);
                     sidebar.ScrollControlIntoView(last);
                     System.Windows.Forms.Application.DoEvents();
-                    Assert.IsTrue(sidebar.ClientRectangle.Contains(last.Bounds));
+                    Assert.IsTrue(sidebar.ClientRectangle.Contains(last.Bounds),
+                        $"Client {sidebar.ClientRectangle}, last row {last.Bounds}, scroll offset {sidebar.AutoScrollPosition}.");
                     last.PerformClick();
                     Assert.AreEqual(last.Tag, Field<string>(form, "selectedObdClassId"));
                 }

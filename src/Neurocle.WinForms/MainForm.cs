@@ -1404,10 +1404,13 @@ namespace Neurocle.WinForms
             {
                 annotationClasses.SuspendLayout();
                 DisposeAnnotationClassButtons();
+                int dpi = annotationClasses.DeviceDpi;
+                int inset = Math.Max(1, dpi / 96);
                 foreach (AnnotationClass value in classes)
                 {
                     Color classColor = AnnotationColorFormat.ToColor(value.Color);
-                    var button = new ClassLabelButton { Text = value.Name, Tag = value.Id, AutoSize = false, Height = 48, ClassColor = classColor, BackColor = SystemColors.Control, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false, Theme = appearance };
+                    var button = new ClassLabelButton { Text = value.Name, Tag = value.Id, AutoSize = false, Height = 54 * dpi / 96, ClassColor = classColor, BackColor = SystemColors.Control, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false, Theme = appearance };
+                    button.Margin = new Padding(inset, annotationClasses.Controls.Count == 0 ? 3 * dpi / 96 : 0, inset, 0);
                     button.AutoEllipsis = true;
                     annotationToolTips.SetToolTip(button, value.Name);
                     button.Click += (sender, args) =>
