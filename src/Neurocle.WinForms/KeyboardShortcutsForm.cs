@@ -29,6 +29,7 @@ namespace Neurocle.WinForms
             Font = dialogFont;
             InitializeComponent();
             WorkspaceListChrome.ApplyCaption(this, theme, caption, closeCaption);
+            theme.ColorSurface(caption, theme.Panel);
             WorkspaceListChrome.ApplyFrame(listFrame, theme);
             theme.ColorSurface(shortcutsList, theme.Background);
             shortcutsList.Font = metricsFont;
@@ -40,31 +41,31 @@ namespace Neurocle.WinForms
             scrollBar = new ShortcutScrollBar(shortcutsList, theme);
             listFrame.Controls.Add(scrollBar);
             scrollBar.BringToFront();
-            Add("Ctrl+Z", "復原", "目前標註集；文字輸入時由文字欄位處理", "目前標註集");
-            Add("Ctrl+Shift+Z", "重做", "目前標註集；文字輸入時由文字欄位處理", "目前標註集");
-            Add("Ctrl+Y", "重做", "目前標註集；文字輸入時由文字欄位處理", "目前標註集");
-            Add("Ctrl+C", "複製選取的標註", "標註頁的 OBD／SEG 選取模式；文字輸入時保留文字複製", "OBD／SEG 選取模式");
-            Add("Ctrl+V", "貼上標註到已選圖片", "標註頁；複製快照須屬於目前 OBD／SEG 標註集；套用到目前選取的一張或多張圖片；文字輸入時保留文字貼上", "標註頁");
-            Add("Ctrl+A", "全選標註", "標註頁的 OBD／SEG 標註集；不限制目前工具；文字輸入時不觸發", "OBD／SEG 標註集");
-            Add("F", "適合視窗", "圖片頁與標註頁；文字輸入時不觸發，並取消未完成手勢", "圖片頁與標註頁");
-            Add("[", "顯示／隱藏標註", "標註頁；文字輸入時不觸發", "標註頁");
-            Add("Z", "減少筆刷寬度 1", "SEG 標註頁；所有 SEG 工具；範圍 1–100；文字輸入時不觸發", "SEG 標註頁");
-            Add("X", "增加筆刷寬度 1", "SEG 標註頁；所有 SEG 工具；範圍 1–100；文字輸入時不觸發", "SEG 標註頁");
-            Add("↑／↓", "切換上一張／下一張圖片", "圖片頁與標註頁；文字輸入時不觸發");
-            Add("↑／↓／←／→", "移動選取的標註", "標註頁的 OBD／SEG 已選取標註時；放開方向鍵後提交移動");
-            Add("Delete", "刪除選取的標註", "標註畫布取得焦點且有已選取的 OBD／SEG 標註時可用；不限制目前工具");
+            Add("Ctrl+Z", "復原", "目前標註集");
+            Add("Ctrl+Shift+Z", "重做", "目前標註集");
+            Add("Ctrl+Y", "重做", "目前標註集");
+            Add("Ctrl+C", "複製選取的標註", "OBD／SEG 選取模式");
+            Add("Ctrl+V", "貼上標註到已選圖片", "OBD／SEG 標註頁");
+            Add("Ctrl+A", "全選標註", "OBD／SEG 標註集");
+            Add("F", "適合視窗", "圖片頁與標註頁");
+            Add("[", "顯示／隱藏標註", "標註頁");
+            Add("Z", "減少筆刷寬度 1", "SEG 標註頁");
+            Add("X", "增加筆刷寬度 1", "SEG 標註頁");
+            Add("↑／↓", "切換上一張／下一張圖片", "圖片頁與標註頁");
+            Add("↑／↓／←／→", "移動選取的標註", "OBD／SEG 標註頁");
+            Add("Delete", "刪除選取的標註", "OBD／SEG 標註畫布");
             Add("Esc", "取消未完成的標註", "標註畫布");
-            Add("V", "切換選取工具", "OBD／SEG 標註頁，文字輸入時不觸發");
-            Add("R", "切換矩形工具", "OBD／SEG 標註頁，文字輸入時不觸發");
-            Add("P", "切換畫筆工具", "SEG 標註頁，文字輸入時不觸發");
-            Add("C", "切換橢圓工具", "SEG 標註頁，文字輸入時不觸發");
-            Add("B", "切換筆刷工具", "SEG 標註頁，文字輸入時不觸發");
-            Add("L", "切換線段工具", "SEG 標註頁，文字輸入時不觸發");
-            Add("E", "切換橡皮擦工具", "SEG 標註頁，文字輸入時不觸發");
-            Add("Ctrl + 繪製", "扣除標註區域", "SEG 標註頁的畫筆、矩形、橢圓、筆刷、線段工具");
-            Add("滑鼠右鍵拖曳", "平移畫布", "圖片頁與標註頁；位置受圖片邊界限制");
-            Add("Space+滑鼠左鍵拖曳", "平移畫布", "圖片頁與標註頁；位置受圖片邊界限制");
-            Add("Ctrl+滑鼠滾輪", "縮放畫布", "圖片頁與標註頁；以滑鼠位置為縮放中心");
+            Add("V", "切換選取工具", "OBD／SEG 標註頁");
+            Add("R", "切換矩形工具", "OBD／SEG 標註頁");
+            Add("P", "切換畫筆工具", "SEG 標註頁");
+            Add("C", "切換橢圓工具", "SEG 標註頁");
+            Add("B", "切換筆刷工具", "SEG 標註頁");
+            Add("L", "切換線段工具", "SEG 標註頁");
+            Add("E", "切換橡皮擦工具", "SEG 標註頁");
+            Add("Ctrl + 繪製", "扣除標註區域", "SEG 畫筆／矩形／橢圓／筆刷／線段工具");
+            Add("滑鼠右鍵拖曳", "平移畫布", "圖片頁與標註頁");
+            Add("Space+滑鼠左鍵拖曳", "平移畫布", "圖片頁與標註頁");
+            Add("Ctrl+滑鼠滾輪", "縮放畫布", "圖片頁與標註頁");
             Add("Shift+滑鼠滾輪", "水平平移畫布", "圖片頁與標註頁");
             Add("滑鼠滾輪", "垂直平移畫布", "圖片頁與標註頁");
         }
@@ -123,8 +124,7 @@ namespace Neurocle.WinForms
             }
             if (args.ColumnIndex != 0)
             {
-                string text = args.ColumnIndex == 2 ? args.Item.Tag as string ?? args.SubItem.Text : args.SubItem.Text;
-                DrawText(args.Graphics, text, cell, foreground);
+                DrawText(args.Graphics, args.SubItem.Text, cell, foreground);
                 return;
             }
 
@@ -183,13 +183,12 @@ namespace Neurocle.WinForms
         /// <param name="key">要處理的按鍵。</param>
         /// <param name="action">要執行的操作。</param>
         /// <param name="scope">快捷鍵適用範圍。</param>
-        private void Add(string key, string action, string scope, string shortScope = null)
+        private void Add(string key, string action, string scope)
         {
             var row = new ListViewItem(key);
             row.SubItems.Add(action);
             row.SubItems.Add(scope);
             row.ToolTipText = key + "  " + action + Environment.NewLine + scope;
-            row.Tag = shortScope;
             Shortcuts.Items.Add(row);
         }
     }

@@ -2471,7 +2471,7 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
-        public void Help_menu_lists_shortcuts_with_their_scope_and_text_focus_conditions()
+        public void Help_menu_lists_shortcuts_with_their_scope_only()
         {
             using (var form = new MainForm(new ProjectLifecycle()))
             using (var shortcuts = new KeyboardShortcutsForm())
@@ -2479,15 +2479,12 @@ namespace Neurocle.Tests
                 ToolStripMenuItem help = form.MainMenuStrip.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "說明");
                 Assert.IsTrue(help.DropDownItems.OfType<ToolStripMenuItem>().Any(item => item.Text == "快捷鍵"));
                 Assert.AreEqual(3, shortcuts.Shortcuts.Columns.Count);
+                Assert.AreEqual("適用範圍", shortcuts.Shortcuts.Columns[2].Text);
+                Assert.AreEqual(UiTheme.GraphiteBlue.Panel.ToArgb(), Field<Panel>(shortcuts, "caption").BackColor.ToArgb());
                 string[] rows = shortcuts.Shortcuts.Items.Cast<ListViewItem>().Select(item => item.Text).ToArray();
                 CollectionAssert.IsSubsetOf(new[] { "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Y", "Ctrl+C", "Ctrl+V", "Ctrl+A", "F", "[", "Z", "X", "↑／↓", "Delete", "Esc" }, rows);
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Ctrl+C").SubItems[2].Text, "文字輸入時");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Ctrl+V").SubItems[2].Text, "多張圖片");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Ctrl+V").SubItems[2].Text, "複製快照須屬於目前");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Ctrl+A").SubItems[2].Text, "不限制目前工具");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Delete").SubItems[2].Text, "不限制目前工具");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Delete").SubItems[2].Text, "取得焦點");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "F").SubItems[2].Text, "文字輸入時不觸發");
+                Assert.IsFalse(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Select(item => item.SubItems[2].Text)
+                    .Any(text => text.Contains("文字輸入") || text.Contains("條件") || text.Contains("取得焦點")));
                 Assert.IsTrue(rows.Contains("滑鼠右鍵拖曳"));
                 Assert.IsTrue(rows.Contains("Ctrl+滑鼠滾輪"));
 
