@@ -189,6 +189,24 @@ namespace Neurocle.Tests
         }
 
         [TestMethod]
+        [DataRow(1F)]
+        [DataRow(1.5F)]
+        [DataRow(2F)]
+        public void Appearance_dialog_keeps_all_style_cards_usable_at_supported_scales(float scale)
+        {
+            using (var dialog = new AppearanceDialog(UiTheme.GraphiteBlue))
+            {
+                dialog.ClientSize = new Size((int)(920 * scale), (int)(517 * scale));
+                Invoke(dialog, "SizeDialogContent");
+                RadioButton[] cards = Descendants<RadioButton>(dialog).ToArray();
+                Assert.AreEqual(3, cards.Length);
+                Assert.IsTrue(cards.All(card => card.Width > 0 && card.Height > 0));
+                Assert.IsTrue(cards.All(card => card.Right <= dialog.ClientSize.Width));
+                Assert.IsTrue(cards.All(card => card.Bottom <= dialog.ClientSize.Height));
+            }
+        }
+
+        [TestMethod]
         public void Appearance_preference_uses_the_profile_directory_and_ignores_unknown_keys()
         {
             Assert.ThrowsException<IOException>(() => new AppearancePreference(string.Empty).Load());
