@@ -11,11 +11,14 @@ namespace Neurocle.WinForms
         private Label exportSetCaption;
         private Label exportSelectionCaption;
         private Panel exportArchiveGroup;
+        private Panel exportRoiGroup;
         private Panel exportJsonGroup;
         private Label exportArchiveHeading;
         private Label exportJsonHeading;
+        private Label exportRoiHeading;
         private Label exportJsonHint;
         private FlowLayoutPanel exportArchiveActions;
+        private FlowLayoutPanel exportRoiActions;
         private ThemeButton exportRoiSelected;
         private ThemeButton exportRoiAll;
 
@@ -63,12 +66,23 @@ namespace Neurocle.WinForms
             exportRoiAll = new ThemeButton { Name = "exportRoiAll", Text = "匯出全部 ROI" };
             exportRoiSelected.Click += ExportRoiSelected_Click;
             exportRoiAll.Click += ExportRoiAll_Click;
-            exportArchiveActions.Controls.AddRange(new Control[] { exportSelected, exportAll, exportRoiSelected, exportRoiAll });
+            exportArchiveActions.Controls.AddRange(new Control[] { exportSelected, exportAll });
+            exportRoiActions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 71,
+                WrapContents = true,
+                Padding = Padding.Empty,
+                Margin = Padding.Empty
+            };
+            exportRoiActions.Controls.AddRange(new Control[] { exportRoiSelected, exportRoiAll });
             exportArchiveGroup = CreateExportGroup("圖片 ZIP", "exportArchiveGroup", 177, captionFont, out exportArchiveHeading, exportSelectionCaption, exportArchiveActions);
+            exportRoiGroup = CreateExportGroup("分類 ROI ZIP", "exportRoiGroup", 177, captionFont, out exportRoiHeading, exportRoiActions);
             exportJsonGroup = CreateExportGroup("標註 JSON", "exportJsonGroup", 139, captionFont, out exportJsonHeading, exportJson, exportJsonHint);
             exportWorkspace.Controls.AddRange(new Control[]
             {
-                exportJsonGroup, new Panel { Dock = DockStyle.Top, Height = 22 }, exportArchiveGroup,
+                exportJsonGroup, new Panel { Dock = DockStyle.Top, Height = 22 }, exportRoiGroup,
+                new Panel { Dock = DockStyle.Top, Height = 22 }, exportArchiveGroup,
                 new Panel { Dock = DockStyle.Top, Height = 25 }, exportSetCaption
             });
             exportPage.Controls.Add(exportWorkspace);
@@ -149,19 +163,22 @@ namespace Neurocle.WinForms
             exportJsonHint.Bounds = new Rectangle(inset, 46 * scale / 96, Math.Max(1, width - inset * 2), 31 * scale / 96);
             exportJson.Location = new Point(inset, (showHint ? 86 : 53) * scale / 96);
             exportArchiveActions.Height = (wrap ? 142 : 71) * scale / 96;
+            exportRoiActions.Height = exportArchiveActions.Height;
             exportArchiveGroup.Height = (wrap ? 239 : 177) * scale / 96;
+            exportRoiGroup.Height = exportArchiveGroup.Height;
             exportJsonGroup.Height = (showHint ? 172 : 139) * scale / 96;
         }
 
         private void ApplyExportWorkspaceAppearance(UiTheme theme)
         {
-            foreach (Control panel in new Control[] { exportPage, exportWorkspace, exportSetCaption, exportArchiveGroup, exportJsonGroup })
+            foreach (Control panel in new Control[] { exportPage, exportWorkspace, exportSetCaption, exportArchiveGroup, exportRoiGroup, exportJsonGroup })
             {
                 theme.ColorSurface(panel, theme.Background);
                 panel.Invalidate();
             }
             foreach (ThemeButton command in new[] { exportSelected, exportAll, exportJson }) command.ApplyTheme(theme);
             theme.ColorSurface(exportArchiveHeading, theme.Panel);
+            theme.ColorSurface(exportRoiHeading, theme.Panel);
             theme.ColorSurface(exportJsonHeading, theme.Panel);
             theme.ColorSurface(exportJsonHint, theme.Background);
             exportJsonHint.ForeColor = theme.Muted;

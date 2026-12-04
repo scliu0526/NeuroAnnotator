@@ -31,6 +31,7 @@ namespace Neurocle.WinForms
         private int layoutDpi;
         private int listColumnsWidth;
         private bool sizingListColumns;
+        private bool userSizedColumns;
 
         private void InitializeWorkspaceAppearance()
         {
@@ -62,7 +63,11 @@ namespace Neurocle.WinForms
             list.LostFocus += (sender, args) => list.Invalidate();
             list.ClientSizeChanged += (sender, args) => { SizeListColumns(); PositionEmptyResults(); };
             list.LocationChanged += (sender, args) => PositionEmptyResults();
-            list.ColumnWidthChanged += (sender, args) => listColumnsWidth = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
+            list.ColumnWidthChanged += (sender, args) =>
+            {
+                listColumnsWidth = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
+                if (!sizingListColumns) userSizedColumns = true;
+            };
             listPanel.Paint += DrawSurfaceEdge;
             actions.Paint += DrawSurfaceEdge;
             emptyResults = new Label { Name = "emptyResults", Text = "沒有符合篩選條件的圖片", Height = 40, TextAlign = ContentAlignment.MiddleCenter, Visible = false };
@@ -375,6 +380,8 @@ namespace Neurocle.WinForms
         {
             int width = Math.Max(650 * DeviceDpi / 96, list.ClientSize.Width);
             if (sizingListColumns || (!force && listColumnsWidth == width)) return;
+            if (!force && userSizedColumns) return;
+            if (force) userSizedColumns = false;
             sizingListColumns = true;
             try
             {

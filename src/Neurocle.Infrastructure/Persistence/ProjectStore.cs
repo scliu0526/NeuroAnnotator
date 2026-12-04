@@ -335,15 +335,14 @@ namespace Neurocle.Infrastructure.Persistence
             string extension = Path.GetExtension(requestedPath);
             if (!String.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase)) requestedPath += ".zip";
             string output = CreateUniqueExportPath(requestedPath);
+            string temporaryOutput = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
             ISet<string> selected = imageIds == null ? null : new HashSet<string>(imageIds, StringComparer.Ordinal);
             ProjectImage[] images = GetImages().Where(image => selected == null || selected.Contains(image.Id)).Where(image => !image.IsMissing).ToArray();
-            bool created = false;
             try
             {
-                using (var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var file = new FileStream(temporaryOutput, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 using (var archive = new ZipArchive(file, ZipArchiveMode.Create))
                 {
-                    created = true;
                     foreach (ProjectImage image in images)
                     {
                         ZipArchiveEntry entry = archive.CreateEntry(image.ManagedFileName, CompressionLevel.Optimal);
@@ -351,11 +350,13 @@ namespace Neurocle.Infrastructure.Persistence
                         using (Stream destination = entry.Open()) input.CopyTo(destination);
                     }
                 }
+                File.Move(temporaryOutput, output);
                 return output;
             }
             catch
             {
-                if (created && File.Exists(output)) File.Delete(output);
+                if (File.Exists(temporaryOutput)) File.Delete(temporaryOutput);
+                if (File.Exists(output)) File.Delete(output);
                 throw;
             }
         }
@@ -376,17 +377,18 @@ namespace Neurocle.Infrastructure.Persistence
             Dictionary<string, string> classFolders = CreateRoiClassFolders(GetClasses(annotationSetId), out folderWarnings);
             var failures = new List<string>();
             int successCount = 0;
-            bool created = false;
+            string temporaryOutput = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                using (var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var file = new FileStream(temporaryOutput, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 using (var archive = new ZipArchive(file, ZipArchiveMode.Create))
                 {
-                    created = true;
                     foreach (ProjectImage image in GetImages().Where(value => selected == null || selected.Contains(value.Id)).Where(value => !value.IsMissing))
                     {
                         foreach (RoiExportItem annotation in GetRoiExportItems(set.Type, annotationSetId, image.Id))
                         {
+                            MemoryStream buffer = null;
+                            string entryPath = null;
                             try
                             {
                                 string folder;
@@ -394,30 +396,38 @@ namespace Neurocle.Infrastructure.Persistence
                                 Rectangle bounds = Rectangle.Intersect(annotation.Bounds, new Rectangle(0, 0, image.Width, image.Height));
                                 if (bounds.Width <= 0 || bounds.Height <= 0) throw new InvalidDataException("外接矩形超出圖片範圍。");
                                 using (var source = new Bitmap(Path.Combine(ImagesDirectory, image.ManagedFileName)))
-                                using (var crop = new Bitmap(bounds.Width, bounds.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+                                using (var crop = new Bitmap(bounds.Width, bounds.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
                                 using (Graphics graphics = Graphics.FromImage(crop))
-                                using (var buffer = new MemoryStream())
                                 {
-                                    graphics.DrawImage(source, new Rectangle(-bounds.X, -bounds.Y, source.Width, source.Height));
+                                    graphics.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                                    graphics.DrawImageUnscaled(source, -bounds.X, -bounds.Y);
+                                    buffer = new MemoryStream();
                                     crop.Save(buffer, System.Drawing.Imaging.ImageFormat.Png);
-                                    ZipArchiveEntry entry = archive.CreateEntry(Path.Combine(folder, Path.GetFileNameWithoutExtension(image.ManagedFileName) + "_" + annotation.Id + ".png").Replace('\\', '/'), CompressionLevel.Optimal);
-                                    using (Stream destination = entry.Open()) destination.Write(buffer.GetBuffer(), 0, (int)buffer.Length);
                                 }
-                                successCount++;
+                                entryPath = Path.Combine(folder, Path.GetFileNameWithoutExtension(image.ManagedFileName) + "_" + annotation.Id + ".png").Replace('\\', '/');
                             }
                             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is ArgumentException || exception is ExternalException || exception is InvalidDataException)
                             {
                                 failures.Add(image.OriginalFileName + " / " + annotation.Id + ": " + exception.Message);
+                                continue;
                             }
+                            using (buffer)
+                            {
+                                ZipArchiveEntry entry = archive.CreateEntry(entryPath, CompressionLevel.Optimal);
+                                using (Stream destination = entry.Open()) buffer.WriteTo(destination);
+                            }
+                            successCount++;
                         }
                     }
                 }
                 if (successCount == 0) throw new InvalidOperationException("沒有成功產生任何 ROI。");
+                File.Move(temporaryOutput, output);
                 return new RoiExportResult(output, successCount, failures, folderWarnings);
             }
             catch
             {
-                if (created && File.Exists(output)) File.Delete(output);
+                if (File.Exists(temporaryOutput)) File.Delete(temporaryOutput);
+                if (File.Exists(output)) File.Delete(output);
                 throw;
             }
         }
@@ -431,7 +441,11 @@ namespace Neurocle.Infrastructure.Persistence
             {
                 string name = new string(value.Name.Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character).ToArray()).Trim().TrimEnd('.', ' ');
                 if (String.IsNullOrEmpty(name)) name = "class";
-                if (IsReservedWindowsName(name)) name += "_";
+                if (IsReservedWindowsName(name))
+                {
+                    int dot = name.IndexOf('.');
+                    name = dot < 0 ? name + "_" : name.Insert(dot, "_");
+                }
                 string candidate = name;
                 for (int index = 2; !used.Add(candidate); index++) candidate = name + " (" + index + ")";
                 if (!String.Equals(candidate, value.Name, StringComparison.Ordinal)) warnings.Add("類別「" + value.Name + "」輸出資料夾改為「" + candidate + "」。");

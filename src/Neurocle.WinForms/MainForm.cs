@@ -2621,7 +2621,8 @@ namespace Neurocle.WinForms
             if (selected == null || importJobQueue == null) return false;
             return importJobQueue.Jobs.Any(job => (job.Status == ImportJobStatus.Waiting || job.Status == ImportJobStatus.Running)
                 && ((job.Request as AnnotationJsonImportJobRequest)?.TargetAnnotationSetId == selected.Id
-                    || (job.Request as JsonExportJobRequest)?.AnnotationSetId == selected.Id));
+                    || (job.Request as JsonExportJobRequest)?.AnnotationSetId == selected.Id
+                    || (job.Request as RoiZipExportJobRequest)?.AnnotationSetId == selected.Id));
         }
 
         /// <summary>

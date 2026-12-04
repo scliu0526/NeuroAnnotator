@@ -1715,7 +1715,7 @@ namespace Neurocle.WinForms
             }
             PointF previousSegCursor = segCursor;
             bool hadToolCursor = hasToolCursor;
-            Rectangle oldCursorBounds = hadToolCursor ? GetToolCursorBounds(toolCursor) : Rectangle.Empty;
+            Rectangle oldCursorBounds = hadToolCursor ? GetToolCursorInvalidationBounds() : Rectangle.Empty;
             RefreshToolCursor();
             ApplyToolCursor();
             if (SegEnabled && image != null) segCursor = ClampPoint(viewport.ScreenToImage(args.Location));
@@ -1818,7 +1818,7 @@ namespace Neurocle.WinForms
             }
             else if (hadToolCursor || hasToolCursor)
             {
-                Rectangle cursorBounds = hasToolCursor ? GetToolCursorBounds(toolCursor) : Rectangle.Empty;
+                Rectangle cursorBounds = hasToolCursor ? GetToolCursorInvalidationBounds() : Rectangle.Empty;
                 Invalidate(hadToolCursor && hasToolCursor ? Rectangle.Union(oldCursorBounds, cursorBounds) : hadToolCursor ? oldCursorBounds : cursorBounds);
             }
             base.OnMouseMove(args);
@@ -1870,7 +1870,7 @@ namespace Neurocle.WinForms
         {
             Rectangle bounds = previewBounds;
             if (!oldCursorBounds.IsEmpty) bounds = Rectangle.Union(bounds, oldCursorBounds);
-            if (hasToolCursor) bounds = Rectangle.Union(bounds, GetToolCursorBounds(toolCursor));
+            if (hasToolCursor) bounds = Rectangle.Union(bounds, GetToolCursorInvalidationBounds());
             bounds.Intersect(ClientRectangle);
             if (!bounds.IsEmpty) Invalidate(bounds);
         }
@@ -1882,11 +1882,15 @@ namespace Neurocle.WinForms
         /// <returns>計算後的整數矩形範圍。</returns>
         private Rectangle GetToolCursorBounds(PointF center)
         {
-            if (ShouldDrawAlignmentGuides()) return ClientRectangle;
             float radius = SegEnabled && (SegTool == SegToolKind.Brush || SegTool == SegToolKind.Line || SegTool == SegToolKind.Eraser)
                 ? (float)(SegStrokeWidth * viewport.Zoom / 2d + 14f)
                 : SegEnabled && SegTool == SegToolKind.Polygon ? 42f : 20f;
             return Rectangle.Round(new RectangleF(center.X - radius, center.Y - radius, radius * 2f, radius * 2f));
+        }
+
+        private Rectangle GetToolCursorInvalidationBounds()
+        {
+            return ShouldDrawAlignmentGuides() ? ClientRectangle : GetToolCursorBounds(toolCursor);
         }
 
         private bool ShouldDrawAlignmentGuides()
@@ -2240,7 +2244,7 @@ namespace Neurocle.WinForms
         /// </summary>
         private void InvalidateToolCursor()
         {
-            if (hasToolCursor) Invalidate(GetToolCursorBounds(toolCursor));
+            if (hasToolCursor) Invalidate(GetToolCursorInvalidationBounds());
         }
 
         /// <summary>

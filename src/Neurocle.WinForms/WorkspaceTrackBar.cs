@@ -37,6 +37,7 @@ namespace Neurocle.WinForms
                 SendMessage(Handle, GetThumbRectangle, IntPtr.Zero, out NativeRectangle thumb);
                 pointerAdjusting = !new Rectangle(thumb.Left, thumb.Top, thumb.Right - thumb.Left, thumb.Bottom - thumb.Top).Contains(e.Location);
                 if (pointerAdjusting) SetValueFromPointer(e.X);
+                if (pointerAdjusting) return;
             }
             base.OnMouseDown(e);
         }
@@ -49,7 +50,7 @@ namespace Neurocle.WinForms
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left) pointerAdjusting = false;
+            if (e.Button == MouseButtons.Left && pointerAdjusting) { pointerAdjusting = false; return; }
             base.OnMouseUp(e);
         }
 

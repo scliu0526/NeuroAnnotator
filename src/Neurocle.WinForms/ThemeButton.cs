@@ -103,12 +103,12 @@ namespace Neurocle.WinForms
         }
 
         protected override void OnMouseEnter(System.EventArgs e) { hovering = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(System.EventArgs e) { hovering = false; pressing = false; suppressFocusCue = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseLeave(System.EventArgs e) { hovering = false; pressing = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { suppressFocusCue = true; pressing = e.Button == MouseButtons.Left; Invalidate(); base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { pressing = false; Invalidate(); base.OnMouseUp(e); }
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { pressing = true; Invalidate(); } base.OnKeyDown(e); }
         protected override void OnKeyUp(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { pressing = false; Invalidate(); } base.OnKeyUp(e); }
         protected override void OnLostFocus(System.EventArgs e) { pressing = false; suppressFocusCue = false; Invalidate(); base.OnLostFocus(e); }
-        protected override void OnGotFocus(System.EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnGotFocus(System.EventArgs e) { if (!hovering) suppressFocusCue = false; Invalidate(); base.OnGotFocus(e); }
     }
 }

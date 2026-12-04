@@ -386,9 +386,9 @@ namespace Neurocle.WinForms
                 Control dockAnchor = target == imagesPage ? (Control)imageHeader : target == annotationPage ? annotationFooter : null;
                 if (dockAnchor != null) target.Controls.SetChildIndex(imageBrowser, target.Controls.GetChildIndex(dockAnchor));
             }
-            if (target == imagesPage) PlaceAfter(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
-            else if (target == annotationPage) PlaceAfter(annotationPage.Controls, annotationBrowserSplitter, imageBrowser);
-            else if (target == exportPage) PlaceAfter(exportPage.Controls, exportBrowserSplitter, imageBrowser);
+            if (target == imagesPage) PlaceBefore(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
+            else if (target == annotationPage) PlaceBefore(annotationPage.Controls, annotationBrowserSplitter, imageBrowser);
+            else if (target == exportPage) PlaceBefore(exportPage.Controls, exportBrowserSplitter, imageBrowser);
             AlignImageFooter();
             ResizeImageBrowserForWorkspace();
             AlignAnnotationFooter();
@@ -417,8 +417,8 @@ namespace Neurocle.WinForms
                 annotationSidebar.Width = annotationSidebarWidth;
                 AlignAnnotationFooter();
             };
-            PlaceAfter(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
-            PlaceAfter(annotationPage.Controls, annotationSidebarSplitter, annotationSidebar);
+            PlaceBefore(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
+            PlaceBefore(annotationPage.Controls, annotationSidebarSplitter, annotationSidebar);
             PlaceBefore(annotationPage.Controls, annotationBrowserSplitter, annotationCanvasHost);
             PlaceBefore(exportPage.Controls, exportBrowserSplitter, exportWorkspace);
         }

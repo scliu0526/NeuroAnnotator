@@ -424,7 +424,7 @@ namespace Neurocle.WinForms
 
         private int DefaultColumnWidth(ColumnHeader column)
         {
-            if (column == sequenceColumn) return (list.Columns.Count == 2 ? 92 : 42) * DeviceDpi / 96;
+            if (column == sequenceColumn) return (list.Columns.Count == 2 ? 92 : 72) * DeviceDpi / 96;
             if (column == fileNameColumn) return 130 * DeviceDpi / 96;
             if (column == classColumn) return 85 * DeviceDpi / 96;
             if (column == annotationCountColumn) return 65 * DeviceDpi / 96;
