@@ -3986,6 +3986,14 @@ namespace Neurocle.Tests
                     pages.SelectedIndex = 1;
                     System.Windows.Forms.Application.DoEvents();
                     Assert.IsTrue(annotationHost.HorizontalScrollBar.Visible && annotationHost.VerticalScrollBar.Visible);
+                    ImageCanvasControl.CanvasViewState viewBeforePageRoundTrip = form.AnnotationCanvas.ViewState;
+                    pages.SelectedIndex = 0;
+                    System.Windows.Forms.Application.DoEvents();
+                    pages.SelectedIndex = 1;
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.AreEqual(viewBeforePageRoundTrip.Zoom, form.AnnotationCanvas.ViewState.Zoom, 0.001d);
+                    Assert.AreEqual(viewBeforePageRoundTrip.Origin, form.AnnotationCanvas.ViewState.Origin,
+                        "Switching between image and annotation pages must preserve the same-size canvas position.");
 
                     int oldScroll = annotationHost.HorizontalScrollBar.Value;
                     int newScroll = 100;
