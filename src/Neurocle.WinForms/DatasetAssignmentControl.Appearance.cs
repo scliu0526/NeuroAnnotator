@@ -491,15 +491,7 @@ namespace Neurocle.WinForms
             Height = 40;
             BorderStyle = BorderStyle.None;
             TextAlign = HorizontalAlignment.Center;
-            spinButtons.Visible = false;
-            foreach (Control control in new Control[] { this, editor, spinButtons })
-            {
-                control.MouseEnter += (sender, args) => ShowSpinner(true);
-                control.MouseLeave += (sender, args) =>
-                {
-                    if (!ClientRectangle.Contains(PointToClient(Cursor.Position))) ShowSpinner(false);
-                };
-            }
+            spinButtons.Visible = true;
         }
 
         internal void ApplyTheme(UiTheme theme)
@@ -508,13 +500,6 @@ namespace Neurocle.WinForms
             theme.ColorSurface(this, theme.Input);
             theme.ColorSurface(editor, theme.Input);
             Invalidate();
-        }
-
-        private void ShowSpinner(bool visible)
-        {
-            if (spinButtons.Visible == visible) return;
-            spinButtons.Visible = visible;
-            ArrangeEditor();
         }
 
         protected override void OnLayout(LayoutEventArgs args)

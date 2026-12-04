@@ -501,8 +501,7 @@ namespace Neurocle.Tests
                     Assert.AreEqual(0, ratios.GetRow(train.Parent));
                     Assert.AreEqual(1, ratios.GetRow(test.Parent));
                     Control spinButtons = train.Controls.Cast<Control>().Single(control => !(control is TextBox));
-                    RaiseEvent(train, "OnMouseEnter", EventArgs.Empty);
-                    Assert.IsTrue(spinButtons.Visible);
+                    Assert.IsTrue(spinButtons.Visible, "Train percentage arrows must remain visible without hover.");
                     TextBox editor = train.Controls.OfType<TextBox>().Single();
                     Assert.IsTrue(editor.Width >= TextRenderer.MeasureText("80", editor.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
                     train.UpButton();
