@@ -1290,6 +1290,40 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Import_queue_animates_only_running_job_status_glyph()
+        {
+            using (var form = new ImportQueueForm())
+            {
+                form.UpdateJobs(new[]
+                {
+                    new ImportJobSnapshot(Guid.NewGuid(), new ImageFilesImportJobRequest(new[] { "running.png" }), ImportJobStatus.Running, new ImportJobProgress(1, 2, 1, 0), null, null),
+                    new ImportJobSnapshot(Guid.NewGuid(), new ImageFilesImportJobRequest(new[] { "waiting.png" }), ImportJobStatus.Waiting, null, null, null)
+                });
+                form.Show();
+                System.Windows.Forms.Application.DoEvents();
+                FlowLayoutPanel cards = Field<FlowLayoutPanel>(form, "cardsPanel");
+                System.Windows.Forms.Timer runningTimer = Field<System.Windows.Forms.Timer>(cards.Controls[0], "statusAnimation");
+                System.Windows.Forms.Timer waitingTimer = Field<System.Windows.Forms.Timer>(cards.Controls[1], "statusAnimation");
+                Assert.IsTrue(runningTimer.Enabled);
+                Assert.IsFalse(waitingTimer.Enabled);
+                int angle = Field<int>(cards.Controls[0], "statusAngle");
+                DateTime deadline = DateTime.UtcNow.AddSeconds(2);
+                while (Field<int>(cards.Controls[0], "statusAngle") == angle && DateTime.UtcNow < deadline)
+                {
+                    System.Windows.Forms.Application.DoEvents();
+                    Thread.Sleep(20);
+                }
+                Assert.AreNotEqual(angle, Field<int>(cards.Controls[0], "statusAngle"));
+                form.UpdateJobs(new[]
+                {
+                    new ImportJobSnapshot(Guid.NewGuid(), new ImageFilesImportJobRequest(new[] { "done.png" }), ImportJobStatus.Completed, new ImportJobProgress(2, 2, 2, 0), new ImportJobResult(false, new[] { "done" }), null)
+                });
+                System.Windows.Forms.Application.DoEvents();
+                Assert.IsFalse(Field<System.Windows.Forms.Timer>(Field<FlowLayoutPanel>(form, "cardsPanel").Controls[0], "statusAnimation").Enabled);
+            }
+        }
+
+        [STATestMethod]
         public void Work_queue_switches_themes_without_moving_actions_or_losing_the_actual_output()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));

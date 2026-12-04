@@ -22,10 +22,24 @@ namespace Neurocle.WinForms
         private Font headingFont;
         private Font detailFont;
         private bool showProgress;
+        private readonly Timer statusAnimation = new Timer { Interval = 80 };
+        private int statusAngle;
 
         public ImportJobCardControl()
         {
             InitializeComponent();
+            components.Add(statusAnimation);
+            statusAnimation.Tick += (sender, args) =>
+            {
+                statusAngle = (statusAngle + 24) % 360;
+                Invalidate(new Rectangle(ScaleLogical(12), ScaleLogical(62), ScaleLogical(26), ScaleLogical(26)));
+            };
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            statusAnimation.Enabled = Visible && job != null && job.Status == ImportJobStatus.Running;
         }
 
         protected override void OnCreateControl()
@@ -85,7 +99,7 @@ namespace Neurocle.WinForms
             Color color = StatusColor(warning);
             using (var pen = new Pen(color, 1.5F * DeviceDpi / 96))
             {
-                if (job.Status == ImportJobStatus.Running) graphics.DrawArc(pen, bounds, -70, 286);
+                if (job.Status == ImportJobStatus.Running) graphics.DrawArc(pen, bounds, statusAngle - 70, 286);
                 else if (warning)
                 {
                     graphics.DrawPolygon(pen, new[] { new Point(bounds.Left + bounds.Width / 2, bounds.Top), new Point(bounds.Right, bounds.Bottom), new Point(bounds.Left, bounds.Bottom) });
@@ -221,6 +235,7 @@ namespace Neurocle.WinForms
                 : value.Result.OutputPath != null ? Path.GetFileName(value.Result.OutputPath) : value.Result.WasCanceledDuringScan ? Strings.ImportScanCancelled : string.Format(Strings.ImportQueueResultSummary, value.Result.ImportedImageIds.Count, value.Result.FailedCount, value.Result.UnprocessedCount);
             progressLabel.Visible = value.Result?.OutputPath == null;
             bool running = value.Status == ImportJobStatus.Running;
+            statusAnimation.Enabled = running && Visible;
             bool progressKnown = value.Progress?.TotalCount > 0;
             bool progressUnknown = running && !progressKnown;
             statusLabel.Text = StatusText(value.Status, value.Result);
