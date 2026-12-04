@@ -418,7 +418,7 @@ namespace Neurocle.WinForms
                 AlignAnnotationFooter();
             };
             PlaceBefore(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
-            PlaceBefore(annotationPage.Controls, annotationSidebarSplitter, annotationSidebar);
+            PlaceAfter(annotationPage.Controls, annotationSidebarSplitter, annotationSidebar);
             PlaceBefore(annotationPage.Controls, annotationBrowserSplitter, annotationCanvasHost);
             PlaceBefore(exportPage.Controls, exportBrowserSplitter, exportWorkspace);
         }
