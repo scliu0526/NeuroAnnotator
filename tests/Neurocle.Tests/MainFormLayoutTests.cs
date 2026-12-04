@@ -2393,6 +2393,8 @@ namespace Neurocle.Tests
                     {
                         Invoke(form, "ApplyAppearance", theme);
                         ToolStripMenuItem[] groups = form.MainMenuStrip.Items.OfType<ToolStripMenuItem>().ToArray();
+                        Assert.IsTrue(form.MainMenuStrip.Padding.Top > 0, "The themed menu must retain a visible top inset.");
+                        Assert.IsTrue(groups.All(group => group.Bounds.Top >= form.MainMenuStrip.Padding.Top), "Menu items must stay below the themed top inset.");
                         CollectionAssert.AreEqual(new[] { "專案", "工作", "管理", "說明" }, groups.Select(item => item.Text).ToArray());
                         UiGlyph[][] glyphs =
                         {

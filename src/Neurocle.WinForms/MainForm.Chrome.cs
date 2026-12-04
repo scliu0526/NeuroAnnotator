@@ -37,7 +37,11 @@ namespace Neurocle.WinForms
             CreateCaptionButton("─", "最小化", (sender, args) => WindowState = FormWindowState.Minimized);
             menu.MouseDown += WorkspaceCaption_MouseDown;
             menu.SizeChanged += (sender, args) => SizeWorkspaceChrome();
-            menu.DpiChangedAfterParent += (sender, args) => ApplyWorkspaceChrome(appearance);
+            menu.DpiChangedAfterParent += (sender, args) =>
+            {
+                ApplyWorkspaceChrome(appearance);
+                SizeWorkspaceChrome();
+            };
             SizeWorkspaceChrome();
             Resize += (sender, args) =>
             {
@@ -72,16 +76,21 @@ namespace Neurocle.WinForms
 
         private void SizeWorkspaceChrome()
         {
-            int available = Math.Max(1, menu.ClientSize.Width - menu.Padding.Horizontal - 12);
-            double scale = Math.Min(menu.Height / 43d, available / 707d);
+            int dpi = menu.DeviceDpi;
+            int topInset = Math.Max(1, 5 * dpi / 96);
+            var padding = new Padding(18 * dpi / 96, topInset, 0, 0);
+            int itemHeight = Math.Max(1, menu.Height - topInset);
             menu.SuspendLayout();
-            workspaceBrand.Size = new Size((int)(183 * scale), menu.Height);
+            menu.Padding = padding;
+            int available = Math.Max(1, menu.ClientSize.Width - padding.Horizontal - 12);
+            double scale = Math.Min(menu.Height / 43d, available / 707d);
+            workspaceBrand.Size = new Size((int)(183 * scale), itemHeight);
             foreach (ToolStripItem item in menu.Items)
             {
                 if (item == workspaceBrand) continue;
                 item.AutoSize = false;
                 int referenceWidth = item is ToolStripButton ? 68 : 80;
-                item.Size = new Size((int)(referenceWidth * scale), menu.Height);
+                item.Size = new Size((int)(referenceWidth * scale), itemHeight);
             }
             menu.ResumeLayout();
         }
