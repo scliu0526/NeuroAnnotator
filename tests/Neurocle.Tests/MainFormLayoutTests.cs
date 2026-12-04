@@ -2528,6 +2528,7 @@ namespace Neurocle.Tests
                 Assert.AreEqual(2, list.Columns.Count, "The image page must only show sequence and file name columns.");
                 control.LoadRows(new[] { new ImageListRow(image, new[] { "class1" }, 1, true, true) }, Path.GetTempPath());
                 Assert.AreEqual(4, list.Columns.Count, "Annotation pages must show class and annotation count columns when applicable.");
+                Assert.IsTrue(list.Columns[0].Width > 0, "Workflow pages must keep the sequence column visible.");
             }
         }
 
@@ -2586,8 +2587,17 @@ namespace Neurocle.Tests
                     System.Windows.Forms.Application.DoEvents();
                     CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
-                    Assert.AreEqual(imageList.ClientSize.Width, imageList.Columns.Cast<ColumnHeader>().Sum(column => column.Width),
-                        "An annotation list without vertical scrolling must fill its entire header with the themed columns.");
+                    Assert.IsTrue(imageList.Columns[0].Width > 0, "The annotation sequence number must remain visible.");
+                    Assert.IsTrue(imageList.Columns.Cast<ColumnHeader>().Sum(column => column.Width) >= imageList.ClientSize.Width,
+                        "The default workflow widths may exceed the list and must then remain horizontally scrollable.");
+                    int classWidth = imageList.Columns[2].Width;
+                    imageList.Columns[2].Width = classWidth + 17;
+                    Invoke(form.ImageBrowser, "SaveColumnWidths");
+                    pages.SelectedTab = Field<TabPage>(form, "imagesPage");
+                    System.Windows.Forms.Application.DoEvents();
+                    pages.SelectedTab = Field<TabPage>(form, "annotationPage");
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.AreEqual(classWidth + 17, imageList.Columns[2].Width, "Each page must retain manually adjusted column widths while navigating.");
 
                     pages.SelectedTab = Field<TabPage>(form, "datasetPage");
                     System.Windows.Forms.Application.DoEvents();

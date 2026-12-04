@@ -39,6 +39,9 @@ namespace Neurocle.WinForms
         private bool showWorkflowSequence;
         private bool showExportEmptyState;
         private bool sizingColumns;
+        private string columnWidthProfile = "images";
+        private int automaticRightmostFill;
+        private readonly Dictionary<string, Dictionary<string, int>> columnWidthProfiles = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
         private readonly Panel exportEmptyState = new Panel { Name = "exportEmptyState", AccessibleName = "專案尚無圖片", TabStop = false, Visible = false };
         private readonly Panel searchEmptyState = new Panel { Name = "searchEmptyState", AccessibleName = "沒有符合搜尋條件的圖片", TabStop = false, Visible = false };
 
@@ -60,6 +63,12 @@ namespace Neurocle.WinForms
                 SizeBrowserColumns();
                 LayoutExportEmptyState();
             }
+        }
+
+        internal string ColumnWidthProfile
+        {
+            get { return columnWidthProfile; }
+            set { columnWidthProfile = string.IsNullOrEmpty(value) ? "images" : value; }
         }
 
         internal bool ShowExportEmptyState
@@ -161,6 +170,12 @@ namespace Neurocle.WinForms
             search.LostFocus += (sender, args) => UpdateSearchHint();
             search.TextChanged += (sender, args) => UpdateSearchHint();
             list.ClientSizeChanged += (sender, args) => { SizeBrowserColumns(); LayoutExportEmptyState(); LayoutSearchEmptyState(); };
+            list.ColumnWidthChanged += (sender, args) =>
+            {
+                if (sizingColumns) return;
+                SaveColumnWidths();
+                SizeBrowserColumns();
+            };
             list.LocationChanged += (sender, args) => { LayoutExportEmptyState(); LayoutSearchEmptyState(); };
             Controls.Add(exportEmptyState);
             exportEmptyState.BringToFront();
@@ -276,14 +291,19 @@ namespace Neurocle.WinForms
                 column = ImageListSortColumn.Sequence;
                 direction = ImageListSortDirection.Ascending;
             }
-            list.Columns.Clear();
-            list.Columns.Add(sequenceColumn);
-            list.Columns.Add(fileNameColumn);
-            if (showClass) list.Columns.Add(classColumn);
-            if (showAnnotationCount) list.Columns.Add(annotationCountColumn);
-            if (showDataset) list.Columns.Add(datasetColumn);
-            if (showRetest) list.Columns.Add(retestColumn);
-            SizeBrowserColumns();
+            sizingColumns = true;
+            try
+            {
+                list.Columns.Clear();
+                list.Columns.Add(sequenceColumn);
+                list.Columns.Add(fileNameColumn);
+                if (showClass) list.Columns.Add(classColumn);
+                if (showAnnotationCount) list.Columns.Add(annotationCountColumn);
+                if (showDataset) list.Columns.Add(datasetColumn);
+                if (showRetest) list.Columns.Add(retestColumn);
+                ResizeBrowserColumns();
+            }
+            finally { sizingColumns = false; }
             refreshing = true;
             try { RefreshList(); }
             finally { refreshing = false; }
@@ -360,23 +380,63 @@ namespace Neurocle.WinForms
 
         private void ResizeBrowserColumns()
         {
-            bool imageOnly = list.Columns.Count == 2;
+            Dictionary<string, int> widths = GetColumnWidths();
+            automaticRightmostFill = 0;
+            foreach (ColumnHeader column in list.Columns) SetColumnWidth(column, widths[ColumnKey(column)]);
+            int total = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
             int available = Math.Max(1, list.ClientSize.Width);
-            SetColumnWidth(sequenceColumn, (imageOnly ? 92 : showWorkflowSequence ? 42 : 0) * DeviceDpi / 96);
-            if (imageOnly)
+            if (total < available && list.Columns.Count > 0)
             {
-                SetColumnWidth(fileNameColumn, Math.Max(126, available - sequenceColumn.Width));
-                return;
+                ColumnHeader rightmost = list.Columns[list.Columns.Count - 1];
+                automaticRightmostFill = available - total;
+                SetColumnWidth(rightmost, rightmost.Width + automaticRightmostFill);
             }
-            int details = Math.Max(344, available);
-            SetColumnWidth(classColumn, details * (showWorkflowSequence ? 11 : 12) / 100);
-            SetColumnWidth(annotationCountColumn, details * (showWorkflowSequence ? 14 : 13) / 100);
-            SetColumnWidth(datasetColumn, details * (showWorkflowSequence ? 15 : 16) / 100);
-            SetColumnWidth(retestColumn, details * (showWorkflowSequence ? 17 : 19) / 100);
-            int remaining = details;
+        }
+
+        private Dictionary<string, int> GetColumnWidths()
+        {
+            Dictionary<string, int> widths;
+            if (!columnWidthProfiles.TryGetValue(columnWidthProfile, out widths))
+            {
+                widths = new Dictionary<string, int>(StringComparer.Ordinal);
+                columnWidthProfiles[columnWidthProfile] = widths;
+            }
             foreach (ColumnHeader column in list.Columns)
-                if (column != fileNameColumn) remaining -= column.Width;
-            SetColumnWidth(fileNameColumn, remaining);
+                if (!widths.ContainsKey(ColumnKey(column))) widths[ColumnKey(column)] = DefaultColumnWidth(column);
+            return widths;
+        }
+
+        private string ColumnKey(ColumnHeader column)
+        {
+            if (column == sequenceColumn) return "sequence";
+            if (column == fileNameColumn) return "fileName";
+            if (column == classColumn) return "class";
+            if (column == annotationCountColumn) return "annotationCount";
+            if (column == datasetColumn) return "dataset";
+            return "retest";
+        }
+
+        private int DefaultColumnWidth(ColumnHeader column)
+        {
+            if (column == sequenceColumn) return (list.Columns.Count == 2 ? 92 : 42) * DeviceDpi / 96;
+            if (column == fileNameColumn) return 130 * DeviceDpi / 96;
+            if (column == classColumn) return 85 * DeviceDpi / 96;
+            if (column == annotationCountColumn) return 65 * DeviceDpi / 96;
+            if (column == datasetColumn) return 80 * DeviceDpi / 96;
+            return 60 * DeviceDpi / 96;
+        }
+
+        private void SaveColumnWidths()
+        {
+            Dictionary<string, int> widths = GetColumnWidths();
+            ColumnHeader rightmost = list.Columns.Count == 0 ? null : list.Columns[list.Columns.Count - 1];
+            foreach (ColumnHeader column in list.Columns)
+            {
+                int width = column.Width;
+                if (column == rightmost && automaticRightmostFill > 0) width = Math.Max(1, width - automaticRightmostFill);
+                widths[ColumnKey(column)] = width;
+            }
+            automaticRightmostFill = 0;
         }
 
         private void LayoutExportEmptyState()
@@ -458,6 +518,8 @@ namespace Neurocle.WinForms
         private void DrawImageHeader(object sender, DrawListViewColumnHeaderEventArgs args)
         {
             UiTheme.Fill(args.Graphics, appearance.ListHeader, args.Bounds);
+            using (var separator = new Pen(Color.FromArgb(90, appearance.Border)))
+                args.Graphics.DrawLine(separator, args.Bounds.Right - 1, args.Bounds.Top, args.Bounds.Right - 1, args.Bounds.Bottom);
             string label = args.Header == annotationCountColumn ? "標註數" : args.Header == retestColumn && !showWorkflowSequence ? "再測" : args.Header.Text;
             Rectangle text = args.Bounds;
             if ((args.Header == sequenceColumn && !showWorkflowSequence) || args.Header == fileNameColumn)
@@ -494,6 +556,8 @@ namespace Neurocle.WinForms
             }
             else using (var border = new Pen(appearance.Border))
                 args.Graphics.DrawLine(border, args.Bounds.Left, args.Bounds.Bottom - 1, args.Bounds.Right, args.Bounds.Bottom - 1);
+            using (var separator = new Pen(Color.FromArgb(70, appearance.Border)))
+                args.Graphics.DrawLine(separator, args.Bounds.Right - 1, args.Bounds.Top, args.Bounds.Right - 1, args.Bounds.Bottom);
             Rectangle bounds = args.Bounds;
             if (args.ColumnIndex == 0)
             {

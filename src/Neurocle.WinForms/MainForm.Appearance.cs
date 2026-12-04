@@ -353,6 +353,7 @@ namespace Neurocle.WinForms
         private void ArrangeImageBrowser()
         {
             TabPage target = pages.SelectedTab;
+            imageBrowser.ColumnWidthProfile = target == imagesPage ? "images" : target == annotationPage ? "annotation" : "export";
             if (target == datasetPage || target == null)
             {
                 imageBrowser.Visible = false;
