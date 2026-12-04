@@ -273,6 +273,7 @@ namespace Neurocle.WinForms
             pages.ItemSize = new Size(0, (compact ? 48 : 78) * dpi / 96);
             menu.Height = (compact ? 36 : 43) * dpi / 96;
             appearanceSettingsButton.Height = (compact ? 40 : 64) * dpi / 96;
+            appearanceSettingsButton.GlyphSize = compact ? 30 : 38;
             annotationFooter.MinimumSize = new Size(0, (compact ? 58 : 77) * dpi / 96);
             int footerInset = 12 * dpi / 96;
             annotationFooter.Padding = new Padding(footerInset, (compact ? 4 : 13) * dpi / 96, footerInset, 0);
@@ -292,6 +293,9 @@ namespace Neurocle.WinForms
             importAnnotationButton.Text = compact ? string.Empty : "匯入";
             UpdateAnnotationSetReadout();
             zoom.Width = (compact ? 72 : 84) * dpi / 96;
+            ((ThemeButton)imageFit).TextSize = compact ? 12F : 15F;
+            ((ThemeButton)imageFit).GlyphSize = compact ? 26 : 31;
+            fit.GlyphSize = compact ? 16 : 18;
             annotationOpacity.Width = (compact ? 100 : 218) * dpi / 96;
             annotationOpacityFrame.Size = new Size(76 * dpi / 96, (compact ? 34 : 38) * dpi / 96);
             annotationOpacityFrame.Margin = compact ? new Padding(3) : new Padding(3, 6, 42, 3);

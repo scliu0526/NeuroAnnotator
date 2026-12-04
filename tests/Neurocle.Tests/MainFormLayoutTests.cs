@@ -3034,6 +3034,33 @@ namespace Neurocle.Tests
             }
         }
 
+        [TestMethod]
+        public void Compact_workspace_scales_large_control_text_and_glyphs_only()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                form.ClientSize = new Size(1600, 900);
+                form.CreateControl();
+                form.PerformLayout();
+                ThemeButton imageFit = Field<ThemeButton>(form, "imageFit");
+                ThemeButton appearanceSettings = Field<ThemeButton>(form, "appearanceSettingsButton");
+                float desktopText = imageFit.TextSize;
+                int desktopGlyph = imageFit.GlyphSize;
+                int desktopAppearanceGlyph = appearanceSettings.GlyphSize;
+                Invoke(form, "UpdateCompactWorkspace");
+                form.ClientSize = new Size(640, 360);
+                Invoke(form, "UpdateCompactWorkspace");
+                Assert.IsTrue(imageFit.TextSize < desktopText);
+                Assert.IsTrue(imageFit.GlyphSize < desktopGlyph);
+                Assert.IsTrue(appearanceSettings.GlyphSize < desktopAppearanceGlyph);
+                Assert.AreEqual(10F, Field<ThemeButton>(form, "importImagesButton").TextSize);
+                form.ClientSize = new Size(1600, 900);
+                Invoke(form, "UpdateCompactWorkspace");
+                Assert.AreEqual(desktopText, imageFit.TextSize);
+                Assert.AreEqual(desktopGlyph, imageFit.GlyphSize);
+            }
+        }
+
         [STATestMethod]
         [DataRow(1200, 800)]
         [DataRow(1044, 788)]
