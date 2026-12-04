@@ -10,6 +10,7 @@ namespace Neurocle.WinForms
     {
         private const int GetThumbRectangle = 0x419;
         private UiTheme theme = UiTheme.GraphiteBlue;
+        private bool pointerAdjusting;
 
         public WorkspaceTrackBar()
         {
@@ -27,6 +28,38 @@ namespace Neurocle.WinForms
         {
             base.OnValueChanged(e);
             Invalidate();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                SendMessage(Handle, GetThumbRectangle, IntPtr.Zero, out NativeRectangle thumb);
+                pointerAdjusting = !new Rectangle(thumb.Left, thumb.Top, thumb.Right - thumb.Left, thumb.Bottom - thumb.Top).Contains(e.Location);
+                if (pointerAdjusting) SetValueFromPointer(e.X);
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (pointerAdjusting && (e.Button & MouseButtons.Left) != 0) SetValueFromPointer(e.X);
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left) pointerAdjusting = false;
+            base.OnMouseUp(e);
+        }
+
+        private void SetValueFromPointer(int x)
+        {
+            int inset = Math.Max(1, 10 * DeviceDpi / 96);
+            int track = Math.Max(1, Width - inset * 2);
+            int clamped = Math.Max(0, Math.Min(track, x - inset));
+            int range = Maximum - Minimum;
+            Value = Minimum + (int)Math.Round(range * clamped / (double)track);
         }
 
         protected override void OnPaint(PaintEventArgs e)

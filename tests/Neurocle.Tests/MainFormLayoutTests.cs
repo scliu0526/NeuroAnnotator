@@ -2569,6 +2569,21 @@ namespace Neurocle.Tests
             }
         }
 
+        [TestMethod]
+        public void Workspace_track_bar_clicks_map_left_and_right_of_thumb_to_values()
+        {
+            using (var track = new WorkspaceTrackBar { Width = 218, Height = 28, Minimum = 0, Maximum = 100, Value = 50 })
+            {
+                track.CreateControl();
+                Invoke(track, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 10, 14, 0));
+                Invoke(track, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, 10, 14, 0));
+                Assert.IsTrue(track.Value < 50, "Clicking left of the thumb must decrease the value.");
+                Invoke(track, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 208, 14, 0));
+                Invoke(track, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, 208, 14, 0));
+                Assert.AreEqual(100, track.Value, "Clicking right of the thumb must reach the maximum value.");
+            }
+        }
+
         [STATestMethod]
         public void Workflow_pages_show_dataset_retest_columns_and_clear_menus_in_the_approved_matrix()
         {
