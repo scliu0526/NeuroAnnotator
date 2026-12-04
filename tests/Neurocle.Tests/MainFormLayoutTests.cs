@@ -348,7 +348,7 @@ namespace Neurocle.Tests
                     StringAssert.Contains(Field<Label>(form, "exportJsonHint").Text, "類別定義");
                     Assert.IsTrue(Field<Panel>(form.ImageBrowser, "exportEmptyState").Visible);
                     ListView exportList = Field<ListView>(form.ImageBrowser, "list");
-                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "Retest" }, exportList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "再測試" }, exportList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     Control[] controls = Descendants<Control>(Field<Control>(form, "exportWorkspace")).ToArray();
                     Rectangle[] baseline = controls.Select(control => control.Bounds).ToArray();
                     Button settings = Field<Button>(form, "appearanceSettingsButton");
@@ -2591,7 +2591,7 @@ namespace Neurocle.Tests
 
                     pages.SelectedTab = Field<TabPage>(form, "annotationPage");
                     System.Windows.Forms.Application.DoEvents();
-                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "再測試" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
                     Assert.IsTrue(imageList.Columns[0].Width > 0, "The annotation sequence number must remain visible.");
                     Assert.IsTrue(imageList.Columns.Cast<ColumnHeader>().Sum(column => column.Width) >= imageList.ClientSize.Width,
@@ -2612,13 +2612,13 @@ namespace Neurocle.Tests
                     ListView datasetList = Field<ListView>(form.DatasetAssignments, "list");
                     Assert.IsTrue(datasetList.Visible);
                     Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "資料集"));
-                    Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "Retest"));
+                    Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "再測試"));
                     Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "標註數量"));
                     Assert.IsNotNull(datasetList.ContextMenuStrip);
 
                     pages.SelectedTab = Field<TabPage>(form, "exportPage");
                     System.Windows.Forms.Application.DoEvents();
-                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "再測試" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
 
                     annotationSets.SelectedItem = AnnotationSet(annotationSets, claSet.Id);
@@ -2630,7 +2630,7 @@ namespace Neurocle.Tests
                     {
                         pages.SelectedTab = page;
                         System.Windows.Forms.Application.DoEvents();
-                        CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                        CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "再測試" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     }
                     pages.SelectedTab = Field<TabPage>(form, "datasetPage");
                     Assert.IsFalse(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "標註數量"));

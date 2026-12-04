@@ -413,7 +413,7 @@ namespace Neurocle.WinForms
         private void DrawDatasetHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
             UiTheme.Fill(e.Graphics, appearance.ListHeader, e.Bounds);
-            string heading = e.Header == annotationCountColumn ? "標註數" : e.Header.Text;
+            string heading = e.Header == annotationCountColumn ? "標註數" : e.Header == retestColumn ? "再測試" : e.Header.Text;
             Rectangle bounds = AdjustColumnTextBounds(e.Bounds, e.ColumnIndex, header: true);
             PaintCellText(e.Graphics, heading, bounds, appearance.Text, e.ColumnIndex > 1);
         }

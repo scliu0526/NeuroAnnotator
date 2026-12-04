@@ -68,7 +68,7 @@ namespace Neurocle.WinForms
             this.annotationCountColumn.Width = 65;
             this.datasetColumn.Text = Strings.DatasetColumn;
             this.datasetColumn.Width = 80;
-            this.retestColumn.Text = Strings.DatasetRetestColumn;
+            this.retestColumn.Text = "再測試";
             this.retestColumn.Width = 60;
             //
             // ImageBrowserControl

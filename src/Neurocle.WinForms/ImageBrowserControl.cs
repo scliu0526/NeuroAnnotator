@@ -520,7 +520,7 @@ namespace Neurocle.WinForms
             UiTheme.Fill(args.Graphics, appearance.ListHeader, args.Bounds);
             using (var separator = new Pen(Color.FromArgb(90, appearance.Border)))
                 args.Graphics.DrawLine(separator, args.Bounds.Right - 1, args.Bounds.Top, args.Bounds.Right - 1, args.Bounds.Bottom);
-            string label = args.Header == annotationCountColumn ? "標註數" : args.Header == retestColumn && !showWorkflowSequence ? "再測" : args.Header.Text;
+            string label = args.Header == annotationCountColumn ? "標註數" : args.Header == retestColumn ? "再測試" : args.Header.Text;
             Rectangle text = args.Bounds;
             if ((args.Header == sequenceColumn && !showWorkflowSequence) || args.Header == fileNameColumn)
             {
