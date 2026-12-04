@@ -651,6 +651,7 @@ namespace Neurocle.WinForms
 
     internal class SelectionPreservingListView : ListView
     {
+        private const int LeftButtonDownMessage = 0x0201;
         private const int RightButtonDownMessage = 0x0204;
         private const int ContextMenuMessage = 0x007B;
         internal Point? ContextMenuPoint { get; private set; }
@@ -671,6 +672,16 @@ namespace Neurocle.WinForms
                 var location = new Point((short)(coordinates & 0xffff), (short)((coordinates >> 16) & 0xffff));
                 ListViewItem item = HitTest(location).Item;
                 if (item == null || !item.Selected)
+                {
+                    message.Result = IntPtr.Zero;
+                    return;
+                }
+            }
+            if (message.Msg == LeftButtonDownMessage && VirtualMode && VirtualListSize > 0)
+            {
+                long coordinates = message.LParam.ToInt64();
+                var location = new Point((short)(coordinates & 0xffff), (short)(coordinates >> 16));
+                if (HitTest(location).Item == null && location.Y >= GetItemRect(0).Top)
                 {
                     message.Result = IntPtr.Zero;
                     return;

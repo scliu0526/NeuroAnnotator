@@ -2053,6 +2053,9 @@ namespace Neurocle.Tests
                 SendRightButtonDown(list, blank);
                 System.Windows.Forms.Application.DoEvents();
                 CollectionAssert.AreEquivalent(new[] { images[0].Id, images[1].Id }, browser.SelectedImageIds.ToArray(), "Right-clicking blank list space must not clear the batch selection.");
+                SendLeftButtonDown(list, blank);
+                System.Windows.Forms.Application.DoEvents();
+                CollectionAssert.AreEquivalent(new[] { images[0].Id, images[1].Id }, browser.SelectedImageIds.ToArray(), "Left-clicking blank list space must not clear the batch selection.");
 
                 Point originalCursor = Cursor.Position;
                 IReadOnlyList<string> clearedRetestImageIds = null;
@@ -2132,6 +2135,9 @@ namespace Neurocle.Tests
                 SendRightButtonDown(list, blank);
                 System.Windows.Forms.Application.DoEvents();
                 CollectionAssert.AreEquivalent(new[] { rows[0].Image.Id, rows[1].Image.Id }, assignments.SelectedImageIds.ToArray(), "Right-clicking blank dataset space must not clear the batch selection.");
+                SendLeftButtonDown(list, blank);
+                System.Windows.Forms.Application.DoEvents();
+                CollectionAssert.AreEquivalent(new[] { rows[0].Image.Id, rows[1].Image.Id }, assignments.SelectedImageIds.ToArray(), "Left-clicking blank dataset space must not clear the batch selection.");
 
                 Point originalCursor = Cursor.Position;
                 IReadOnlyList<string> clearedRetestImageIds = null;
@@ -7806,6 +7812,13 @@ namespace Neurocle.Tests
             const int rightButtonDownMessage = 0x0204;
             long position = unchecked((ushort)(short)location.X) | ((long)unchecked((ushort)(short)location.Y) << 16);
             SendWindowMessage(control.Handle, rightButtonDownMessage, new IntPtr(0x0002), new IntPtr(position));
+        }
+
+        private static void SendLeftButtonDown(Control control, Point location)
+        {
+            int leftButtonDownMessage = 0x0201;
+            int position = (location.Y << 16) | (location.X & 0xffff);
+            SendWindowMessage(control.Handle, leftButtonDownMessage, IntPtr.Zero, new IntPtr(position));
         }
 
         private static T Field<T>(object target, string fieldName)
