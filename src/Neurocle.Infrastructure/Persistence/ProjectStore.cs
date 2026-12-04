@@ -365,7 +365,7 @@ namespace Neurocle.Infrastructure.Persistence
         {
             AnnotationSet set = GetAnnotationSets().SingleOrDefault(value => value.Id == annotationSetId);
             if (set == null) throw new ArgumentException("The annotation set does not exist.", nameof(annotationSetId));
-            if (set.Type != AnnotationSetType.Obd) throw new ArgumentException("The annotation set is not OBD.", nameof(annotationSetId));
+            if (set.Type != AnnotationSetType.Obd && set.Type != AnnotationSetType.Seg) throw new ArgumentException("The annotation set does not contain regions.", nameof(annotationSetId));
             string requestedPath = Path.GetFullPath(outputPath);
             string directory = Path.GetDirectoryName(requestedPath);
             if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(directory);
@@ -385,13 +385,13 @@ namespace Neurocle.Infrastructure.Persistence
                     created = true;
                     foreach (ProjectImage image in GetImages().Where(value => selected == null || selected.Contains(value.Id)).Where(value => !value.IsMissing))
                     {
-                        foreach (ObdAnnotation annotation in GetObdAnnotations(annotationSetId, image.Id))
+                        foreach (RoiExportItem annotation in GetRoiExportItems(set.Type, annotationSetId, image.Id))
                         {
                             try
                             {
                                 string folder;
                                 if (!classFolders.TryGetValue(annotation.ClassId, out folder)) throw new InvalidDataException("找不到標註類別。");
-                                Rectangle bounds = Rectangle.Intersect(new Rectangle(annotation.X, annotation.Y, annotation.Width, annotation.Height), new Rectangle(0, 0, image.Width, image.Height));
+                                Rectangle bounds = Rectangle.Intersect(annotation.Bounds, new Rectangle(0, 0, image.Width, image.Height));
                                 if (bounds.Width <= 0 || bounds.Height <= 0) throw new InvalidDataException("外接矩形超出圖片範圍。");
                                 using (var source = new Bitmap(Path.Combine(ImagesDirectory, image.ManagedFileName)))
                                 using (var crop = new Bitmap(bounds.Width, bounds.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb))
@@ -438,6 +438,35 @@ namespace Neurocle.Infrastructure.Persistence
                 result.Add(value.Id, candidate);
             }
             return result;
+        }
+
+        private sealed class RoiExportItem
+        {
+            internal RoiExportItem(string id, string classId, Rectangle bounds) { Id = id; ClassId = classId; Bounds = bounds; }
+            internal string Id { get; }
+            internal string ClassId { get; }
+            internal Rectangle Bounds { get; }
+        }
+
+        private IEnumerable<RoiExportItem> GetRoiExportItems(AnnotationSetType type, string annotationSetId, string imageId)
+        {
+            if (type == AnnotationSetType.Obd)
+            {
+                foreach (ObdAnnotation value in GetObdAnnotations(annotationSetId, imageId)) yield return new RoiExportItem(value.Id, value.ClassId, new Rectangle(value.X, value.Y, value.Width, value.Height));
+                yield break;
+            }
+            foreach (SegRegion value in GetSegRegions(annotationSetId, imageId)) yield return new RoiExportItem(value.Id, value.ClassId, GetSegBounds(value));
+        }
+
+        private static Rectangle GetSegBounds(SegRegion value)
+        {
+            if (value.Type == SegRegionType.Rect) return new Rectangle(value.X, value.Y, value.Width, value.Height);
+            if (value.Type == SegRegionType.Ellipse) return new Rectangle(value.X - value.Width, value.Y - value.Height, value.Width * 2, value.Height * 2);
+            if (value.Points.Count == 0) return Rectangle.Empty;
+            int minX = value.Points.Min(point => point.X), minY = value.Points.Min(point => point.Y);
+            int maxX = value.Points.Max(point => point.X), maxY = value.Points.Max(point => point.Y);
+            int inset = value.Type == SegRegionType.PolyLine ? (value.StrokeWidth + 1) / 2 : 0;
+            return Rectangle.FromLTRB(minX - inset, minY - inset, maxX + inset + 1, maxY + inset + 1);
         }
 
         private static bool IsReservedWindowsName(string name)

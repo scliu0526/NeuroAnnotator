@@ -1794,7 +1794,7 @@ namespace Neurocle.WinForms
         private void ExportRoiAsync(IEnumerable<string> imageIds)
         {
             AnnotationSet set = SelectedAnnotationSet;
-            if (project == null || importJobQueue == null || set == null || set.Type != AnnotationSetType.Obd) return;
+            if (project == null || importJobQueue == null || set == null || (set.Type != AnnotationSetType.Obd && set.Type != AnnotationSetType.Seg)) return;
             using (var dialog = new SaveFileDialog { DefaultExt = "zip", AddExtension = true, Filter = Strings.ImageZipFileFilter, OverwritePrompt = false, FileName = set.Name + "-roi" })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;

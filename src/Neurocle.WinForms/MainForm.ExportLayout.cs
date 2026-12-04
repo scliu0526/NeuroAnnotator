@@ -182,7 +182,7 @@ namespace Neurocle.WinForms
             exportSelected.Enabled = hasProject && selected > 0;
             exportAll.Enabled = hasProject && hasImages;
             exportJson.Enabled = hasProject && set != null;
-            bool canExportRoi = hasProject && hasImages && set != null && set.Type == AnnotationSetType.Obd;
+            bool canExportRoi = hasProject && hasImages && set != null && (set.Type == AnnotationSetType.Obd || set.Type == AnnotationSetType.Seg);
             exportRoiSelected.Enabled = canExportRoi && selected > 0;
             exportRoiAll.Enabled = canExportRoi;
             string hint = project == null ? string.Empty : set == null ? "沒有可匯出的標註集。" : !hasImages ? "這份 JSON 仍會包含標註集類型與類別定義。" : string.Empty;
