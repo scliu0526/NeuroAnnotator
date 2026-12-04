@@ -2554,6 +2554,21 @@ namespace Neurocle.Tests
             }
         }
 
+        [TestMethod]
+        public void Image_browser_refresh_reuses_columns_when_the_schema_is_unchanged()
+        {
+            using (var browser = new ImageBrowserControl())
+            {
+                ProjectImage image = new ProjectImage("image", "image.png", "image.png", "hash", 1, 1, 1);
+                browser.LoadRows(new[] { new ImageListRow(image, new[] { "class1" }, 1, true, true) }, Path.GetTempPath());
+                ListView list = Field<ListView>(browser, "list");
+                ColumnHeader[] columns = list.Columns.Cast<ColumnHeader>().ToArray();
+                browser.LoadRows(new[] { new ImageListRow(image, new[] { "class2" }, 2, true, true) }, Path.GetTempPath());
+                CollectionAssert.AreEqual(columns, list.Columns.Cast<ColumnHeader>().ToArray(),
+                    "Refreshing unchanged annotation data must not rebuild the list columns.");
+            }
+        }
+
         [STATestMethod]
         public void Workflow_pages_show_dataset_retest_columns_and_clear_menus_in_the_approved_matrix()
         {

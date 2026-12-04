@@ -291,19 +291,25 @@ namespace Neurocle.WinForms
                 column = ImageListSortColumn.Sequence;
                 direction = ImageListSortDirection.Ascending;
             }
-            sizingColumns = true;
-            try
+            ColumnHeader[] desiredColumns = new[] { sequenceColumn, fileNameColumn }
+                .Concat(showClass ? new[] { classColumn } : new ColumnHeader[0])
+                .Concat(showAnnotationCount ? new[] { annotationCountColumn } : new ColumnHeader[0])
+                .Concat(showDataset ? new[] { datasetColumn } : new ColumnHeader[0])
+                .Concat(showRetest ? new[] { retestColumn } : new ColumnHeader[0])
+                .ToArray();
+            bool columnsChanged = list.Columns.Count != desiredColumns.Length
+                || list.Columns.Cast<ColumnHeader>().Where((header, index) => header != desiredColumns[index]).Any();
+            if (columnsChanged)
             {
-                list.Columns.Clear();
-                list.Columns.Add(sequenceColumn);
-                list.Columns.Add(fileNameColumn);
-                if (showClass) list.Columns.Add(classColumn);
-                if (showAnnotationCount) list.Columns.Add(annotationCountColumn);
-                if (showDataset) list.Columns.Add(datasetColumn);
-                if (showRetest) list.Columns.Add(retestColumn);
-                ResizeBrowserColumns();
+                sizingColumns = true;
+                try
+                {
+                    list.Columns.Clear();
+                    list.Columns.AddRange(desiredColumns);
+                    ResizeBrowserColumns();
+                }
+                finally { sizingColumns = false; }
             }
-            finally { sizingColumns = false; }
             refreshing = true;
             try { RefreshList(); }
             finally { refreshing = false; }
