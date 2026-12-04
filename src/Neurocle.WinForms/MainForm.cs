@@ -245,12 +245,18 @@ namespace Neurocle.WinForms
         /// <param name="args">包含關閉原因及取消狀態的事件資料。</param>
         private void MainForm_FormClosing(object sender, FormClosingEventArgs args)
         {
+            if (!closeRequestedByUser) return;
+            if (ConfirmClose(Strings.ClosePrompt) != DialogResult.Yes)
+            {
+                args.Cancel = true;
+                return;
+            }
             if (importJobQueue != null && importJobQueue.IsBusy)
             {
                 IReadOnlyList<ImportJobSnapshot> jobs = importJobQueue.Jobs;
                 int running = jobs.Count(job => job.Status == ImportJobStatus.Running);
                 int waiting = jobs.Count(job => job.Status == ImportJobStatus.Waiting);
-                DialogResult choice = MessageBox.Show(this, string.Format(Strings.ImportQueueClosePrompt, running, waiting), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                DialogResult choice = ConfirmClose(string.Format(Strings.ImportQueueClosePrompt, running, waiting));
                 if (choice != DialogResult.Yes)
                 {
                     args.Cancel = true;
@@ -264,6 +270,22 @@ namespace Neurocle.WinForms
                 }
             }
             if ((importJobQueue != null && importJobQueue.IsBusy) || annotationOperationInProgress) args.Cancel = true;
+        }
+
+        internal void RequestClose()
+        {
+            closeRequestedByUser = true;
+            Close();
+        }
+
+        internal Func<string, DialogResult> CloseConfirmation { get; set; }
+        private bool closeRequestedByUser;
+
+        private DialogResult ConfirmClose(string message)
+        {
+            return CloseConfirmation != null
+                ? CloseConfirmation(message)
+                : MessageBox.Show(this, message, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         }
 
         /// <summary>

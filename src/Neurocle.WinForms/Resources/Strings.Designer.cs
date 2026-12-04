@@ -75,6 +75,7 @@ namespace Neurocle.WinForms.Resources
         internal static string ImportQueueCapacityReached { get { return ResourceManager.GetString("ImportQueueCapacityReached", CultureInfo.CurrentUICulture); } }
         internal static string OpenImportQueue { get { return ResourceManager.GetString("OpenImportQueue", CultureInfo.CurrentUICulture); } }
         internal static string ImportQueueClosePrompt { get { return ResourceManager.GetString("ImportQueueClosePrompt", CultureInfo.CurrentUICulture); } }
+        internal static string ClosePrompt { get { return ResourceManager.GetString("ClosePrompt", CultureInfo.CurrentUICulture); } }
         internal static string Cancel { get { return ResourceManager.GetString("Cancel", CultureInfo.CurrentUICulture); } }
         internal static string ClearCompleted { get { return ResourceManager.GetString("ClearCompleted", CultureInfo.CurrentUICulture); } }
         internal static string ShowDetails { get { return ResourceManager.GetString("ShowDetails", CultureInfo.CurrentUICulture); } }

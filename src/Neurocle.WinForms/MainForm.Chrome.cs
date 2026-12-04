@@ -32,7 +32,7 @@ namespace Neurocle.WinForms
                 TextImageRelation = TextImageRelation.ImageBeforeText
             };
             menu.Items.Insert(0, workspaceBrand);
-            CreateCaptionButton("×", "關閉", (sender, args) => Close());
+            CreateCaptionButton("×", "關閉", (sender, args) => RequestClose());
             workspaceMaximize = CreateCaptionButton("□", "最大化", (sender, args) => ToggleWorkspaceMaximize());
             CreateCaptionButton("─", "最小化", (sender, args) => WindowState = FormWindowState.Minimized);
             menu.MouseDown += WorkspaceCaption_MouseDown;

@@ -269,6 +269,25 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Closing_requires_general_confirmation_before_busy_queue_confirmation()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                var messages = new List<string>();
+                form.CloseConfirmation = message =>
+                {
+                    messages.Add(message);
+                    return DialogResult.No;
+                };
+                form.Show();
+                Invoke(form, "RequestClose");
+                Assert.IsFalse(form.IsDisposed);
+                Assert.IsTrue(form.Visible);
+                CollectionAssert.AreEqual(new[] { "確定要關閉 Neurocle 嗎？" }, messages);
+            }
+        }
+
+        [STATestMethod]
         public void Annotation_sidebar_keeps_overflowing_classes_reachable()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
