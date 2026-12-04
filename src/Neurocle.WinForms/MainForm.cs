@@ -723,8 +723,10 @@ namespace Neurocle.WinForms
             bool visible = !canvas.AlignmentGuidesVisible;
             imageCanvas.AlignmentGuidesVisible = visible;
             canvas.AlignmentGuidesVisible = visible;
-            showAlignmentGuides.Text = visible ? "輔助線" : "輔助線(關)";
+            showAlignmentGuides.Text = string.Empty;
+            showAlignmentGuides.Glyph = visible ? UiGlyph.Eye : UiGlyph.EyeOff;
             showAlignmentGuides.AccessibleName = visible ? "隱藏輔助線" : "顯示輔助線";
+            showAlignmentGuides.Invalidate();
         }
 
         /// <summary>

@@ -380,8 +380,9 @@ namespace Neurocle.WinForms
         {
             if (sizingColumns) return;
             sizingColumns = true;
+            list.BeginUpdate();
             try { ResizeBrowserColumns(); }
-            finally { sizingColumns = false; }
+            finally { list.EndUpdate(); sizingColumns = false; }
         }
 
         private void ResizeBrowserColumns()
@@ -587,8 +588,6 @@ namespace Neurocle.WinForms
                 else if (column == datasetColumn && display == Strings.DatasetTest) display = "Test";
             }
             DrawImageListText(args.Graphics, display, bounds, text);
-            if (list.Focused && list.KeyboardFocusVisible && list.FocusedItem?.Index == args.ItemIndex)
-                ControlPaint.DrawFocusRectangle(args.Graphics, args.Bounds, text, background);
         }
 
         private void DrawImageListText(Graphics graphics, string text, Rectangle bounds, Color color)
@@ -657,7 +656,7 @@ namespace Neurocle.WinForms
 
     internal class SelectionPreservingListView : ListView
     {
-        internal bool KeyboardFocusVisible { get { return ShowFocusCues; } }
+        internal bool KeyboardFocusVisible { get { return false; } }
         private const int LeftButtonDownMessage = 0x0201;
         private const int RightButtonDownMessage = 0x0204;
         private const int ContextMenuMessage = 0x007B;
@@ -684,7 +683,7 @@ namespace Neurocle.WinForms
                     return;
                 }
             }
-            if (message.Msg == LeftButtonDownMessage && VirtualMode && VirtualListSize > 0)
+            if ((message.Msg == LeftButtonDownMessage || message.Msg == 0x0203) && VirtualMode && VirtualListSize > 0)
             {
                 long coordinates = message.LParam.ToInt64();
                 var location = new Point((short)(coordinates & 0xffff), (short)(coordinates >> 16));

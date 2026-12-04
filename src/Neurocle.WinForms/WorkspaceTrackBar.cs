@@ -81,7 +81,6 @@ namespace Neurocle.WinForms
                 e.Graphics.DrawLine(progress, left, center, position, center);
             using (var marker = new SolidBrush(accent))
                 e.Graphics.FillEllipse(marker, position - radius, center - radius, radius * 2, radius * 2);
-            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, ClientRectangle, theme.Text, theme.Panel);
         }
 
         [StructLayout(LayoutKind.Sequential)]

@@ -32,7 +32,7 @@ namespace Neurocle.WinForms
             statusAnimation.Tick += (sender, args) =>
             {
                 statusAngle = (statusAngle + 24) % 360;
-                Invalidate(new Rectangle(ScaleLogical(12), ScaleLogical(62), ScaleLogical(26), ScaleLogical(26)));
+                Invalidate(new Rectangle(ScaleLogical(14), ScaleLogical(64), ScaleLogical(22), ScaleLogical(22)));
             };
         }
 

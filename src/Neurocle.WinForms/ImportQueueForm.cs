@@ -48,8 +48,9 @@ namespace Neurocle.WinForms
             {
                 // WS_CAPTION combines WS_BORDER and WS_DLGFRAME. Keep the outer border for native resizing.
                 const int dialogFrameStyle = 0x00400000;
+                const int captionStyle = 0x00C00000;
                 CreateParams parameters = base.CreateParams;
-                parameters.Style &= ~dialogFrameStyle;
+                parameters.Style &= ~(dialogFrameStyle | captionStyle);
                 return parameters;
             }
         }

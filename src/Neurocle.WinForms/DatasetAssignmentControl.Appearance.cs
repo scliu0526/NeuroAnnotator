@@ -456,13 +456,6 @@ namespace Neurocle.WinForms
                 else if (display == Strings.DatasetTest) display = "Test";
             }
             PaintCellText(e.Graphics, display, bounds, text, e.ColumnIndex > 1);
-            if (list.Focused && list.KeyboardFocusVisible && list.FocusedItem?.Index == e.ItemIndex)
-            {
-                GraphicsState state = e.Graphics.Save();
-                e.Graphics.SetClip(e.Bounds, CombineMode.Intersect);
-                ControlPaint.DrawFocusRectangle(e.Graphics, new Rectangle(0, e.Bounds.Top, listColumnsWidth, e.Bounds.Height), text, fill);
-                e.Graphics.Restore(state);
-            }
         }
 
         private Rectangle AdjustColumnTextBounds(Rectangle bounds, int column, bool header)
@@ -483,13 +476,13 @@ namespace Neurocle.WinForms
 
     }
 
-    internal sealed class WorkspaceRatioInput : NumericUpDown
+    internal class WorkspaceNumericUpDown : NumericUpDown
     {
         private readonly TextBox editor;
         private readonly Control spinButtons;
         private UiTheme appearance = UiTheme.GraphiteBlue;
 
-        public WorkspaceRatioInput()
+        public WorkspaceNumericUpDown()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             editor = Controls.OfType<TextBox>().Single();
@@ -498,7 +491,7 @@ namespace Neurocle.WinForms
             Height = 40;
             BorderStyle = BorderStyle.None;
             TextAlign = HorizontalAlignment.Center;
-            spinButtons.Visible = true;
+            spinButtons.Visible = false;
         }
 
         internal void ApplyTheme(UiTheme theme)
@@ -524,7 +517,7 @@ namespace Neurocle.WinForms
         private void ArrangeEditor()
         {
             int inset = 4 * DeviceDpi / 96;
-            int width = Math.Max(1, ClientSize.Width - inset * 2 - (spinButtons.Visible ? spinButtons.Width : 0));
+            int width = Math.Max(1, ClientSize.Width - inset * 2 - ArrowWidth);
             int editHeight = editor.PreferredHeight;
             editor.SetBounds(inset, Math.Max(1, (ClientSize.Height - editHeight) / 2), width, editHeight);
         }
@@ -532,6 +525,33 @@ namespace Neurocle.WinForms
         protected override void OnPaint(PaintEventArgs e)
         {
             UiTheme.Fill(e.Graphics, appearance.Input, ClientRectangle);
+            int width = Math.Max(18, 22 * DeviceDpi / 96);
+            int x = ClientSize.Width - width;
+            using (var separator = new Pen(appearance.Border)) e.Graphics.DrawLine(separator, x, 4, x, ClientSize.Height - 4);
+            using (var brush = new SolidBrush(Enabled ? appearance.Text : appearance.DisabledText))
+            {
+                Point[] up = { new Point(x + width / 2, 9), new Point(x + 6, 17), new Point(x + width - 6, 17) };
+                Point[] down = { new Point(x + 6, ClientSize.Height - 17), new Point(x + width - 6, ClientSize.Height - 17), new Point(x + width / 2, ClientSize.Height - 9) };
+                e.Graphics.FillPolygon(brush, up);
+                e.Graphics.FillPolygon(brush, down);
+            }
         }
+
+        private int ArrowWidth { get { return Math.Max(18, 22 * DeviceDpi / 96); } }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && e.X >= ClientSize.Width - ArrowWidth)
+            {
+                if (e.Y < ClientSize.Height / 2) UpButton(); else DownButton();
+                Focus();
+                return;
+            }
+            base.OnMouseDown(e);
+        }
+    }
+
+    internal sealed class WorkspaceRatioInput : WorkspaceNumericUpDown
+    {
     }
 }

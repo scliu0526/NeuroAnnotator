@@ -47,8 +47,6 @@ namespace Neurocle.WinForms
             Color textColor = Theme == null ? ForeColor : Enabled ? Theme.Text : Theme.DisabledText;
             int textStart = colorBounds.Right + 16 * DeviceDpi / 96;
             TextRenderer.DrawText(graphics, Text, Font, new Rectangle(textStart, 0, Math.Max(0, Width - textStart), Height), textColor, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            if (Focused && ShowFocusCues && Theme != null && bounds.Width > 6 && bounds.Height > 6)
-                ControlPaint.DrawFocusRectangle(graphics, Rectangle.Inflate(bounds, -3, -3), Theme.Focus, backgroundColor);
         }
 
         /// <summary>

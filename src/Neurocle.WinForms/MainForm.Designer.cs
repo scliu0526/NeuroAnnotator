@@ -90,7 +90,7 @@ namespace Neurocle.WinForms
             this.segSelect = new ThemeButton();
             this.segWidths = new TableLayoutPanel();
             this.segWidthLabel = new Label();
-            this.segStrokeWidth = new NumericUpDown();
+            this.segStrokeWidth = new WorkspaceNumericUpDown();
             this.segStrokeWidthSlider = new WorkspaceTrackBar();
             this.annotationOpacity = new WorkspaceTrackBar();
             this.annotationOpacityValue = new WorkspaceRatioInput();
@@ -312,10 +312,10 @@ namespace Neurocle.WinForms
             this.showAnnotations.Margin = new Padding(3, 3, 48, 3);
             this.showAnnotations.Name = "showAnnotations";
             this.showAnnotations.AccessibleName = Strings.ShowAnnotations;
-            this.showAlignmentGuides.Size = new Size(72, 44);
+            this.showAlignmentGuides.Size = new Size(44, 44);
             this.showAlignmentGuides.Margin = new Padding(3, 3, 48, 3);
             this.showAlignmentGuides.Name = "showAlignmentGuides";
-            this.showAlignmentGuides.Text = "輔助線";
+            this.showAlignmentGuides.Text = "";
             this.showAlignmentGuides.AccessibleName = "隱藏輔助線";
             this.segWidths.AutoSize = true;
             this.segWidths.ColumnCount = 3;

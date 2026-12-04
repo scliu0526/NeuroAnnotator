@@ -78,6 +78,9 @@ namespace Neurocle.WinForms
                 obdSelect, obdRectangle, segSelect, segRectangle, segEllipse, segPolygon, segBrush, segLine, segEraser };
             imageCanvas.AlignmentGuidesVisible = canvas.AlignmentGuidesVisible = true;
             SetAnnotationsVisible(canvas.AnnotationsVisible);
+            showAlignmentGuides.Text = string.Empty;
+            showAlignmentGuides.Glyph = UiGlyph.Eye;
+            showAlignmentGuides.AccessibleName = "隱藏輔助線";
             imageCanvas.Paint += DrawEmptyImagePreview;
             annotationTools.Paint += DrawWorkspaceEdge;
             annotationSidebar.Paint += DrawWorkspaceEdge;
@@ -337,8 +340,9 @@ namespace Neurocle.WinForms
             if (args.Index < 0 || args.Index >= pages.TabCount) return;
             var bounds = new Rectangle(args.Bounds.X + 5, args.Bounds.Y + 7, Math.Max(0, args.Bounds.Width - 5), Math.Max(0, args.Bounds.Height - 7));
             bool selected = args.Index == pages.SelectedIndex;
+            bool hovered = pages.HoveredIndex == args.Index;
             bool outlined = selected && ReferenceEquals(appearance, UiTheme.HighContrast);
-            Color background = selected && !outlined ? appearance.Accent : appearance.Background;
+            Color background = selected && !outlined ? appearance.Accent : hovered ? appearance.Hover : appearance.Background;
             Color foreground = outlined ? appearance.Accent : selected ? appearance.AccentText : appearance.Text;
             if (selected)
             {
@@ -368,7 +372,6 @@ namespace Neurocle.WinForms
                 Math.Max(0, bounds.Right - start - size - inset), bounds.Height);
             TextRenderer.DrawText(args.Graphics, label, font, text, foreground,
                 TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-            if (pages.KeyboardFocusVisible) args.DrawFocusRectangle();
         }
 
         private void ArrangeImageBrowser()

@@ -481,7 +481,7 @@ namespace Neurocle.WinForms
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (var frame = UiTheme.RoundedFrame(box, 4 * DeviceDpi / 96))
             using (var fill = new SolidBrush(Enabled && Checked ? theme.Accent : theme.Disabled))
-            using (var outline = new Pen(!Enabled ? theme.Border : Checked || (Focused && ShowFocusCues) ? theme.Focus : theme.Muted))
+            using (var outline = new Pen(!Enabled ? theme.Border : Checked ? theme.Focus : theme.Muted))
             {
                 graphics.FillPath(fill, frame);
                 graphics.DrawPath(outline, frame);

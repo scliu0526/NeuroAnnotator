@@ -540,7 +540,7 @@ namespace Neurocle.Tests
                     Assert.AreEqual(0, ratios.GetRow(train.Parent));
                     Assert.AreEqual(1, ratios.GetRow(test.Parent));
                     Control spinButtons = train.Controls.Cast<Control>().Single(control => !(control is TextBox));
-                    Assert.IsTrue(spinButtons.Visible, "Train percentage arrows must remain visible without hover.");
+                    Assert.IsFalse(spinButtons.Visible, "Native arrows are hidden behind the themed numeric control.");
                     TextBox editor = train.Controls.OfType<TextBox>().Single();
                     Assert.IsTrue(editor.Width >= TextRenderer.MeasureText("80", editor.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
                     train.UpButton();
@@ -809,7 +809,7 @@ namespace Neurocle.Tests
             using (var focused = new Bitmap(button.Width, button.Height))
             {
                 button.DrawToBitmap(focused, button.ClientRectangle);
-                Assert.AreEqual(UiTheme.GraphiteBlue.Focus.ToArgb(), focused.GetPixel(3, 3).ToArgb());
+                Assert.AreNotEqual(UiTheme.GraphiteBlue.Focus.ToArgb(), focused.GetPixel(3, 3).ToArgb());
             }
             using (var enabled = new Bitmap(button.Width, button.Height))
             using (var disabled = new Bitmap(button.Width, button.Height))
@@ -1309,7 +1309,7 @@ namespace Neurocle.Tests
                 ProgressBar completedProgress = Field<ProgressBar>(cards.Controls[2], "progressBar");
                 Assert.AreEqual(50, runningProgress.Value);
                 Assert.AreEqual(100, completedProgress.Value);
-                Assert.AreEqual(520, form.ClientSize.Width);
+                Assert.AreEqual(522, form.ClientSize.Width);
                 Assert.AreEqual(FormBorderStyle.Sizable, form.FormBorderStyle);
                 Assert.AreEqual(0, form.MaximumSize.Height, "The queue window must not define a maximum height.");
                 Assert.AreEqual(804, ImportQueueForm.ScaleFixedWidthForDpi(form.Width, 96, 144), "The fixed logical width must scale at 150% DPI.");
@@ -7533,7 +7533,7 @@ namespace Neurocle.Tests
                     TextBox editor = opacityValue.Controls.OfType<TextBox>().Single();
                     Control spinner = opacityValue.Controls.Cast<Control>().Single(control => control != editor);
                     Assert.IsTrue(opacityFrame.ClientRectangle.Contains(opacityValue.Bounds));
-                    Assert.IsTrue(spinner.Visible);
+                    Assert.IsFalse(spinner.Visible);
                     Assert.IsTrue(editor.Width >= TextRenderer.MeasureText("100", editor.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
 
                     Invoke(form, "RefreshAnnotationSets", new object[] { null });

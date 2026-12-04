@@ -9,7 +9,6 @@ namespace Neurocle.WinForms
     {
         private bool hovering;
         private bool pressing;
-        private bool suppressFocusCue;
         private UiTheme theme = UiTheme.GraphiteBlue;
 
         internal UiGlyph Glyph { get; set; }
@@ -60,11 +59,6 @@ namespace Neurocle.WinForms
                 e.Graphics.SmoothingMode = smoothing;
             }
             else UiTheme.Fill(e.Graphics, background, bounds);
-            if (Focused && !suppressFocusCue && bounds.Width > 7 && bounds.Height > 7)
-            {
-                using (var pen = new Pen(theme.Focus, 2f))
-                    e.Graphics.DrawRectangle(pen, 3, 3, bounds.Width - 7, bounds.Height - 7);
-            }
             if (ShowSeparator && bounds.Height > 20)
                 using (var separator = new Pen(theme.Border))
                     e.Graphics.DrawLine(separator, bounds.Right - 1, 11, bounds.Right - 1, bounds.Bottom - 11);
@@ -104,11 +98,11 @@ namespace Neurocle.WinForms
 
         protected override void OnMouseEnter(System.EventArgs e) { hovering = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(System.EventArgs e) { hovering = false; pressing = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { suppressFocusCue = true; pressing = e.Button == MouseButtons.Left; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { pressing = e.Button == MouseButtons.Left; Invalidate(); base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { pressing = false; Invalidate(); base.OnMouseUp(e); }
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { pressing = true; Invalidate(); } base.OnKeyDown(e); }
         protected override void OnKeyUp(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { pressing = false; Invalidate(); } base.OnKeyUp(e); }
-        protected override void OnLostFocus(System.EventArgs e) { pressing = false; suppressFocusCue = false; Invalidate(); base.OnLostFocus(e); }
-        protected override void OnGotFocus(System.EventArgs e) { if (!hovering) suppressFocusCue = false; Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(System.EventArgs e) { pressing = false; Invalidate(); base.OnLostFocus(e); }
+        protected override void OnGotFocus(System.EventArgs e) { Invalidate(); base.OnGotFocus(e); }
     }
 }

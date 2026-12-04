@@ -54,6 +54,11 @@ namespace Neurocle.WinForms
 
         protected override void WndProc(ref Message message)
         {
+            if (message.Msg == 0x0014)
+            {
+                message.Result = (IntPtr)1;
+                return;
+            }
             base.WndProc(ref message);
             const int paint = 0x000F;
             const int printClient = 0x0318;
@@ -80,7 +85,7 @@ namespace Neurocle.WinForms
             background = (Enabled ? FieldBackground : DisabledBackground) ?? background;
             using (var frame = UiTheme.RoundedFrame(new Rectangle(0, 0, bounds.Width - 1, bounds.Height - 1), 6 * DeviceDpi / 96))
             using (var fill = new SolidBrush(background))
-            using (var border = new Pen(Focused && ShowFocusCues ? theme.Focus : FieldBackground.HasValue ? theme.Muted : theme.Border))
+            using (var border = new Pen(FieldBackground.HasValue ? theme.Muted : theme.Border))
             {
                 UiTheme.Fill(graphics, Parent.BackColor, bounds);
                 graphics.FillPath(fill, frame);
