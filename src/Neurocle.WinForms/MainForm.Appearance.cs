@@ -348,7 +348,7 @@ namespace Neurocle.WinForms
                 Math.Max(0, bounds.Right - start - size - inset), bounds.Height);
             TextRenderer.DrawText(args.Graphics, label, font, text, foreground,
                 TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-            args.DrawFocusRectangle();
+            if (pages.KeyboardFocusVisible) args.DrawFocusRectangle();
         }
 
         private void ArrangeImageBrowser()

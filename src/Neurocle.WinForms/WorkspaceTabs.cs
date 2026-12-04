@@ -9,6 +9,7 @@ namespace Neurocle.WinForms
     /// </summary>
     internal sealed class WorkspaceTabs : TabControl
     {
+        internal bool KeyboardFocusVisible { get { return ShowFocusCues; } }
         internal UiTheme Theme { get; set; } = UiTheme.GraphiteBlue;
 
         internal WorkspaceTabs()

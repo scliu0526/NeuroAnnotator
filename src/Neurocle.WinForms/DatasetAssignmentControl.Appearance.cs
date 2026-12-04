@@ -449,7 +449,7 @@ namespace Neurocle.WinForms
                 else if (display == Strings.DatasetTest) display = "Test";
             }
             PaintCellText(e.Graphics, display, bounds, text, e.ColumnIndex > 1);
-            if (list.Focused && list.FocusedItem?.Index == e.ItemIndex)
+            if (list.Focused && list.KeyboardFocusVisible && list.FocusedItem?.Index == e.ItemIndex)
             {
                 GraphicsState state = e.Graphics.Save();
                 e.Graphics.SetClip(e.Bounds, CombineMode.Intersect);

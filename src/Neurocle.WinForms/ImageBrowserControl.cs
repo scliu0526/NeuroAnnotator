@@ -587,7 +587,7 @@ namespace Neurocle.WinForms
                 else if (column == datasetColumn && display == Strings.DatasetTest) display = "Test";
             }
             DrawImageListText(args.Graphics, display, bounds, text);
-            if (list.Focused && list.FocusedItem?.Index == args.ItemIndex)
+            if (list.Focused && list.KeyboardFocusVisible && list.FocusedItem?.Index == args.ItemIndex)
                 ControlPaint.DrawFocusRectangle(args.Graphics, args.Bounds, text, background);
         }
 
@@ -657,6 +657,7 @@ namespace Neurocle.WinForms
 
     internal class SelectionPreservingListView : ListView
     {
+        internal bool KeyboardFocusVisible { get { return ShowFocusCues; } }
         private const int LeftButtonDownMessage = 0x0201;
         private const int RightButtonDownMessage = 0x0204;
         private const int ContextMenuMessage = 0x007B;

@@ -59,7 +59,7 @@ namespace Neurocle.WinForms
                 e.Graphics.SmoothingMode = smoothing;
             }
             else UiTheme.Fill(e.Graphics, background, bounds);
-            if (Focused && bounds.Width > 7 && bounds.Height > 7)
+            if (Focused && ShowFocusCues && bounds.Width > 7 && bounds.Height > 7)
             {
                 using (var pen = new Pen(theme.Focus, 2f))
                     e.Graphics.DrawRectangle(pen, 3, 3, bounds.Width - 7, bounds.Height - 7);
