@@ -95,7 +95,7 @@ namespace Neurocle.WinForms
         private void DrawStatusGlyph(Graphics graphics)
         {
             var bounds = new Rectangle(ScaleLogical(16), ScaleLogical(66), ScaleLogical(18), ScaleLogical(18));
-            bool warning = job.Status == ImportJobStatus.Completed && job.Result?.Warnings.Count > 0;
+            bool warning = job.Status == ImportJobStatus.Completed && HasWarnings(job.Result);
             Color color = StatusColor(warning);
             using (var pen = new Pen(color, 1.5F * DeviceDpi / 96))
             {
@@ -334,7 +334,7 @@ namespace Neurocle.WinForms
         {
             if (request is ImageFilesImportJobRequest) return UiGlyph.Images;
             if (request is FolderImportJobRequest) return UiGlyph.Folder;
-            if (request is ImageZipExportJobRequest) return UiGlyph.Zip;
+            if (request is ImageZipExportJobRequest || request is RoiZipExportJobRequest) return UiGlyph.Zip;
             return UiGlyph.Json;
         }
 
@@ -401,6 +401,8 @@ namespace Neurocle.WinForms
             if (jsonExport != null) return jsonExport.OutputPath;
             var zipExport = request as ImageZipExportJobRequest;
             if (zipExport != null) return zipExport.OutputPath;
+            var roiExport = request as RoiZipExportJobRequest;
+            if (roiExport != null) return roiExport.OutputPath;
             return request.Kind.ToString();
         }
 
@@ -416,6 +418,7 @@ namespace Neurocle.WinForms
             if (request is AnnotationJsonImportJobRequest) return Strings.ImportAnnotationJson;
             if (request is JsonExportJobRequest) return "匯出標註 JSON";
             if (request is ImageZipExportJobRequest) return ((ImageZipExportJobRequest)request).ExportAll ? Strings.ExportAllImages : Strings.ExportSelectedImages;
+            if (request is RoiZipExportJobRequest) return ((RoiZipExportJobRequest)request).ExportAll ? "匯出全部 ROI" : "匯出選取 ROI";
             return request.Kind.ToString();
         }
 
@@ -430,7 +433,7 @@ namespace Neurocle.WinForms
             {
                 case ImportJobStatus.Waiting: return Strings.ImportQueueWaiting;
                 case ImportJobStatus.Running: return Strings.ImportQueueRunning;
-                case ImportJobStatus.Completed: return result != null && result.Warnings.Count > 0 ? Strings.ImportQueueCompletedWithWarnings : Strings.ImportQueueCompleted;
+                case ImportJobStatus.Completed: return HasWarnings(result) ? Strings.ImportQueueCompletedWithWarnings : Strings.ImportQueueCompleted;
                 case ImportJobStatus.Failed: return Strings.ImportQueueFailed;
                 case ImportJobStatus.Canceled: return Strings.ImportQueueCanceled;
                 default: return status.ToString();
@@ -439,13 +442,16 @@ namespace Neurocle.WinForms
 
         private static string FormatWarnings(ImportJobResult result)
         {
-            if (result == null || result.Warnings.Count == 0) return string.Empty;
-            return string.Join(Environment.NewLine, result.Warnings.Select(warning => string.Format(
+            if (result == null || !HasWarnings(result)) return string.Empty;
+            string json = string.Join(Environment.NewLine, result.Warnings.Select(warning => string.Format(
                 Strings.ImportJsonWarningItem,
                 warning.FileName,
                 warning.SourceLocation,
                 WarningReasonText(warning.Reason))));
+            return json.Length == 0 ? string.Join(Environment.NewLine, result.ExportWarnings) : json + Environment.NewLine + string.Join(Environment.NewLine, result.ExportWarnings);
         }
+
+        private static bool HasWarnings(ImportJobResult result) { return result != null && (result.Warnings.Count > 0 || result.ExportWarnings.Count > 0); }
 
         private static string WarningReasonText(AnnotationJsonImportWarningReason reason)
         {

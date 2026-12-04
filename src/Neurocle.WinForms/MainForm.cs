@@ -1788,6 +1788,20 @@ namespace Neurocle.WinForms
             return Task.CompletedTask;
         }
 
+        private void ExportRoiSelected_Click(object sender, EventArgs args) { ExportRoiAsync(imageBrowser.SelectedImageIds); }
+        private void ExportRoiAll_Click(object sender, EventArgs args) { ExportRoiAsync(null); }
+
+        private void ExportRoiAsync(IEnumerable<string> imageIds)
+        {
+            AnnotationSet set = SelectedAnnotationSet;
+            if (project == null || importJobQueue == null || set == null || set.Type != AnnotationSetType.Obd) return;
+            using (var dialog = new SaveFileDialog { DefaultExt = "zip", AddExtension = true, Filter = Strings.ImageZipFileFilter, OverwritePrompt = false, FileName = set.Name + "-roi" })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                TryEnqueueImportJob(new RoiZipExportJobRequest(set.Id, imageIds == null ? null : imageIds.ToArray(), dialog.FileName));
+            }
+        }
+
         /// <summary>
         /// 非同步匯出目前專案標註 JSON。
         /// </summary>
@@ -2395,6 +2409,15 @@ namespace Neurocle.WinForms
                 string output = session.ExportImagesZip(zipExport.OutputPath, zipExport.ImageIds);
                 progress(new ImportJobProgress(1, 1, 1, 0));
                 return new ImportJobResult(false, new string[0], outputPath: output);
+            }
+            var roiExport = request as RoiZipExportJobRequest;
+            if (roiExport != null)
+            {
+                if (cancellationRequested()) return new ImportJobResult(true, new string[0]);
+                progress(new ImportJobProgress(0, 1, 0, 0));
+                RoiExportResult result = session.ExportRoiZip(roiExport.AnnotationSetId, roiExport.OutputPath, roiExport.ImageIds);
+                progress(new ImportJobProgress(1, 1, result.SuccessfulCount, result.Failures.Count));
+                return new ImportJobResult(false, new string[0], failedCount: result.Failures.Count, outputPath: result.OutputPath, exportWarnings: result.Failures.Concat(result.Warnings));
             }
             ImageImportReport report;
             var imageRequest = request as ImageFilesImportJobRequest;

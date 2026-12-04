@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO.Compression;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Clipper2Lib;
 using Microsoft.Data.Sqlite;
 using Neurocle.Application.Projects;
@@ -357,6 +358,92 @@ namespace Neurocle.Infrastructure.Persistence
                 if (created && File.Exists(output)) File.Delete(output);
                 throw;
             }
+        }
+
+        /// <inheritdoc />
+        public RoiExportResult ExportRoiZip(string annotationSetId, string outputPath, IEnumerable<string> imageIds)
+        {
+            AnnotationSet set = GetAnnotationSets().SingleOrDefault(value => value.Id == annotationSetId);
+            if (set == null) throw new ArgumentException("The annotation set does not exist.", nameof(annotationSetId));
+            if (set.Type != AnnotationSetType.Obd) throw new ArgumentException("The annotation set is not OBD.", nameof(annotationSetId));
+            string requestedPath = Path.GetFullPath(outputPath);
+            string directory = Path.GetDirectoryName(requestedPath);
+            if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(directory);
+            if (!String.Equals(Path.GetExtension(requestedPath), ".zip", StringComparison.OrdinalIgnoreCase)) requestedPath += ".zip";
+            string output = CreateUniqueExportPath(requestedPath);
+            ISet<string> selected = imageIds == null ? null : new HashSet<string>(imageIds, StringComparer.Ordinal);
+            List<string> folderWarnings;
+            Dictionary<string, string> classFolders = CreateRoiClassFolders(GetClasses(annotationSetId), out folderWarnings);
+            var failures = new List<string>();
+            int successCount = 0;
+            bool created = false;
+            try
+            {
+                using (var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var archive = new ZipArchive(file, ZipArchiveMode.Create))
+                {
+                    created = true;
+                    foreach (ProjectImage image in GetImages().Where(value => selected == null || selected.Contains(value.Id)).Where(value => !value.IsMissing))
+                    {
+                        foreach (ObdAnnotation annotation in GetObdAnnotations(annotationSetId, image.Id))
+                        {
+                            try
+                            {
+                                string folder;
+                                if (!classFolders.TryGetValue(annotation.ClassId, out folder)) throw new InvalidDataException("找不到標註類別。");
+                                Rectangle bounds = Rectangle.Intersect(new Rectangle(annotation.X, annotation.Y, annotation.Width, annotation.Height), new Rectangle(0, 0, image.Width, image.Height));
+                                if (bounds.Width <= 0 || bounds.Height <= 0) throw new InvalidDataException("外接矩形超出圖片範圍。");
+                                using (var source = new Bitmap(Path.Combine(ImagesDirectory, image.ManagedFileName)))
+                                using (var crop = new Bitmap(bounds.Width, bounds.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+                                using (Graphics graphics = Graphics.FromImage(crop))
+                                using (var buffer = new MemoryStream())
+                                {
+                                    graphics.DrawImage(source, new Rectangle(-bounds.X, -bounds.Y, source.Width, source.Height));
+                                    crop.Save(buffer, System.Drawing.Imaging.ImageFormat.Png);
+                                    ZipArchiveEntry entry = archive.CreateEntry(Path.Combine(folder, Path.GetFileNameWithoutExtension(image.ManagedFileName) + "_" + annotation.Id + ".png").Replace('\\', '/'), CompressionLevel.Optimal);
+                                    using (Stream destination = entry.Open()) destination.Write(buffer.GetBuffer(), 0, (int)buffer.Length);
+                                }
+                                successCount++;
+                            }
+                            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is ArgumentException || exception is ExternalException || exception is InvalidDataException)
+                            {
+                                failures.Add(image.OriginalFileName + " / " + annotation.Id + ": " + exception.Message);
+                            }
+                        }
+                    }
+                }
+                if (successCount == 0) throw new InvalidOperationException("沒有成功產生任何 ROI。");
+                return new RoiExportResult(output, successCount, failures, folderWarnings);
+            }
+            catch
+            {
+                if (created && File.Exists(output)) File.Delete(output);
+                throw;
+            }
+        }
+
+        private static Dictionary<string, string> CreateRoiClassFolders(IEnumerable<AnnotationClass> classes, out List<string> warnings)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            warnings = new List<string>();
+            foreach (AnnotationClass value in classes)
+            {
+                string name = new string(value.Name.Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character).ToArray()).Trim().TrimEnd('.', ' ');
+                if (String.IsNullOrEmpty(name)) name = "class";
+                if (IsReservedWindowsName(name)) name += "_";
+                string candidate = name;
+                for (int index = 2; !used.Add(candidate); index++) candidate = name + " (" + index + ")";
+                if (!String.Equals(candidate, value.Name, StringComparison.Ordinal)) warnings.Add("類別「" + value.Name + "」輸出資料夾改為「" + candidate + "」。");
+                result.Add(value.Id, candidate);
+            }
+            return result;
+        }
+
+        private static bool IsReservedWindowsName(string name)
+        {
+            string stem = name.Split('.')[0];
+            return new[] { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" }.Contains(stem, StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>

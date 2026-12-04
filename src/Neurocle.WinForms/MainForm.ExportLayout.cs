@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using Neurocle.Application.Projects;
 
 namespace Neurocle.WinForms
 {
@@ -15,6 +16,8 @@ namespace Neurocle.WinForms
         private Label exportJsonHeading;
         private Label exportJsonHint;
         private FlowLayoutPanel exportArchiveActions;
+        private ThemeButton exportRoiSelected;
+        private ThemeButton exportRoiAll;
 
         private void InitializeExportWorkspace()
         {
@@ -56,7 +59,11 @@ namespace Neurocle.WinForms
                 Padding = Padding.Empty,
                 Margin = Padding.Empty
             };
-            exportArchiveActions.Controls.AddRange(new Control[] { exportSelected, exportAll });
+            exportRoiSelected = new ThemeButton { Name = "exportRoiSelected", Text = "匯出選取 ROI" };
+            exportRoiAll = new ThemeButton { Name = "exportRoiAll", Text = "匯出全部 ROI" };
+            exportRoiSelected.Click += ExportRoiSelected_Click;
+            exportRoiAll.Click += ExportRoiAll_Click;
+            exportArchiveActions.Controls.AddRange(new Control[] { exportSelected, exportAll, exportRoiSelected, exportRoiAll });
             exportArchiveGroup = CreateExportGroup("圖片 ZIP", "exportArchiveGroup", 177, captionFont, out exportArchiveHeading, exportSelectionCaption, exportArchiveActions);
             exportJsonGroup = CreateExportGroup("標註 JSON", "exportJsonGroup", 139, captionFont, out exportJsonHeading, exportJson, exportJsonHint);
             exportWorkspace.Controls.AddRange(new Control[]
@@ -72,6 +79,10 @@ namespace Neurocle.WinForms
                 command.CenterContent = true;
                 command.Margin = new Padding(2, 0, 18, 8);
             }
+            exportRoiSelected.Glyph = exportRoiAll.Glyph = UiGlyph.Zip;
+            exportRoiSelected.TextSize = exportRoiAll.TextSize = 15F;
+            exportRoiSelected.CenterContent = exportRoiAll.CenterContent = true;
+            exportRoiSelected.Margin = exportRoiAll.Margin = new Padding(2, 0, 18, 8);
             exportSelected.Glyph = exportAll.Glyph = UiGlyph.Zip;
             exportJson.Glyph = UiGlyph.Json;
             exportWorkspace.SizeChanged += (sender, args) => SizeExportWorkspace();
@@ -125,7 +136,7 @@ namespace Neurocle.WinForms
             int commandHeight = 63 * scale / 96;
             exportSelected.Size = exportAll.Size = new Size(commandWidth, commandHeight);
             exportJson.Size = new Size(Math.Max(1, Math.Min(400 * scale / 96, width - 44 * scale / 96)), commandHeight);
-            foreach (ThemeButton command in new[] { exportSelected, exportAll, exportJson })
+            foreach (ThemeButton command in new[] { exportSelected, exportAll, exportRoiSelected, exportRoiAll })
             {
                 bool wide = command.Width >= 360 * scale / 96;
                 command.GlyphSize = wide ? 48 : 32;
@@ -154,6 +165,8 @@ namespace Neurocle.WinForms
             theme.ColorSurface(exportJsonHeading, theme.Panel);
             theme.ColorSurface(exportJsonHint, theme.Background);
             exportJsonHint.ForeColor = theme.Muted;
+            exportRoiSelected.ApplyTheme(theme);
+            exportRoiAll.ApplyTheme(theme);
         }
 
         private void UpdateExportWorkspace()
@@ -169,6 +182,9 @@ namespace Neurocle.WinForms
             exportSelected.Enabled = hasProject && selected > 0;
             exportAll.Enabled = hasProject && hasImages;
             exportJson.Enabled = hasProject && set != null;
+            bool canExportRoi = hasProject && hasImages && set != null && set.Type == AnnotationSetType.Obd;
+            exportRoiSelected.Enabled = canExportRoi && selected > 0;
+            exportRoiAll.Enabled = canExportRoi;
             string hint = project == null ? string.Empty : set == null ? "沒有可匯出的標註集。" : !hasImages ? "這份 JSON 仍會包含標註集類型與類別定義。" : string.Empty;
             if (exportJsonHint.Text != hint)
             {

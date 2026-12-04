@@ -13,7 +13,8 @@ namespace Neurocle.WinForms
         Folder,
         AnnotationJson,
         JsonExport,
-        ImageZipExport
+        ImageZipExport,
+        RoiZipExport
     }
 
     internal enum ImportJobStatus
@@ -142,11 +143,26 @@ namespace Neurocle.WinForms
     internal sealed class ImageZipExportJobRequest : ExportJobRequest
     {
         public ImageZipExportJobRequest(IEnumerable<string> imageIds, string outputPath)
-            : base(ImportJobKind.ImageZipExport, outputPath)
+            : base(ImportJobKind.RoiZipExport, outputPath)
         {
             ImageIds = imageIds == null ? null : Array.AsReadOnly(imageIds.ToArray());
         }
 
+        public IReadOnlyList<string> ImageIds { get; }
+        public bool ExportAll { get { return ImageIds == null; } }
+    }
+
+    internal sealed class RoiZipExportJobRequest : ExportJobRequest
+    {
+        public RoiZipExportJobRequest(string annotationSetId, IEnumerable<string> imageIds, string outputPath)
+            : base(ImportJobKind.ImageZipExport, outputPath)
+        {
+            if (String.IsNullOrWhiteSpace(annotationSetId)) throw new ArgumentException("An annotation set ID is required.", nameof(annotationSetId));
+            AnnotationSetId = annotationSetId;
+            ImageIds = imageIds == null ? null : Array.AsReadOnly(imageIds.ToArray());
+        }
+
+        public string AnnotationSetId { get; }
         public IReadOnlyList<string> ImageIds { get; }
         public bool ExportAll { get { return ImageIds == null; } }
     }
@@ -169,7 +185,7 @@ namespace Neurocle.WinForms
 
     internal sealed class ImportJobResult
     {
-        public ImportJobResult(bool wasCanceled, IReadOnlyList<string> importedImageIds, int failedCount = 0, int unprocessedCount = 0, bool wasCanceledDuringScan = false, bool requiresConfirmation = false, string confirmationMessage = null, string outputPath = null, IEnumerable<AnnotationJsonImportWarning> warnings = null)
+        public ImportJobResult(bool wasCanceled, IReadOnlyList<string> importedImageIds, int failedCount = 0, int unprocessedCount = 0, bool wasCanceledDuringScan = false, bool requiresConfirmation = false, string confirmationMessage = null, string outputPath = null, IEnumerable<AnnotationJsonImportWarning> warnings = null, IEnumerable<string> exportWarnings = null)
         {
             WasCanceled = wasCanceled;
             ImportedImageIds = Array.AsReadOnly((importedImageIds ?? new string[0]).ToArray());
@@ -180,6 +196,7 @@ namespace Neurocle.WinForms
             ConfirmationMessage = confirmationMessage;
             OutputPath = outputPath;
             Warnings = Array.AsReadOnly((warnings ?? new AnnotationJsonImportWarning[0]).ToArray());
+            ExportWarnings = Array.AsReadOnly((exportWarnings ?? new string[0]).ToArray());
         }
 
         public bool WasCanceled { get; }
@@ -191,6 +208,7 @@ namespace Neurocle.WinForms
         public string ConfirmationMessage { get; }
         public string OutputPath { get; }
         public IReadOnlyList<AnnotationJsonImportWarning> Warnings { get; }
+        public IReadOnlyList<string> ExportWarnings { get; }
     }
 
     internal sealed class ImportJobSnapshot
