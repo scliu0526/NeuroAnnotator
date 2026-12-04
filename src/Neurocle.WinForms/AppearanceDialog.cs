@@ -38,6 +38,10 @@ namespace Neurocle.WinForms
 
             title.Controls.Add(dismiss);
             title.Paint += DrawTitle;
+            title.MouseDown += (sender, args) =>
+            {
+                if (args.Button == MouseButtons.Left) WorkspaceCaption.BeginDrag(this, title.PointToScreen(args.Location));
+            };
             actions.Controls.Add(apply);
             if (firstSelection)
             {
@@ -105,7 +109,7 @@ namespace Neurocle.WinForms
         protected override void OnShown(EventArgs e)
         {
             Rectangle area = Screen.FromControl(Owner ?? this).WorkingArea;
-            int width = Math.Min(1672 * DeviceDpi / 96, Math.Min(Owner?.Width ?? area.Width, area.Width - 16));
+            int width = Math.Min(920 * DeviceDpi / 96, Math.Min(Owner?.Width ?? area.Width, area.Width - 16));
             int height = Math.Min(width * 941 / 1672, area.Height - 16);
             ClientSize = new Size(width, height);
             Left = area.Left + (area.Width - Width) / 2;

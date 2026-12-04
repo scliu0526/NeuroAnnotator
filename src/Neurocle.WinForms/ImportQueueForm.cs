@@ -48,8 +48,9 @@ namespace Neurocle.WinForms
             {
                 // WS_CAPTION combines WS_BORDER and WS_DLGFRAME. Keep the outer border for native resizing.
                 const int dialogFrameStyle = 0x00400000;
+                const int captionStyle = 0x00C00000;
                 CreateParams parameters = base.CreateParams;
-                parameters.Style &= ~dialogFrameStyle;
+                parameters.Style &= ~(dialogFrameStyle | captionStyle);
                 return parameters;
             }
         }
@@ -210,6 +211,8 @@ namespace Neurocle.WinForms
             if (jsonExport != null) return Path.GetFileName(jsonExport.OutputPath);
             var zipExport = request as ImageZipExportJobRequest;
             if (zipExport != null) return Path.GetFileName(zipExport.OutputPath);
+            var roiExport = request as RoiZipExportJobRequest;
+            if (roiExport != null) return Path.GetFileName(roiExport.OutputPath);
             return request.Kind.ToString();
         }
 
@@ -224,7 +227,7 @@ namespace Neurocle.WinForms
             {
                 case ImportJobStatus.Waiting: return Strings.ImportQueueWaiting;
                 case ImportJobStatus.Running: return Strings.ImportQueueRunning;
-                case ImportJobStatus.Completed: return result != null && result.Warnings.Count > 0 ? Strings.ImportQueueCompletedWithWarnings : Strings.ImportQueueCompleted;
+                case ImportJobStatus.Completed: return result != null && (result.Warnings.Count > 0 || result.ExportWarnings.Count > 0) ? Strings.ImportQueueCompletedWithWarnings : Strings.ImportQueueCompleted;
                 case ImportJobStatus.Failed: return Strings.ImportQueueFailed;
                 case ImportJobStatus.Canceled: return Strings.ImportQueueCanceled;
                 default: return status.ToString();

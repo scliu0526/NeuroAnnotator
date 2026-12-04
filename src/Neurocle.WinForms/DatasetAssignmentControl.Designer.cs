@@ -456,7 +456,7 @@ namespace Neurocle.WinForms
             this.annotatedColumn.Width = 80;
             this.annotationCountColumn.Text = Strings.DatasetAnnotationCountColumn;
             this.annotationCountColumn.Width = 80;
-            this.retestColumn.Text = Strings.DatasetRetestColumn;
+            this.retestColumn.Text = "再測試";
             this.retestColumn.Width = 70;
             //
             // DatasetAssignmentControl

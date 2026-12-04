@@ -142,6 +142,8 @@ namespace Neurocle.Tests
                             Assert.IsNull(dialog.Selection);
                             Assert.IsTrue(cards[0].Focus());
                             Assert.IsFalse(start.Enabled, "Moving keyboard focus must leave Start disabled.");
+                            Assert.IsTrue(dialog.ClientSize.Width <= 920 * dialog.DeviceDpi / 96 + 1, "The appearance dialog should use the compact default size.");
+                            Assert.AreEqual(FormBorderStyle.None, dialog.FormBorderStyle);
                             cards[1].PerformClick();
                             Assert.IsTrue(start.Enabled);
                             Assert.IsNull(preference.Load());
@@ -183,6 +185,24 @@ namespace Neurocle.Tests
             finally
             {
                 Directory.Delete(directory, true);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(1F)]
+        [DataRow(1.5F)]
+        [DataRow(2F)]
+        public void Appearance_dialog_keeps_all_style_cards_usable_at_supported_scales(float scale)
+        {
+            using (var dialog = new AppearanceDialog(UiTheme.GraphiteBlue))
+            {
+                dialog.ClientSize = new Size((int)(920 * scale), (int)(517 * scale));
+                Invoke(dialog, "SizeDialogContent");
+                RadioButton[] cards = Descendants<RadioButton>(dialog).ToArray();
+                Assert.AreEqual(3, cards.Length);
+                Assert.IsTrue(cards.All(card => card.Width > 0 && card.Height > 0));
+                Assert.IsTrue(cards.All(card => card.Right <= dialog.ClientSize.Width));
+                Assert.IsTrue(cards.All(card => card.Bottom <= dialog.ClientSize.Height));
             }
         }
 
@@ -263,6 +283,25 @@ namespace Neurocle.Tests
             finally
             {
                 Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
+        public void Closing_requires_general_confirmation_before_busy_queue_confirmation()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                var messages = new List<string>();
+                form.CloseConfirmation = message =>
+                {
+                    messages.Add(message);
+                    return DialogResult.No;
+                };
+                form.Show();
+                Invoke(form, "RequestClose");
+                Assert.IsFalse(form.IsDisposed);
+                Assert.IsTrue(form.Visible);
+                CollectionAssert.AreEqual(new[] { "確定要關閉 Neurocle 嗎？" }, messages);
             }
         }
 
@@ -348,7 +387,7 @@ namespace Neurocle.Tests
                     StringAssert.Contains(Field<Label>(form, "exportJsonHint").Text, "類別定義");
                     Assert.IsTrue(Field<Panel>(form.ImageBrowser, "exportEmptyState").Visible);
                     ListView exportList = Field<ListView>(form.ImageBrowser, "list");
-                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "Retest" }, exportList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "再測試" }, exportList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     Control[] controls = Descendants<Control>(Field<Control>(form, "exportWorkspace")).ToArray();
                     Rectangle[] baseline = controls.Select(control => control.Bounds).ToArray();
                     Button settings = Field<Button>(form, "appearanceSettingsButton");
@@ -501,8 +540,7 @@ namespace Neurocle.Tests
                     Assert.AreEqual(0, ratios.GetRow(train.Parent));
                     Assert.AreEqual(1, ratios.GetRow(test.Parent));
                     Control spinButtons = train.Controls.Cast<Control>().Single(control => !(control is TextBox));
-                    RaiseEvent(train, "OnMouseEnter", EventArgs.Empty);
-                    Assert.IsTrue(spinButtons.Visible);
+                    Assert.IsFalse(spinButtons.Visible, "Native arrows are hidden behind the themed numeric control.");
                     TextBox editor = train.Controls.OfType<TextBox>().Single();
                     Assert.IsTrue(editor.Width >= TextRenderer.MeasureText("80", editor.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
                     train.UpButton();
@@ -771,7 +809,7 @@ namespace Neurocle.Tests
             using (var focused = new Bitmap(button.Width, button.Height))
             {
                 button.DrawToBitmap(focused, button.ClientRectangle);
-                Assert.AreEqual(UiTheme.GraphiteBlue.Focus.ToArgb(), focused.GetPixel(3, 3).ToArgb());
+                Assert.AreNotEqual(UiTheme.GraphiteBlue.Focus.ToArgb(), focused.GetPixel(3, 3).ToArgb());
             }
             using (var enabled = new Bitmap(button.Width, button.Height))
             using (var disabled = new Bitmap(button.Width, button.Height))
@@ -1271,7 +1309,7 @@ namespace Neurocle.Tests
                 ProgressBar completedProgress = Field<ProgressBar>(cards.Controls[2], "progressBar");
                 Assert.AreEqual(50, runningProgress.Value);
                 Assert.AreEqual(100, completedProgress.Value);
-                Assert.AreEqual(520, form.ClientSize.Width);
+                Assert.AreEqual(522, form.ClientSize.Width);
                 Assert.AreEqual(FormBorderStyle.Sizable, form.FormBorderStyle);
                 Assert.AreEqual(0, form.MaximumSize.Height, "The queue window must not define a maximum height.");
                 Assert.AreEqual(804, ImportQueueForm.ScaleFixedWidthForDpi(form.Width, 96, 144), "The fixed logical width must scale at 150% DPI.");
@@ -1285,6 +1323,40 @@ namespace Neurocle.Tests
                 Assert.IsTrue(form.ClientSize.Height >= form.MinimumSize.Height, "The queue window must retain enough height to display job cards and progress bars.");
                 jobs.Items[2].Selected = true;
                 Assert.IsFalse(Field<Button>(form, "cancelButton").Enabled);
+            }
+        }
+
+        [STATestMethod]
+        public void Import_queue_animates_only_running_job_status_glyph()
+        {
+            using (var form = new ImportQueueForm())
+            {
+                form.UpdateJobs(new[]
+                {
+                    new ImportJobSnapshot(Guid.NewGuid(), new ImageFilesImportJobRequest(new[] { "running.png" }), ImportJobStatus.Running, new ImportJobProgress(1, 2, 1, 0), null, null),
+                    new ImportJobSnapshot(Guid.NewGuid(), new ImageFilesImportJobRequest(new[] { "waiting.png" }), ImportJobStatus.Waiting, null, null, null)
+                });
+                form.Show();
+                System.Windows.Forms.Application.DoEvents();
+                FlowLayoutPanel cards = Field<FlowLayoutPanel>(form, "cardsPanel");
+                System.Windows.Forms.Timer runningTimer = Field<System.Windows.Forms.Timer>(cards.Controls[0], "statusAnimation");
+                System.Windows.Forms.Timer waitingTimer = Field<System.Windows.Forms.Timer>(cards.Controls[1], "statusAnimation");
+                Assert.IsTrue(runningTimer.Enabled);
+                Assert.IsFalse(waitingTimer.Enabled);
+                int angle = Field<int>(cards.Controls[0], "statusAngle");
+                DateTime deadline = DateTime.UtcNow.AddSeconds(2);
+                while (Field<int>(cards.Controls[0], "statusAngle") == angle && DateTime.UtcNow < deadline)
+                {
+                    System.Windows.Forms.Application.DoEvents();
+                    Thread.Sleep(20);
+                }
+                Assert.AreNotEqual(angle, Field<int>(cards.Controls[0], "statusAngle"));
+                form.UpdateJobs(new[]
+                {
+                    new ImportJobSnapshot(Guid.NewGuid(), new ImageFilesImportJobRequest(new[] { "done.png" }), ImportJobStatus.Completed, new ImportJobProgress(2, 2, 2, 0), new ImportJobResult(false, new[] { "done" }), null)
+                });
+                System.Windows.Forms.Application.DoEvents();
+                Assert.IsFalse(Field<System.Windows.Forms.Timer>(Field<FlowLayoutPanel>(form, "cardsPanel").Controls[0], "statusAnimation").Enabled);
             }
         }
 
@@ -1833,6 +1905,130 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Completed_image_file_and_folder_imports_refresh_the_image_browser(bool folder)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            string projectPath = Path.Combine(directory, "project.neurocle");
+            string sourceDirectory = Path.Combine(directory, "incoming");
+            string sourcePath = folder ? Path.Combine(sourceDirectory, "folder-image.png") : Path.Combine(directory, "file-image.png");
+            string existingMatchPath = Path.Combine(directory, "existing-image.png");
+            string existingNonMatchPath = Path.Combine(directory, "existing-other.png");
+            Directory.CreateDirectory(folder ? sourceDirectory : directory);
+            try
+            {
+                CreateSolidImage(sourcePath, Color.MediumPurple, 20);
+                CreateSolidImage(existingMatchPath, Color.DarkOrange, 20);
+                CreateSolidImage(existingNonMatchPath, Color.DarkSlateBlue, 20);
+                using (var store = ProjectStore.Create(projectPath))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    store.ImportFiles(new[] { existingMatchPath });
+                    store.ImportFiles(new[] { existingNonMatchPath });
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    System.Windows.Forms.Application.DoEvents();
+                    Field<TextBox>(form.ImageBrowser, "search").Text = "image";
+                    ImportJobQueue queue = Field<ImportJobQueue>(form, "importJobQueue");
+                    ImportJobRequest request = folder
+                        ? (ImportJobRequest)new FolderImportJobRequest(sourceDirectory, false)
+                        : new ImageFilesImportJobRequest(new[] { sourcePath });
+
+                    queue.Enqueue(request);
+                    Assert.IsTrue(queue.WaitUntilIdle(TimeSpan.FromSeconds(10)));
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                    while (form.ImageBrowser.Rows.Count != 3 && DateTime.UtcNow < deadline)
+                    {
+                        System.Windows.Forms.Application.DoEvents();
+                        Thread.Sleep(10);
+                    }
+
+                    TabControl pages = form.Controls.OfType<TabControl>().Single();
+                    foreach (TabPage page in new[]
+                    {
+                        Field<TabPage>(form, "imagesPage"),
+                        Field<TabPage>(form, "annotationPage"),
+                        Field<TabPage>(form, "datasetPage"),
+                        Field<TabPage>(form, "exportPage")
+                    })
+                    {
+                        pages.SelectedTab = page;
+                        System.Windows.Forms.Application.DoEvents();
+                        ListView list = Field<ListView>(form.ImageBrowser, "list");
+                        Assert.AreEqual(3, form.ImageBrowser.Rows.Count, "The refreshed source must retain all project images.");
+                        Assert.AreEqual(2, list.Items.Count, folder ? "Folder import must refresh the filtered image browser." : "File import must refresh the filtered image browser.");
+                        CollectionAssert.AreEquivalent(new[] { "existing-image.png", folder ? "folder-image.png" : "file-image.png" },
+                            Enumerable.Range(0, list.Items.Count).Select(index => list.Items[index].SubItems[1].Text).ToArray());
+                        Assert.AreEqual("image", Field<TextBox>(form.ImageBrowser, "search").Text, "Import refresh must preserve the file-name search.");
+                    }
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
+        [DataRow("backup", true)]
+        [DataRow("not-found", false)]
+        public void Restoring_a_backup_preserves_search_and_exposes_empty_results(string searchText, bool expectsMatch)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            string projectPath = Path.Combine(directory, "project.neurocle");
+            string backupImagePath = Path.Combine(directory, "backup-image.png");
+            string currentImagePath = Path.Combine(directory, "current-only.png");
+            Func<DateTime> originalClock = ProjectStore.UtcNow;
+            Directory.CreateDirectory(directory);
+            try
+            {
+                CreateSolidImage(backupImagePath, Color.CadetBlue, 20);
+                CreateSolidImage(currentImagePath, Color.DarkKhaki, 20);
+                ProjectStore.UtcNow = () => new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
+                using (var created = ProjectStore.Create(projectPath)) created.ImportFiles(new[] { backupImagePath });
+                ProjectStore.UtcNow = () => new DateTime(2026, 10, 2, 8, 0, 0, DateTimeKind.Utc);
+                using (var current = ProjectStore.Open(projectPath))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    ProjectBackup backup = current.GetBackups().Single(item => Path.GetFileName(item.Path) == "daily-2026-10-02.neurocle");
+                    current.ImportFiles(new[] { currentImagePath });
+                    Invoke(form, "ReplaceProject", current);
+                    form.Show();
+                    System.Windows.Forms.Application.DoEvents();
+                    TextBox search = Field<TextBox>(form.ImageBrowser, "search");
+                    search.Text = searchText;
+                    System.Windows.Forms.Application.DoEvents();
+
+                    IProjectSession restored = current.RestoreBackup(backup.Path);
+                    Invoke(form, "ReplaceProject", restored);
+                    System.Windows.Forms.Application.DoEvents();
+
+                    ListView list = Field<ListView>(form.ImageBrowser, "list");
+                    Panel emptyResults = Field<Panel>(form.ImageBrowser, "searchEmptyState");
+                    Assert.AreEqual(searchText, search.Text);
+                    Assert.AreEqual(expectsMatch ? 1 : 0, list.Items.Count);
+                    Assert.AreEqual(!expectsMatch, emptyResults.Visible);
+                    Assert.AreEqual(1, form.ImageBrowser.Rows.Count);
+
+                    if (!expectsMatch)
+                    {
+                        search.Clear();
+                        System.Windows.Forms.Application.DoEvents();
+                        Assert.AreEqual(1, list.Items.Count);
+                        Assert.IsFalse(emptyResults.Visible);
+                    }
+                    form.Close();
+                }
+            }
+            finally
+            {
+                ProjectStore.UtcNow = originalClock;
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         public void Canceled_image_import_job_navigates_to_its_successfully_imported_images()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
@@ -1929,6 +2125,9 @@ namespace Neurocle.Tests
                 SendRightButtonDown(list, blank);
                 System.Windows.Forms.Application.DoEvents();
                 CollectionAssert.AreEquivalent(new[] { images[0].Id, images[1].Id }, browser.SelectedImageIds.ToArray(), "Right-clicking blank list space must not clear the batch selection.");
+                SendLeftButtonDown(list, blank);
+                System.Windows.Forms.Application.DoEvents();
+                CollectionAssert.AreEquivalent(new[] { images[0].Id, images[1].Id }, browser.SelectedImageIds.ToArray(), "Left-clicking blank list space must not clear the batch selection.");
 
                 Point originalCursor = Cursor.Position;
                 IReadOnlyList<string> clearedRetestImageIds = null;
@@ -2008,6 +2207,9 @@ namespace Neurocle.Tests
                 SendRightButtonDown(list, blank);
                 System.Windows.Forms.Application.DoEvents();
                 CollectionAssert.AreEquivalent(new[] { rows[0].Image.Id, rows[1].Image.Id }, assignments.SelectedImageIds.ToArray(), "Right-clicking blank dataset space must not clear the batch selection.");
+                SendLeftButtonDown(list, blank);
+                System.Windows.Forms.Application.DoEvents();
+                CollectionAssert.AreEquivalent(new[] { rows[0].Image.Id, rows[1].Image.Id }, assignments.SelectedImageIds.ToArray(), "Left-clicking blank dataset space must not clear the batch selection.");
 
                 Point originalCursor = Cursor.Position;
                 IReadOnlyList<string> clearedRetestImageIds = null;
@@ -2263,6 +2465,8 @@ namespace Neurocle.Tests
                     {
                         Invoke(form, "ApplyAppearance", theme);
                         ToolStripMenuItem[] groups = form.MainMenuStrip.Items.OfType<ToolStripMenuItem>().ToArray();
+                        Assert.IsTrue(form.MainMenuStrip.Padding.Top > 0, "The themed menu must retain a visible top inset.");
+                        Assert.IsTrue(groups.All(group => group.Bounds.Top >= form.MainMenuStrip.Padding.Top), "Menu items must stay below the themed top inset.");
                         CollectionAssert.AreEqual(new[] { "專案", "工作", "管理", "說明" }, groups.Select(item => item.Text).ToArray());
                         UiGlyph[][] glyphs =
                         {
@@ -2341,7 +2545,7 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
-        public void Help_menu_lists_shortcuts_with_their_scope_and_text_focus_conditions()
+        public void Help_menu_lists_shortcuts_with_their_scope_only()
         {
             using (var form = new MainForm(new ProjectLifecycle()))
             using (var shortcuts = new KeyboardShortcutsForm())
@@ -2349,15 +2553,12 @@ namespace Neurocle.Tests
                 ToolStripMenuItem help = form.MainMenuStrip.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "說明");
                 Assert.IsTrue(help.DropDownItems.OfType<ToolStripMenuItem>().Any(item => item.Text == "快捷鍵"));
                 Assert.AreEqual(3, shortcuts.Shortcuts.Columns.Count);
+                Assert.AreEqual("適用範圍", shortcuts.Shortcuts.Columns[2].Text);
+                Assert.AreEqual(UiTheme.GraphiteBlue.Panel.ToArgb(), Field<Panel>(shortcuts, "caption").BackColor.ToArgb());
                 string[] rows = shortcuts.Shortcuts.Items.Cast<ListViewItem>().Select(item => item.Text).ToArray();
                 CollectionAssert.IsSubsetOf(new[] { "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Y", "Ctrl+C", "Ctrl+V", "Ctrl+A", "F", "[", "Z", "X", "↑／↓", "Delete", "Esc" }, rows);
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Ctrl+C").SubItems[2].Text, "文字輸入時");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Ctrl+V").SubItems[2].Text, "多張圖片");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Ctrl+V").SubItems[2].Text, "複製快照須屬於目前");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Ctrl+A").SubItems[2].Text, "不限制目前工具");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Delete").SubItems[2].Text, "不限制目前工具");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "Delete").SubItems[2].Text, "取得焦點");
-                StringAssert.Contains(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Single(item => item.Text == "F").SubItems[2].Text, "文字輸入時不觸發");
+                Assert.IsFalse(shortcuts.Shortcuts.Items.Cast<ListViewItem>().Select(item => item.SubItems[2].Text)
+                    .Any(text => text.Contains("文字輸入") || text.Contains("條件") || text.Contains("取得焦點")));
                 Assert.IsTrue(rows.Contains("滑鼠右鍵拖曳"));
                 Assert.IsTrue(rows.Contains("Ctrl+滑鼠滾輪"));
 
@@ -2404,6 +2605,7 @@ namespace Neurocle.Tests
                 Assert.AreEqual(2, list.Columns.Count, "The image page must only show sequence and file name columns.");
                 control.LoadRows(new[] { new ImageListRow(image, new[] { "class1" }, 1, true, true) }, Path.GetTempPath());
                 Assert.AreEqual(4, list.Columns.Count, "Annotation pages must show class and annotation count columns when applicable.");
+                Assert.IsTrue(list.Columns[0].Width > 0, "Workflow pages must keep the sequence column visible.");
             }
         }
 
@@ -2420,6 +2622,36 @@ namespace Neurocle.Tests
                 Assert.AreEqual(6, args.Item.SubItems.Count,
                     "A virtual item must cover the maximum native column shape while queued column notifications are being drained.");
                 Assert.AreEqual("image.png", args.Item.SubItems[1].Text);
+            }
+        }
+
+        [TestMethod]
+        public void Image_browser_refresh_reuses_columns_when_the_schema_is_unchanged()
+        {
+            using (var browser = new ImageBrowserControl())
+            {
+                ProjectImage image = new ProjectImage("image", "image.png", "image.png", "hash", 1, 1, 1);
+                browser.LoadRows(new[] { new ImageListRow(image, new[] { "class1" }, 1, true, true) }, Path.GetTempPath());
+                ListView list = Field<ListView>(browser, "list");
+                ColumnHeader[] columns = list.Columns.Cast<ColumnHeader>().ToArray();
+                browser.LoadRows(new[] { new ImageListRow(image, new[] { "class2" }, 2, true, true) }, Path.GetTempPath());
+                CollectionAssert.AreEqual(columns, list.Columns.Cast<ColumnHeader>().ToArray(),
+                    "Refreshing unchanged annotation data must not rebuild the list columns.");
+            }
+        }
+
+        [TestMethod]
+        public void Workspace_track_bar_clicks_map_left_and_right_of_thumb_to_values()
+        {
+            using (var track = new WorkspaceTrackBar { Width = 218, Height = 28, Minimum = 0, Maximum = 100, Value = 50 })
+            {
+                track.CreateControl();
+                Invoke(track, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 10, 14, 0));
+                Invoke(track, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, 10, 14, 0));
+                Assert.IsTrue(track.Value < 50, "Clicking left of the thumb must decrease the value.");
+                Invoke(track, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 208, 14, 0));
+                Invoke(track, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, 208, 14, 0));
+                Assert.AreEqual(100, track.Value, "Clicking right of the thumb must reach the maximum value.");
             }
         }
 
@@ -2460,10 +2692,19 @@ namespace Neurocle.Tests
 
                     pages.SelectedTab = Field<TabPage>(form, "annotationPage");
                     System.Windows.Forms.Application.DoEvents();
-                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "再測試" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
-                    Assert.AreEqual(imageList.ClientSize.Width, imageList.Columns.Cast<ColumnHeader>().Sum(column => column.Width),
-                        "An annotation list without vertical scrolling must fill its entire header with the themed columns.");
+                    Assert.IsTrue(imageList.Columns[0].Width > 0, "The annotation sequence number must remain visible.");
+                    Assert.IsTrue(imageList.Columns.Cast<ColumnHeader>().Sum(column => column.Width) >= imageList.ClientSize.Width,
+                        "The default workflow widths may exceed the list and must then remain horizontally scrollable.");
+                    int classWidth = imageList.Columns[2].Width;
+                    imageList.Columns[2].Width = classWidth + 17;
+                    Invoke(form.ImageBrowser, "SaveColumnWidths");
+                    pages.SelectedTab = Field<TabPage>(form, "imagesPage");
+                    System.Windows.Forms.Application.DoEvents();
+                    pages.SelectedTab = Field<TabPage>(form, "annotationPage");
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.AreEqual(classWidth + 17, imageList.Columns[2].Width, "Each page must retain manually adjusted column widths while navigating.");
 
                     pages.SelectedTab = Field<TabPage>(form, "datasetPage");
                     System.Windows.Forms.Application.DoEvents();
@@ -2472,13 +2713,13 @@ namespace Neurocle.Tests
                     ListView datasetList = Field<ListView>(form.DatasetAssignments, "list");
                     Assert.IsTrue(datasetList.Visible);
                     Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "資料集"));
-                    Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "Retest"));
+                    Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "再測試"));
                     Assert.IsTrue(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "標註數量"));
                     Assert.IsNotNull(datasetList.ContextMenuStrip);
 
                     pages.SelectedTab = Field<TabPage>(form, "exportPage");
                     System.Windows.Forms.Application.DoEvents();
-                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                    CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "標註數量", "資料集", "再測試" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     Assert.IsTrue(form.ImageBrowser.RetestContextMenuEnabled);
 
                     annotationSets.SelectedItem = AnnotationSet(annotationSets, claSet.Id);
@@ -2490,7 +2731,7 @@ namespace Neurocle.Tests
                     {
                         pages.SelectedTab = page;
                         System.Windows.Forms.Application.DoEvents();
-                        CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "Retest" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
+                        CollectionAssert.AreEqual(new[] { "序號", "檔名", "類別", "資料集", "再測試" }, imageList.Columns.Cast<ColumnHeader>().Select(column => column.Text).ToArray());
                     }
                     pages.SelectedTab = Field<TabPage>(form, "datasetPage");
                     Assert.IsFalse(datasetList.Columns.Cast<ColumnHeader>().Any(column => column.Text == "標註數量"));
@@ -2778,6 +3019,63 @@ namespace Neurocle.Tests
                 form.AnnotationCanvas.SetZoomPercent(150);
                 Assert.AreEqual(form.AnnotationCanvas.Zoom, form.ImageCanvas.Zoom, 0.0001d);
 
+            }
+        }
+
+        [TestMethod]
+        public void Workspace_splitters_keep_adjusted_widths_and_minimums_across_pages()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                form.ClientSize = new Size(1400, 800);
+                form.CreateControl();
+                form.PerformLayout();
+                TabControl pages = form.Controls.OfType<TabControl>().Single();
+                Splitter imageSplitter = Field<Splitter>(form, "imagesBrowserSplitter");
+                Splitter annotationSplitter = Field<Splitter>(form, "annotationBrowserSplitter");
+                Splitter sidebarSplitter = Field<Splitter>(form, "annotationSidebarSplitter");
+                Assert.IsTrue(imageSplitter.MinSize >= 240);
+                Assert.IsTrue(annotationSplitter.MinSize >= 240);
+                Assert.IsTrue(sidebarSplitter.MinSize >= 220);
+                pages.SelectedIndex = 0;
+                SetField(form, "imagesBrowserWidth", 360);
+                Invoke(form, "ResizeImageBrowserForWorkspace");
+                Assert.AreEqual(360, form.ImageBrowser.Width);
+                pages.SelectedIndex = 1;
+                SetField(form, "annotationBrowserWidth", 330);
+                Invoke(form, "ResizeImageBrowserForWorkspace");
+                Assert.AreEqual(330, form.ImageBrowser.Width);
+                pages.SelectedIndex = 0;
+                Assert.AreEqual(360, form.ImageBrowser.Width);
+                pages.SelectedIndex = 1;
+                Assert.IsTrue(Field<Control>(form, "annotationSidebar").Width >= 220);
+            }
+        }
+
+        [TestMethod]
+        public void Compact_workspace_scales_large_control_text_and_glyphs_only()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                form.ClientSize = new Size(1600, 900);
+                form.CreateControl();
+                form.PerformLayout();
+                ThemeButton imageFit = Field<ThemeButton>(form, "imageFit");
+                ThemeButton appearanceSettings = Field<ThemeButton>(form, "appearanceSettingsButton");
+                float desktopText = imageFit.TextSize;
+                int desktopGlyph = imageFit.GlyphSize;
+                int desktopAppearanceGlyph = appearanceSettings.GlyphSize;
+                Invoke(form, "UpdateCompactWorkspace");
+                form.ClientSize = new Size(640, 360);
+                Invoke(form, "UpdateCompactWorkspace");
+                Assert.IsTrue(imageFit.TextSize < desktopText);
+                Assert.IsTrue(imageFit.GlyphSize < desktopGlyph);
+                Assert.IsTrue(appearanceSettings.GlyphSize < desktopAppearanceGlyph);
+                Assert.AreEqual(10F, Field<ThemeButton>(form, "importImagesButton").TextSize);
+                form.ClientSize = new Size(1600, 900);
+                Invoke(form, "UpdateCompactWorkspace");
+                Assert.AreEqual(desktopText, imageFit.TextSize);
+                Assert.AreEqual(desktopGlyph, imageFit.GlyphSize);
             }
         }
 
@@ -3846,6 +4144,14 @@ namespace Neurocle.Tests
                     pages.SelectedIndex = 1;
                     System.Windows.Forms.Application.DoEvents();
                     Assert.IsTrue(annotationHost.HorizontalScrollBar.Visible && annotationHost.VerticalScrollBar.Visible);
+                    ImageCanvasControl.CanvasViewState viewBeforePageRoundTrip = form.AnnotationCanvas.ViewState;
+                    pages.SelectedIndex = 0;
+                    System.Windows.Forms.Application.DoEvents();
+                    pages.SelectedIndex = 1;
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.AreEqual(viewBeforePageRoundTrip.Zoom, form.AnnotationCanvas.ViewState.Zoom, 0.001d);
+                    Assert.AreEqual(viewBeforePageRoundTrip.Origin, form.AnnotationCanvas.ViewState.Origin,
+                        "Switching between image and annotation pages must preserve the same-size canvas position.");
 
                     int oldScroll = annotationHost.HorizontalScrollBar.Value;
                     int newScroll = 100;
@@ -7227,7 +7533,7 @@ namespace Neurocle.Tests
                     TextBox editor = opacityValue.Controls.OfType<TextBox>().Single();
                     Control spinner = opacityValue.Controls.Cast<Control>().Single(control => control != editor);
                     Assert.IsTrue(opacityFrame.ClientRectangle.Contains(opacityValue.Bounds));
-                    Assert.IsTrue(spinner.Visible);
+                    Assert.IsFalse(spinner.Visible);
                     Assert.IsTrue(editor.Width >= TextRenderer.MeasureText("100", editor.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
 
                     Invoke(form, "RefreshAnnotationSets", new object[] { null });
@@ -7672,6 +7978,13 @@ namespace Neurocle.Tests
             const int rightButtonDownMessage = 0x0204;
             long position = unchecked((ushort)(short)location.X) | ((long)unchecked((ushort)(short)location.Y) << 16);
             SendWindowMessage(control.Handle, rightButtonDownMessage, new IntPtr(0x0002), new IntPtr(position));
+        }
+
+        private static void SendLeftButtonDown(Control control, Point location)
+        {
+            int leftButtonDownMessage = 0x0201;
+            int position = (location.Y << 16) | (location.X & 0xffff);
+            SendWindowMessage(control.Handle, leftButtonDownMessage, IntPtr.Zero, new IntPtr(position));
         }
 
         private static T Field<T>(object target, string fieldName)

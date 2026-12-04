@@ -58,7 +58,7 @@ namespace Neurocle.WinForms
             fullRecord.Hide(this);
             fullRecord.SetToolTip(this, string.Empty);
             AccessibleDescription = SelectedItem == null ? string.Empty : GetItemText(SelectedItem);
-            if (!Focused || !ShowFocusCues || SelectedIndex < 0) return;
+            if (SelectedIndex < 0) return;
             string text = ClippedRecordText(SelectedIndex);
             if (text.Length > 0)
                 fullRecord.Show(text, this, 12 * DeviceDpi / 96, GetItemRectangle(SelectedIndex).Bottom, 4500);
@@ -104,8 +104,6 @@ namespace Neurocle.WinForms
             var label = new Rectangle(textLeft, args.Bounds.Top, Math.Max(1, args.Bounds.Right - textLeft - 8), args.Bounds.Height);
             TextRenderer.DrawText(args.Graphics, GetItemText(Items[args.Index]), Font, label, foreground,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
-            if ((args.State & DrawItemState.Focus) != 0 && Focused && ShowFocusCues && args.Bounds.Width > 8)
-                ControlPaint.DrawFocusRectangle(args.Graphics, Rectangle.Inflate(args.Bounds, -4, -4), foreground, theme.Background);
         }
     }
 
@@ -124,8 +122,9 @@ namespace Neurocle.WinForms
             get
             {
                 const int dialogFrameStyle = 0x00400000;
+                const int captionStyle = 0x00C00000;
                 CreateParams parameters = base.CreateParams;
-                parameters.Style &= ~dialogFrameStyle;
+                parameters.Style &= ~(dialogFrameStyle | captionStyle);
                 return parameters;
             }
         }

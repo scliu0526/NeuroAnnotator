@@ -52,7 +52,7 @@ namespace Neurocle.WinForms
             this.shortcutsList.HeaderStyle = ColumnHeaderStyle.Nonclickable;
             this.shortcutsList.Columns.Add("按鍵", 177);
             this.shortcutsList.Columns.Add("功能", 259);
-            this.shortcutsList.Columns.Add("適用範圍與條件", 420);
+            this.shortcutsList.Columns.Add("適用範圍", 420);
 
             this.AutoScaleDimensions = new SizeF(96F, 96F);
             this.AutoScaleMode = AutoScaleMode.Dpi;

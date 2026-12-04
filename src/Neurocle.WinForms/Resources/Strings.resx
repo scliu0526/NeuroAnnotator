@@ -89,6 +89,7 @@
   <data name="ImportQueueCapacityReached" xml:space="preserve"><value>匯入佇列已達十筆等待中或執行中的上限。</value></data>
   <data name="OpenImportQueue" xml:space="preserve"><value>開啟匯入佇列</value></data>
   <data name="ImportQueueClosePrompt" xml:space="preserve"><value>目前有 {0} 筆執行中、{1} 筆等待中的匯入工作。要取消可取消工作並等待安全完成後關閉嗎？</value></data>
+  <data name="ClosePrompt" xml:space="preserve"><value>確定要關閉 Neurocle 嗎？</value></data>
   <data name="Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="ClearCompleted" xml:space="preserve"><value>清除已結束</value></data>
   <data name="ShowDetails" xml:space="preserve"><value>展開詳細</value></data>
