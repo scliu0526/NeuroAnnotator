@@ -142,6 +142,8 @@ namespace Neurocle.Tests
                             Assert.IsNull(dialog.Selection);
                             Assert.IsTrue(cards[0].Focus());
                             Assert.IsFalse(start.Enabled, "Moving keyboard focus must leave Start disabled.");
+                            Assert.IsTrue(dialog.ClientSize.Width <= 920 * dialog.DeviceDpi / 96 + 1, "The appearance dialog should use the compact default size.");
+                            Assert.AreEqual(FormBorderStyle.None, dialog.FormBorderStyle);
                             cards[1].PerformClick();
                             Assert.IsTrue(start.Enabled);
                             Assert.IsNull(preference.Load());
