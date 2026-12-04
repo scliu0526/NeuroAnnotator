@@ -63,7 +63,7 @@ namespace Neurocle.WinForms
                 annotationToolTips.SetToolTip(command, command.AccessibleName);
             foreach (ThemeButton command in new[] { newSet, renameSet, deleteSet, importAnnotationButton })
                 command.GlyphSize = 30;
-            annotationButtons = new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass, fit, showAnnotations, annotationZoomIn, annotationZoomOut,
+            annotationButtons = new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass, fit, showAnnotations, showAlignmentGuides, annotationZoomIn, annotationZoomOut,
                 obdSelect, obdRectangle, segSelect, segRectangle, segEllipse, segPolygon, segBrush, segLine, segEraser };
             SetAnnotationsVisible(canvas.AnnotationsVisible);
             imageCanvas.Paint += DrawEmptyImagePreview;
@@ -281,7 +281,8 @@ namespace Neurocle.WinForms
             annotationOpacity.Width = (compact ? 100 : 218) * dpi / 96;
             annotationOpacityFrame.Size = new Size(76 * dpi / 96, (compact ? 34 : 38) * dpi / 96);
             annotationOpacityFrame.Margin = compact ? new Padding(3) : new Padding(3, 6, 42, 3);
-            showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 48, 3);
+            showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 8, 3);
+            showAlignmentGuides.Margin = compact ? new Padding(3) : new Padding(3, 3, 48, 3);
             annotationZoomOut.Margin = compact ? new Padding(3) : new Padding(25, 3, 3, 3);
             annotationTools.Padding = new Padding((compact ? 3 : 0) * dpi / 96, (compact ? 0 : 23) * dpi / 96, 0, 0);
             annotationZoomIn.Width = annotationZoomOut.Width = (compact ? 38 : 44) * dpi / 96;

@@ -230,6 +230,7 @@ namespace Neurocle.WinForms
         // 記錄標註是否顯示並允許選取。
         private bool annotationsVisible = true;
         private string classificationLabel;
+        private bool alignmentGuidesVisible = true;
 
         private sealed class SegTransformLayer : IDisposable
         {
@@ -312,6 +313,12 @@ namespace Neurocle.WinForms
         {
             get { return classificationLabel; }
             set { if (classificationLabel == value) return; classificationLabel = value; Invalidate(); }
+        }
+
+        internal bool AlignmentGuidesVisible
+        {
+            get { return alignmentGuidesVisible; }
+            set { if (alignmentGuidesVisible == value) return; alignmentGuidesVisible = value; Invalidate(); }
         }
         // 取得或設定目前繪製預覽顏色。
         public Color PreviewColor
@@ -1119,6 +1126,7 @@ namespace Neurocle.WinForms
                     args.Graphics.DrawLine(pen, viewport.ImageToScreen(segLineStart.Value), viewport.ImageToScreen(segCursor));
                 }
             }
+            DrawAlignmentGuides(args.Graphics);
             DrawToolCursor(args.Graphics, polygonStartMarker);
             if (polygonStartMarker.HasValue)
             {
@@ -1874,10 +1882,27 @@ namespace Neurocle.WinForms
         /// <returns>計算後的整數矩形範圍。</returns>
         private Rectangle GetToolCursorBounds(PointF center)
         {
+            if (ShouldDrawAlignmentGuides()) return ClientRectangle;
             float radius = SegEnabled && (SegTool == SegToolKind.Brush || SegTool == SegToolKind.Line || SegTool == SegToolKind.Eraser)
                 ? (float)(SegStrokeWidth * viewport.Zoom / 2d + 14f)
                 : SegEnabled && SegTool == SegToolKind.Polygon ? 42f : 20f;
             return Rectangle.Round(new RectangleF(center.X - radius, center.Y - radius, radius * 2f, radius * 2f));
+        }
+
+        private bool ShouldDrawAlignmentGuides()
+        {
+            return alignmentGuidesVisible && hasToolCursor && ((ObdEnabled && !ObdSelectMode)
+                || (SegEnabled && SegTool.HasValue && SegTool != SegToolKind.Select));
+        }
+
+        private void DrawAlignmentGuides(Graphics graphics)
+        {
+            if (!ShouldDrawAlignmentGuides()) return;
+            using (var pen = new Pen(Color.FromArgb(105, Color.White)))
+            {
+                graphics.DrawLine(pen, toolCursor.X, 0, toolCursor.X, ClientSize.Height);
+                graphics.DrawLine(pen, 0, toolCursor.Y, ClientSize.Width, toolCursor.Y);
+            }
         }
 
         /// <summary>

@@ -98,6 +98,7 @@ namespace Neurocle.WinForms
             this.annotationOpacitySuffix = new Label();
             this.segOpacityLabel = new Label();
             this.showAnnotations = new ThemeButton();
+            this.showAlignmentGuides = new ThemeButton();
             this.fit = new ThemeButton();
             this.annotationZoomIn = new ThemeButton();
             this.annotationZoomOut = new ThemeButton();
@@ -311,6 +312,11 @@ namespace Neurocle.WinForms
             this.showAnnotations.Margin = new Padding(3, 3, 48, 3);
             this.showAnnotations.Name = "showAnnotations";
             this.showAnnotations.AccessibleName = Strings.ShowAnnotations;
+            this.showAlignmentGuides.Size = new Size(72, 44);
+            this.showAlignmentGuides.Margin = new Padding(3, 3, 48, 3);
+            this.showAlignmentGuides.Name = "showAlignmentGuides";
+            this.showAlignmentGuides.Text = "輔助線";
+            this.showAlignmentGuides.AccessibleName = "隱藏輔助線";
             this.segWidths.AutoSize = true;
             this.segWidths.ColumnCount = 3;
             this.segWidths.RowCount = 1;
@@ -358,7 +364,7 @@ namespace Neurocle.WinForms
             this.imageZoom.Items.AddRange(new object[] { Strings.FitToWindow, "10%", "50%", "75%", "100%", "125%", "150%", "200%" });
             this.imageZoom.SelectedIndex = 0;
             this.annotationHeader.Controls.AddRange(new Control[] { this.annotationSetCaption, this.annotationSets, this.newSet, this.renameSet, this.deleteSet, this.importAnnotationButton, this.segWidths });
-            this.annotationFooter.Controls.AddRange(new Control[] { this.fit, this.annotationZoomIn, this.zoom, this.annotationZoomOut, this.annotationOpacityFrame, this.annotationOpacity, this.segOpacityLabel, this.showAnnotations });
+            this.annotationFooter.Controls.AddRange(new Control[] { this.fit, this.annotationZoomIn, this.zoom, this.annotationZoomOut, this.annotationOpacityFrame, this.annotationOpacity, this.segOpacityLabel, this.showAlignmentGuides, this.showAnnotations });
             this.annotationSidebar.Dock = DockStyle.Right;
             this.annotationSidebar.Width = 268;
             this.annotationSidebar.Padding = new Padding(1, 16, 1, 1);
@@ -477,6 +483,7 @@ namespace Neurocle.WinForms
             this.annotationOpacity.ValueChanged += new System.EventHandler(this.AnnotationOpacity_ValueChanged);
             this.annotationOpacityValue.ValueChanged += new System.EventHandler(this.AnnotationOpacityValue_ValueChanged);
             this.showAnnotations.Click += new System.EventHandler(this.ShowAnnotations_Click);
+            this.showAlignmentGuides.Click += new System.EventHandler(this.ShowAlignmentGuides_Click);
             this.fit.Click += new System.EventHandler(this.Fit_Click);
             this.annotationZoomIn.Click += new System.EventHandler(this.AnnotationZoomIn_Click);
             this.annotationZoomOut.Click += new System.EventHandler(this.AnnotationZoomOut_Click);

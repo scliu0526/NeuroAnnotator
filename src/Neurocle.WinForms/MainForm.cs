@@ -70,6 +70,7 @@ namespace Neurocle.WinForms
         private Panel annotationOpacityFrame;
         private Label annotationOpacitySuffix;
         private ThemeButton showAnnotations;
+        private ThemeButton showAlignmentGuides;
         private ThemeButton addClass;
         private ThemeButton obdSelect;
         private ThemeButton obdRectangle;
@@ -695,6 +696,15 @@ namespace Neurocle.WinForms
         /// <param name="sender">使用者點擊的標註顯示按鈕。</param>
         /// <param name="args">按鈕的點擊事件資料。</param>
         private void ShowAnnotations_Click(object sender, EventArgs args) { SetAnnotationsVisible(!canvas.AnnotationsVisible); }
+
+        private void ShowAlignmentGuides_Click(object sender, EventArgs args)
+        {
+            bool visible = !canvas.AlignmentGuidesVisible;
+            imageCanvas.AlignmentGuidesVisible = visible;
+            canvas.AlignmentGuidesVisible = visible;
+            showAlignmentGuides.Text = visible ? "輔助線" : "輔助線(關)";
+            showAlignmentGuides.AccessibleName = visible ? "隱藏輔助線" : "顯示輔助線";
+        }
 
         /// <summary>
         /// 將目前作用中的畫布調整為符合視窗大小。
