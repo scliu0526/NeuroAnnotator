@@ -40,6 +40,7 @@ namespace Neurocle.WinForms
         private bool showExportEmptyState;
         private bool sizingColumns;
         private readonly Panel exportEmptyState = new Panel { Name = "exportEmptyState", AccessibleName = "專案尚無圖片", TabStop = false, Visible = false };
+        private readonly Panel searchEmptyState = new Panel { Name = "searchEmptyState", AccessibleName = "沒有符合搜尋條件的圖片", TabStop = false, Visible = false };
 
         internal bool ShowWorkflowSequence
         {
@@ -159,11 +160,14 @@ namespace Neurocle.WinForms
             search.GotFocus += (sender, args) => UpdateSearchHint();
             search.LostFocus += (sender, args) => UpdateSearchHint();
             search.TextChanged += (sender, args) => UpdateSearchHint();
-            list.ClientSizeChanged += (sender, args) => { SizeBrowserColumns(); LayoutExportEmptyState(); };
-            list.LocationChanged += (sender, args) => LayoutExportEmptyState();
+            list.ClientSizeChanged += (sender, args) => { SizeBrowserColumns(); LayoutExportEmptyState(); LayoutSearchEmptyState(); };
+            list.LocationChanged += (sender, args) => { LayoutExportEmptyState(); LayoutSearchEmptyState(); };
             Controls.Add(exportEmptyState);
             exportEmptyState.BringToFront();
             exportEmptyState.Paint += DrawExportEmptyState;
+            Controls.Add(searchEmptyState);
+            searchEmptyState.BringToFront();
+            searchEmptyState.Paint += DrawSearchEmptyState;
             LayoutSearch();
             Disposed += (sender, args) =>
             {
@@ -312,6 +316,7 @@ namespace Neurocle.WinForms
             foreach (int selectedIndex in visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index))
                 list.SelectedIndices.Add(selectedIndex);
             list.Invalidate();
+            LayoutSearchEmptyState();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -324,6 +329,8 @@ namespace Neurocle.WinForms
             theme.ColorSurface(list, theme.Input);
             theme.ColorSurface(exportEmptyState, theme.Input);
             exportEmptyState.Invalidate();
+            theme.ColorSurface(searchEmptyState, theme.Input);
+            searchEmptyState.Invalidate();
             theme.ColorSurface(search, theme.Input);
             theme.ColorSurface(searchHint, theme.Input);
             searchHint.ForeColor = theme.Muted;
@@ -380,6 +387,14 @@ namespace Neurocle.WinForms
             exportEmptyState.SetBounds(list.Left, list.Top + headingHeight, list.ClientSize.Width, Math.Max(0, list.ClientSize.Height - headingHeight));
         }
 
+        private void LayoutSearchEmptyState()
+        {
+            searchEmptyState.Visible = source.Count > 0 && visible.Count == 0 && search.Text.Length > 0;
+            if (!searchEmptyState.Visible) return;
+            int headingHeight = 47 * DeviceDpi / 96;
+            searchEmptyState.SetBounds(list.Left, list.Top + headingHeight, list.ClientSize.Width, Math.Max(0, list.ClientSize.Height - headingHeight));
+        }
+
         private void DrawExportEmptyState(object sender, PaintEventArgs e)
         {
             if (appearance == null) return;
@@ -388,6 +403,17 @@ namespace Neurocle.WinForms
             var icon = new Rectangle((exportEmptyState.Width - size) / 2, middle - size - 7, size, size);
             UiGlyphs.Draw(e.Graphics, UiGlyph.Images, icon, appearance.Muted);
             TextRenderer.DrawText(e.Graphics, exportEmptyState.AccessibleName, imageListFont, new Rectangle(0, middle, exportEmptyState.Width, size),
+                appearance.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        private void DrawSearchEmptyState(object sender, PaintEventArgs e)
+        {
+            if (appearance == null) return;
+            int size = 26 * DeviceDpi / 96;
+            int middle = searchEmptyState.Height / 2;
+            var icon = new Rectangle((searchEmptyState.Width - size) / 2, middle - size - 7, size, size);
+            UiGlyphs.Draw(e.Graphics, UiGlyph.Search, icon, appearance.Muted);
+            TextRenderer.DrawText(e.Graphics, searchEmptyState.AccessibleName, imageListFont, new Rectangle(0, middle, searchEmptyState.Width, size),
                 appearance.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 

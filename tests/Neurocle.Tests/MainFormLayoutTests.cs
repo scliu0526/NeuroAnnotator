@@ -1899,6 +1899,64 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        [DataRow("backup", true)]
+        [DataRow("not-found", false)]
+        public void Restoring_a_backup_preserves_search_and_exposes_empty_results(string searchText, bool expectsMatch)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            string projectPath = Path.Combine(directory, "project.neurocle");
+            string backupImagePath = Path.Combine(directory, "backup-image.png");
+            string currentImagePath = Path.Combine(directory, "current-only.png");
+            Func<DateTime> originalClock = ProjectStore.UtcNow;
+            Directory.CreateDirectory(directory);
+            try
+            {
+                CreateSolidImage(backupImagePath, Color.CadetBlue, 20);
+                CreateSolidImage(currentImagePath, Color.DarkKhaki, 20);
+                ProjectStore.UtcNow = () => new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
+                using (var created = ProjectStore.Create(projectPath)) created.ImportFiles(new[] { backupImagePath });
+                ProjectStore.UtcNow = () => new DateTime(2026, 10, 2, 8, 0, 0, DateTimeKind.Utc);
+                using (var current = ProjectStore.Open(projectPath))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    ProjectBackup backup = current.GetBackups().Single(item => Path.GetFileName(item.Path) == "daily-2026-10-02.neurocle");
+                    current.ImportFiles(new[] { currentImagePath });
+                    Invoke(form, "ReplaceProject", current);
+                    form.Show();
+                    System.Windows.Forms.Application.DoEvents();
+                    TextBox search = Field<TextBox>(form.ImageBrowser, "search");
+                    search.Text = searchText;
+                    System.Windows.Forms.Application.DoEvents();
+
+                    IProjectSession restored = current.RestoreBackup(backup.Path);
+                    Invoke(form, "ReplaceProject", restored);
+                    System.Windows.Forms.Application.DoEvents();
+
+                    ListView list = Field<ListView>(form.ImageBrowser, "list");
+                    Panel emptyResults = Field<Panel>(form.ImageBrowser, "searchEmptyState");
+                    Assert.AreEqual(searchText, search.Text);
+                    Assert.AreEqual(expectsMatch ? 1 : 0, list.Items.Count);
+                    Assert.AreEqual(!expectsMatch, emptyResults.Visible);
+                    Assert.AreEqual(1, form.ImageBrowser.Rows.Count);
+
+                    if (!expectsMatch)
+                    {
+                        search.Clear();
+                        System.Windows.Forms.Application.DoEvents();
+                        Assert.AreEqual(1, list.Items.Count);
+                        Assert.IsFalse(emptyResults.Visible);
+                    }
+                    form.Close();
+                }
+            }
+            finally
+            {
+                ProjectStore.UtcNow = originalClock;
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         public void Canceled_image_import_job_navigates_to_its_successfully_imported_images()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
