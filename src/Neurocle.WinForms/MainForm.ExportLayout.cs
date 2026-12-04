@@ -149,6 +149,7 @@ namespace Neurocle.WinForms
             int commandWidth = Math.Max(1, Math.Min(382 * scale / 96, wrap ? width - 48 * scale / 96 : (width - 70 * scale / 96) / 2));
             int commandHeight = 63 * scale / 96;
             exportSelected.Size = exportAll.Size = new Size(commandWidth, commandHeight);
+            exportRoiSelected.Size = exportRoiAll.Size = new Size(commandWidth, commandHeight);
             exportJson.Size = new Size(Math.Max(1, Math.Min(400 * scale / 96, width - 44 * scale / 96)), commandHeight);
             foreach (ThemeButton command in new[] { exportSelected, exportAll, exportRoiSelected, exportRoiAll })
             {
