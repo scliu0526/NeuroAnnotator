@@ -1833,6 +1833,72 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Completed_image_file_and_folder_imports_refresh_the_image_browser(bool folder)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
+            string projectPath = Path.Combine(directory, "project.neurocle");
+            string sourceDirectory = Path.Combine(directory, "incoming");
+            string sourcePath = folder ? Path.Combine(sourceDirectory, "folder-image.png") : Path.Combine(directory, "file-image.png");
+            string existingMatchPath = Path.Combine(directory, "existing-image.png");
+            string existingNonMatchPath = Path.Combine(directory, "existing-other.png");
+            Directory.CreateDirectory(folder ? sourceDirectory : directory);
+            try
+            {
+                CreateSolidImage(sourcePath, Color.MediumPurple, 20);
+                CreateSolidImage(existingMatchPath, Color.DarkOrange, 20);
+                CreateSolidImage(existingNonMatchPath, Color.DarkSlateBlue, 20);
+                using (var store = ProjectStore.Create(projectPath))
+                using (var form = new MainForm(new ProjectLifecycle()))
+                {
+                    store.ImportFiles(new[] { existingMatchPath });
+                    store.ImportFiles(new[] { existingNonMatchPath });
+                    Invoke(form, "ReplaceProject", store);
+                    form.Show();
+                    System.Windows.Forms.Application.DoEvents();
+                    Field<TextBox>(form.ImageBrowser, "search").Text = "image";
+                    ImportJobQueue queue = Field<ImportJobQueue>(form, "importJobQueue");
+                    ImportJobRequest request = folder
+                        ? (ImportJobRequest)new FolderImportJobRequest(sourceDirectory, false)
+                        : new ImageFilesImportJobRequest(new[] { sourcePath });
+
+                    queue.Enqueue(request);
+                    Assert.IsTrue(queue.WaitUntilIdle(TimeSpan.FromSeconds(10)));
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                    while (form.ImageBrowser.Rows.Count != 3 && DateTime.UtcNow < deadline)
+                    {
+                        System.Windows.Forms.Application.DoEvents();
+                        Thread.Sleep(10);
+                    }
+
+                    TabControl pages = form.Controls.OfType<TabControl>().Single();
+                    foreach (TabPage page in new[]
+                    {
+                        Field<TabPage>(form, "imagesPage"),
+                        Field<TabPage>(form, "annotationPage"),
+                        Field<TabPage>(form, "datasetPage"),
+                        Field<TabPage>(form, "exportPage")
+                    })
+                    {
+                        pages.SelectedTab = page;
+                        System.Windows.Forms.Application.DoEvents();
+                        ListView list = Field<ListView>(form.ImageBrowser, "list");
+                        Assert.AreEqual(3, form.ImageBrowser.Rows.Count, "The refreshed source must retain all project images.");
+                        Assert.AreEqual(2, list.Items.Count, folder ? "Folder import must refresh the filtered image browser." : "File import must refresh the filtered image browser.");
+                        CollectionAssert.AreEquivalent(new[] { "existing-image.png", folder ? "folder-image.png" : "file-image.png" },
+                            Enumerable.Range(0, list.Items.Count).Select(index => list.Items[index].SubItems[1].Text).ToArray());
+                        Assert.AreEqual("image", Field<TextBox>(form.ImageBrowser, "search").Text, "Import refresh must preserve the file-name search.");
+                    }
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
+        [STATestMethod]
         public void Canceled_image_import_job_navigates_to_its_successfully_imported_images()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
