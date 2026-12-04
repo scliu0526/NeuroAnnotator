@@ -773,10 +773,13 @@ namespace Neurocle.Tests
                     FlowLayoutPanel classes = Field<FlowLayoutPanel>(form, "annotationClasses");
                     Click(classes.Controls.OfType<Button>().Single(button => button.Text == "class1"));
                     CollectionAssert.AreEqual(new[] { "class1" }, form.ImageBrowser.Rows.Single().ClassNames.ToArray());
+                    Assert.AreEqual("class1", form.AnnotationCanvas.ClassificationLabel);
                     Click(classes.Controls.OfType<Button>().Single(button => button.Text == other.Name));
                     CollectionAssert.AreEqual(new[] { other.Name }, form.ImageBrowser.Rows.Single().ClassNames.ToArray());
+                    Assert.AreEqual(other.Name, form.AnnotationCanvas.ClassificationLabel);
                     Invoke(form, "ClearDatasetClasses", (IReadOnlyList<string>)new[] { image.Id });
                     Assert.AreEqual(0, form.ImageBrowser.Rows.Single().ClassNames.Count);
+                    Assert.IsNull(form.AnnotationCanvas.ClassificationLabel);
                 }
             }
             finally

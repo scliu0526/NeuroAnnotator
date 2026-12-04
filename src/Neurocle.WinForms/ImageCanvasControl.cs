@@ -229,6 +229,7 @@ namespace Neurocle.WinForms
         private Color previewColor = Color.White;
         // 記錄標註是否顯示並允許選取。
         private bool annotationsVisible = true;
+        private string classificationLabel;
 
         private sealed class SegTransformLayer : IDisposable
         {
@@ -305,6 +306,12 @@ namespace Neurocle.WinForms
                 }
                 Invalidate();
             }
+        }
+
+        internal string ClassificationLabel
+        {
+            get { return classificationLabel; }
+            set { if (classificationLabel == value) return; classificationLabel = value; Invalidate(); }
         }
         // 取得或設定目前繪製預覽顏色。
         public Color PreviewColor
@@ -920,6 +927,16 @@ namespace Neurocle.WinForms
                             imagePaintBounds.Height / (float)viewport.Zoom);
                         args.Graphics.DrawImage(image, imagePaintBounds, sourceBounds, GraphicsUnit.Pixel);
                     }
+                }
+            }
+            if (AnnotationsVisible && !string.IsNullOrEmpty(classificationLabel))
+            {
+                using (var background = new SolidBrush(Color.FromArgb(180, Color.Black)))
+                using (var foreground = new SolidBrush(Color.White))
+                {
+                    SizeF measured = args.Graphics.MeasureString(classificationLabel, Font);
+                    args.Graphics.FillRectangle(background, 8f, 8f, measured.Width + 12f, measured.Height + 6f);
+                    args.Graphics.DrawString(classificationLabel, Font, foreground, 14f, 11f);
                 }
             }
             foreach (ObdAnnotation annotation in obdAnnotations.Where(item => !selectedObdIds.Contains(item.Id)).Concat(obdAnnotations.Where(item => selectedObdIds.Contains(item.Id))))

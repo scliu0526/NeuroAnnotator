@@ -1385,6 +1385,9 @@ namespace Neurocle.WinForms
                 : selectedImageId == null ? null : project.GetClaClassId(selected.Id, selectedImageId);
             AnnotationClass previewClass = classes.FirstOrDefault(value => value.Id == previewClassId);
             canvas.PreviewColor = previewClass == null ? Color.White : AnnotationColorFormat.ToColor(previewClass.Color);
+            string classificationLabel = selected?.Type == AnnotationSetType.Cla && previewClass != null ? previewClass.Name : null;
+            imageCanvas.ClassificationLabel = classificationLabel;
+            canvas.ClassificationLabel = classificationLabel;
             canvas.ObdClasses = classes.ToDictionary(value => value.Id);
             canvas.ObdAnnotations = canvas.ObdEnabled ? project.GetObdAnnotations(selected.Id, selectedImageId) : null;
             canvas.SegClasses = classes.ToDictionary(value => value.Id);
