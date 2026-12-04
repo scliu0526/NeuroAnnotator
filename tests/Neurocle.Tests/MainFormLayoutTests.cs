@@ -3004,6 +3004,36 @@ namespace Neurocle.Tests
             }
         }
 
+        [TestMethod]
+        public void Workspace_splitters_keep_adjusted_widths_and_minimums_across_pages()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                form.ClientSize = new Size(1400, 800);
+                form.CreateControl();
+                form.PerformLayout();
+                TabControl pages = form.Controls.OfType<TabControl>().Single();
+                Splitter imageSplitter = Field<Splitter>(form, "imagesBrowserSplitter");
+                Splitter annotationSplitter = Field<Splitter>(form, "annotationBrowserSplitter");
+                Splitter sidebarSplitter = Field<Splitter>(form, "annotationSidebarSplitter");
+                Assert.IsTrue(imageSplitter.MinSize >= 240);
+                Assert.IsTrue(annotationSplitter.MinSize >= 240);
+                Assert.IsTrue(sidebarSplitter.MinSize >= 220);
+                pages.SelectedIndex = 0;
+                SetField(form, "imagesBrowserWidth", 360);
+                Invoke(form, "ResizeImageBrowserForWorkspace");
+                Assert.AreEqual(360, form.ImageBrowser.Width);
+                pages.SelectedIndex = 1;
+                SetField(form, "annotationBrowserWidth", 330);
+                Invoke(form, "ResizeImageBrowserForWorkspace");
+                Assert.AreEqual(330, form.ImageBrowser.Width);
+                pages.SelectedIndex = 0;
+                Assert.AreEqual(360, form.ImageBrowser.Width);
+                pages.SelectedIndex = 1;
+                Assert.IsTrue(Field<Control>(form, "annotationSidebar").Width >= 220);
+            }
+        }
+
         [STATestMethod]
         [DataRow(1200, 800)]
         [DataRow(1044, 788)]

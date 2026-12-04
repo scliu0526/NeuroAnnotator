@@ -8,6 +8,17 @@ namespace Neurocle.WinForms
 {
     public sealed partial class MainForm
     {
+        private const int MinimumImageBrowserWidth = 240;
+        private const int MinimumCanvasWidth = 240;
+        private const int MinimumAnnotationSidebarWidth = 220;
+        private int imagesBrowserWidth = ImageBrowserWidth;
+        private int annotationBrowserWidth = AnnotationBrowserWidth;
+        private int exportBrowserWidth = 448;
+        private int annotationSidebarWidth = 268;
+        private Splitter imagesBrowserSplitter;
+        private Splitter annotationBrowserSplitter;
+        private Splitter exportBrowserSplitter;
+        private Splitter annotationSidebarSplitter;
         private static readonly UiGlyph[] PageGlyphs = { UiGlyph.Images, UiGlyph.Annotation, UiGlyph.Dataset, UiGlyph.Export };
         private static readonly int[] DesktopPageLabelOffsets = { 119, 319, 515, 777 };
         private UiTheme appearance = UiTheme.GraphiteBlue;
@@ -105,6 +116,7 @@ namespace Neurocle.WinForms
             status.TextChanged += (sender, args) => UpdateWorkspaceStatusColor();
             datasetAssignments.AttachProjectHeader(datasetHeader, datasetSetLabel, datasetAnnotationSets);
             InitializeExportWorkspace();
+            InitializeWorkspaceSplitters();
             imageZoom.OnCanvas = zoom.OnCanvas = true;
             zoom.ShowClosedFrame = false;
             UpdateZoomText();
@@ -134,6 +146,8 @@ namespace Neurocle.WinForms
             datasetAssignments.ApplyAppearance(theme);
             if (importQueueForm != null && !importQueueForm.IsDisposed) importQueueForm.ApplyAppearance(theme);
             ApplyExportWorkspaceAppearance(theme);
+            foreach (Splitter splitter in new[] { imagesBrowserSplitter, annotationBrowserSplitter, exportBrowserSplitter, annotationSidebarSplitter })
+                if (splitter != null) theme.ColorSurface(splitter, theme.Border);
             theme.ColorSurface(imageCanvasHost, theme.Canvas);
             theme.ColorSurface(imageCanvas, theme.Canvas);
             imageBrowser.ApplyAppearance(theme);
@@ -366,11 +380,46 @@ namespace Neurocle.WinForms
                 Control dockAnchor = target == imagesPage ? (Control)imageHeader : target == annotationPage ? annotationFooter : null;
                 if (dockAnchor != null) target.Controls.SetChildIndex(imageBrowser, target.Controls.GetChildIndex(dockAnchor));
             }
+            if (target == imagesPage) PlaceAfter(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
+            else if (target == annotationPage) PlaceAfter(annotationPage.Controls, annotationBrowserSplitter, imageBrowser);
+            else if (target == exportPage) PlaceAfter(exportPage.Controls, exportBrowserSplitter, imageBrowser);
             AlignImageFooter();
             ResizeImageBrowserForWorkspace();
             AlignAnnotationFooter();
             imageBrowser.ShowWorkflowSequence = target == exportPage;
             imageBrowser.Visible = true;
+        }
+
+        private void InitializeWorkspaceSplitters()
+        {
+            imagesBrowserSplitter = CreateWorkspaceSplitter("imagesBrowserSplitter");
+            annotationBrowserSplitter = CreateWorkspaceSplitter("annotationBrowserSplitter");
+            exportBrowserSplitter = CreateWorkspaceSplitter("exportBrowserSplitter");
+            annotationSidebarSplitter = CreateWorkspaceSplitter("annotationSidebarSplitter");
+            annotationSidebarSplitter.Dock = DockStyle.Right;
+            annotationSidebarSplitter.MinSize = MinimumAnnotationSidebarWidth;
+            imagesPage.Controls.Add(imagesBrowserSplitter);
+            annotationPage.Controls.Add(annotationBrowserSplitter);
+            annotationPage.Controls.Add(annotationSidebarSplitter);
+            exportPage.Controls.Add(exportBrowserSplitter);
+            imagesBrowserSplitter.SplitterMoved += (sender, args) => { imagesBrowserWidth = imagesBrowserSplitter.Left; ResizeImageBrowserForWorkspace(); };
+            annotationBrowserSplitter.SplitterMoved += (sender, args) => { annotationBrowserWidth = annotationBrowserSplitter.Left; ResizeImageBrowserForWorkspace(); };
+            exportBrowserSplitter.SplitterMoved += (sender, args) => { exportBrowserWidth = exportBrowserSplitter.Left; ResizeImageBrowserForWorkspace(); };
+            annotationSidebarSplitter.SplitterMoved += (sender, args) =>
+            {
+                annotationSidebarWidth = annotationPage.ClientSize.Width - annotationSidebarSplitter.Right;
+                annotationSidebar.Width = annotationSidebarWidth;
+                AlignAnnotationFooter();
+            };
+            PlaceAfter(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
+            PlaceAfter(annotationPage.Controls, annotationSidebarSplitter, annotationSidebar);
+            PlaceBefore(annotationPage.Controls, annotationBrowserSplitter, annotationCanvasHost);
+            PlaceBefore(exportPage.Controls, exportBrowserSplitter, exportWorkspace);
+        }
+
+        private static Splitter CreateWorkspaceSplitter(string name)
+        {
+            return new Splitter { Name = name, Dock = DockStyle.Left, Width = 5, MinSize = MinimumImageBrowserWidth, TabStop = false };
         }
 
         private void AlignImageFooter()
@@ -400,6 +449,14 @@ namespace Neurocle.WinForms
             int current = controls.GetChildIndex(control);
             int anchorIndex = controls.GetChildIndex(anchor);
             int desired = current < anchorIndex ? anchorIndex - 1 : anchorIndex;
+            if (current != desired) controls.SetChildIndex(control, desired);
+        }
+
+        private static void PlaceAfter(Control.ControlCollection controls, Control control, Control anchor)
+        {
+            int current = controls.GetChildIndex(control);
+            int anchorIndex = controls.GetChildIndex(anchor);
+            int desired = current < anchorIndex ? anchorIndex : anchorIndex + 1;
             if (current != desired) controls.SetChildIndex(control, desired);
         }
 
@@ -438,15 +495,18 @@ namespace Neurocle.WinForms
         {
             Control workspace = imageBrowser?.Parent;
             if (workspace == null) return;
-            int width = ImageBrowserWidth;
-            if (workspace == exportPage) width = Math.Min(448 * DeviceDpi / 96, workspace.ClientSize.Width / 3);
+            int width = workspace == imagesPage ? imagesBrowserWidth : workspace == annotationPage ? annotationBrowserWidth : exportBrowserWidth;
             if (workspace == annotationPage)
             {
-                int available = workspace.ClientSize.Width - annotationSidebar.Width - annotationTools.Width;
-                int canvasReserve = Math.Min(200, available / 2);
-                width = Math.Max(1, Math.Min(AnnotationBrowserWidth, available - canvasReserve));
+                int available = workspace.ClientSize.Width - annotationSidebarWidth - annotationTools.Width;
+                width = Math.Min(width, available - MinimumCanvasWidth);
             }
+            else if (workspace == exportPage) width = Math.Min(width, workspace.ClientSize.Width - MinimumCanvasWidth);
+            width = Math.Max(MinimumImageBrowserWidth * DeviceDpi / 96, width);
             if (width > 0 && imageBrowser.Width != width) imageBrowser.Width = width;
+            Control splitter = workspace == imagesPage ? imagesBrowserSplitter : workspace == annotationPage ? annotationBrowserSplitter : exportBrowserSplitter;
+            if (splitter != null && splitter.Parent == workspace) splitter.Left = imageBrowser.Right;
+            if (workspace == annotationPage && annotationSidebarSplitter != null) annotationSidebarSplitter.Left = annotationSidebar.Left - annotationSidebarSplitter.Width;
         }
 
         private void UpdateImageCommands()
