@@ -245,13 +245,12 @@ namespace Neurocle.WinForms
         /// <param name="args">包含關閉原因及取消狀態的事件資料。</param>
         private void MainForm_FormClosing(object sender, FormClosingEventArgs args)
         {
-            if (!closeRequestedByUser) return;
-            if (ConfirmClose(Strings.ClosePrompt) != DialogResult.Yes)
+            if (closeRequestedByUser && ConfirmClose(Strings.ClosePrompt) != DialogResult.Yes)
             {
                 args.Cancel = true;
                 return;
             }
-            if (importJobQueue != null && importJobQueue.IsBusy)
+            if (closeRequestedByUser && importJobQueue != null && importJobQueue.IsBusy)
             {
                 IReadOnlyList<ImportJobSnapshot> jobs = importJobQueue.Jobs;
                 int running = jobs.Count(job => job.Status == ImportJobStatus.Running);

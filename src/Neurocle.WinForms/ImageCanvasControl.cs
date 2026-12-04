@@ -230,7 +230,7 @@ namespace Neurocle.WinForms
         // 記錄標註是否顯示並允許選取。
         private bool annotationsVisible = true;
         private string classificationLabel;
-        private bool alignmentGuidesVisible = true;
+        private bool alignmentGuidesVisible;
 
         private sealed class SegTransformLayer : IDisposable
         {
@@ -1900,8 +1900,11 @@ namespace Neurocle.WinForms
             if (!ShouldDrawAlignmentGuides()) return;
             using (var pen = new Pen(Color.FromArgb(105, Color.White)))
             {
-                graphics.DrawLine(pen, toolCursor.X, 0, toolCursor.X, ClientSize.Height);
-                graphics.DrawLine(pen, 0, toolCursor.Y, ClientSize.Width, toolCursor.Y);
+                Rectangle gap = GetToolCursorBounds(toolCursor);
+                graphics.DrawLine(pen, toolCursor.X, 0, toolCursor.X, Math.Max(0, gap.Top));
+                graphics.DrawLine(pen, toolCursor.X, Math.Min(ClientSize.Height, gap.Bottom), toolCursor.X, ClientSize.Height);
+                graphics.DrawLine(pen, 0, toolCursor.Y, Math.Max(0, gap.Left), toolCursor.Y);
+                graphics.DrawLine(pen, Math.Min(ClientSize.Width, gap.Right), toolCursor.Y, ClientSize.Width, toolCursor.Y);
             }
         }
 

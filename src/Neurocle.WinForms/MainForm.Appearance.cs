@@ -76,6 +76,7 @@ namespace Neurocle.WinForms
                 command.GlyphSize = 30;
             annotationButtons = new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass, fit, showAnnotations, showAlignmentGuides, annotationZoomIn, annotationZoomOut,
                 obdSelect, obdRectangle, segSelect, segRectangle, segEllipse, segPolygon, segBrush, segLine, segEraser };
+            imageCanvas.AlignmentGuidesVisible = canvas.AlignmentGuidesVisible = true;
             SetAnnotationsVisible(canvas.AnnotationsVisible);
             imageCanvas.Paint += DrawEmptyImagePreview;
             annotationTools.Paint += DrawWorkspaceEdge;
@@ -282,6 +283,7 @@ namespace Neurocle.WinForms
             annotationSets.Width = (compact ? 178 : 308) * dpi / 96;
             annotationSetCaption.Visible = !compact;
             annotationHeader.Padding = compact ? new Padding(8, 4, 8, 1) : new Padding(6, 12, 12, 6);
+            annotationClassHeader.Height = (compact ? 48 : 58) * dpi / 96;
             annotationSets.Margin = compact ? new Padding(4, 8, 12, 3) : new Padding(4, 8, 28, 3);
             foreach (ThemeButton button in new[] { newSet, renameSet, deleteSet })
             {
@@ -508,9 +510,6 @@ namespace Neurocle.WinForms
             else if (workspace == exportPage) width = Math.Min(width, workspace.ClientSize.Width - MinimumCanvasWidth);
             width = Math.Max(MinimumImageBrowserWidth * DeviceDpi / 96, width);
             if (width > 0 && imageBrowser.Width != width) imageBrowser.Width = width;
-            Control splitter = workspace == imagesPage ? imagesBrowserSplitter : workspace == annotationPage ? annotationBrowserSplitter : exportBrowserSplitter;
-            if (splitter != null && splitter.Parent == workspace) splitter.Left = imageBrowser.Right;
-            if (workspace == annotationPage && annotationSidebarSplitter != null) annotationSidebarSplitter.Left = annotationSidebar.Left - annotationSidebarSplitter.Width;
         }
 
         private void UpdateImageCommands()

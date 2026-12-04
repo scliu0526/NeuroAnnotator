@@ -143,7 +143,7 @@ namespace Neurocle.WinForms
     internal sealed class ImageZipExportJobRequest : ExportJobRequest
     {
         public ImageZipExportJobRequest(IEnumerable<string> imageIds, string outputPath)
-            : base(ImportJobKind.RoiZipExport, outputPath)
+            : base(ImportJobKind.ImageZipExport, outputPath)
         {
             ImageIds = imageIds == null ? null : Array.AsReadOnly(imageIds.ToArray());
         }
@@ -155,7 +155,7 @@ namespace Neurocle.WinForms
     internal sealed class RoiZipExportJobRequest : ExportJobRequest
     {
         public RoiZipExportJobRequest(string annotationSetId, IEnumerable<string> imageIds, string outputPath)
-            : base(ImportJobKind.ImageZipExport, outputPath)
+            : base(ImportJobKind.RoiZipExport, outputPath)
         {
             if (String.IsNullOrWhiteSpace(annotationSetId)) throw new ArgumentException("An annotation set ID is required.", nameof(annotationSetId));
             AnnotationSetId = annotationSetId;
