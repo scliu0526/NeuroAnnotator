@@ -19,6 +19,8 @@ namespace Neurocle.WinForms
 
         internal WorkspaceComboBox()
         {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
+            DoubleBuffered = true;
             DrawMode = DrawMode.OwnerDrawFixed;
             DropDownStyle = ComboBoxStyle.DropDownList;
             IntegralHeight = false;
