@@ -150,6 +150,17 @@ namespace Neurocle.WinForms
             }));
         }
 
+        protected override void WndProc(ref Message message)
+        {
+            if (message.Msg == WorkspaceCaption.CalculateNonClientSize)
+            {
+                message.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref message);
+            WorkspaceCaption.ApplyResizeHitTest(this, ref message, allowWidthChange: true);
+        }
+
         private void FitToWorkingArea(Rectangle area)
         {
             MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));

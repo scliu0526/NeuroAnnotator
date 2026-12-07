@@ -796,7 +796,6 @@ namespace Neurocle.WinForms
             ArrangeImageBrowser();
             if (pages.SelectedTab == datasetPage) RefreshDatasetAssignments();
             UpdateImageContextMenuAvailability(IsSelectedAnnotationSetLocked());
-            if (project != null) RefreshImageBrowser();
         }
 
         /// <summary>
@@ -1372,7 +1371,9 @@ namespace Neurocle.WinForms
         /// <summary>
         /// 依目前標註集重建類別清單與畫布類別資料。
         /// </summary>
-        private void RefreshAnnotationClasses()
+        private void RefreshAnnotationClasses() { RefreshAnnotationView(refreshImageRows: true); }
+
+        private void RefreshAnnotationView(bool refreshImageRows)
         {
             if (annotationClasses == null) return;
             AnnotationSet selected = annotationSets.SelectedItem as AnnotationSet;
@@ -1428,7 +1429,7 @@ namespace Neurocle.WinForms
             if (project == null || selected == null)
             {
                 DisposeAnnotationClassButtons();
-                RefreshImageBrowser();
+                if (refreshImageRows) RefreshImageBrowser();
                 return;
             }
             ClassLabelButton[] existingButtons = annotationClasses.Controls.OfType<ClassLabelButton>().ToArray();
@@ -1506,7 +1507,7 @@ namespace Neurocle.WinForms
                 button.FlatAppearance.BorderColor = activeClass ? SystemColors.Highlight : SystemColors.ControlDark;
                 button.Invalidate();
             }
-            RefreshImageBrowser();
+            if (refreshImageRows) RefreshImageBrowser();
         }
 
         private void DisposeAnnotationClassButtons()
@@ -1979,7 +1980,7 @@ namespace Neurocle.WinForms
             pendingImageLoadFailed = false;
             imageCanvas.LoadImage(selectedImagePath, pendingImageLoadVersion);
             canvas.LoadImage(selectedImagePath, pendingImageLoadVersion);
-            if (selectedImagePath == null) RefreshAnnotationClasses();
+            if (selectedImagePath == null) RefreshAnnotationView(refreshImageRows: false);
         }
 
         private void ImageCanvasLoaded(string path, long version, bool success) { CompleteImageLoad(path, version, success); }
@@ -1996,13 +1997,13 @@ namespace Neurocle.WinForms
             {
                 selectedImageId = displayedImageId;
                 selectedImagePath = displayedImagePath;
-                if (displayedImageId == null) RefreshAnnotationClasses();
+                if (displayedImageId == null) RefreshAnnotationView(refreshImageRows: false);
                 else imageBrowser.SelectImage(displayedImageId);
                 return;
             }
             displayedImageId = selectedImageId;
             displayedImagePath = selectedImagePath;
-            RefreshAnnotationClasses();
+            RefreshAnnotationView(refreshImageRows: false);
         }
 
         private void TranslateSegRegions(IReadOnlyCollection<string> regionIds, int offsetX, int offsetY)

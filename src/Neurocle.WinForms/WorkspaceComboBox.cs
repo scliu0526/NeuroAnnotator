@@ -19,14 +19,13 @@ namespace Neurocle.WinForms
 
         internal WorkspaceComboBox()
         {
-            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
-            DoubleBuffered = true;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
             DrawMode = DrawMode.OwnerDrawFixed;
             DropDownStyle = ComboBoxStyle.DropDownList;
             IntegralHeight = false;
             ItemHeight = 40;
             Height = 48;
-            FlatStyle = FlatStyle.Flat;
+            FlatStyle = FlatStyle.Standard;
         }
 
         internal void ApplyTheme(UiTheme value)
@@ -45,28 +44,22 @@ namespace Neurocle.WinForms
 
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
-            if (e.Index < 0) return;
+            if (e.Index < 0 || e.Index >= Items.Count || e.Bounds.IsEmpty || (e.State & DrawItemState.ComboBoxEdit) != 0) return;
             bool selected = (e.State & DrawItemState.Selected) != 0;
-            UiTheme.Fill(e.Graphics, selected ? theme.Selection : theme.Input, e.Bounds);
-            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, e.Bounds,
-                selected ? theme.SelectionText : theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            using var buffer = BufferedGraphicsManager.Current.Allocate(e.Graphics, e.Bounds);
+            UiTheme.Fill(buffer.Graphics, selected ? theme.Selection : theme.Input, e.Bounds);
+            TextRenderer.DrawText(buffer.Graphics, GetItemText(Items[e.Index]), Font, e.Bounds,
+                selected ? theme.SelectionText : theme.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.PreserveGraphicsTranslateTransform);
+            buffer.Render(e.Graphics);
         }
 
-        protected override void WndProc(ref Message message)
+        protected override void OnPaint(PaintEventArgs e) { DrawReadout(e.Graphics); }
+
+        protected override void OnSelectedIndexChanged(EventArgs e)
         {
-            if (message.Msg == 0x0014)
-            {
-                message.Result = (IntPtr)1;
-                return;
-            }
-            base.WndProc(ref message);
-            const int paint = 0x000F;
-            const int printClient = 0x0318;
-            if (!IsHandleCreated || !Visible) return;
-            if (message.Msg == paint)
-                using (Graphics graphics = Graphics.FromHwnd(Handle)) DrawReadout(graphics);
-            else if (message.Msg == printClient && message.WParam != IntPtr.Zero)
-                using (Graphics graphics = Graphics.FromHdc(message.WParam)) DrawReadout(graphics);
+            base.OnSelectedIndexChanged(e);
+            Invalidate();
         }
 
         private void DrawReadout(Graphics graphics)
@@ -76,7 +69,7 @@ namespace Neurocle.WinForms
             Color foreground = Enabled ? theme.Text : theme.DisabledText;
             if (!ShowClosedFrame)
             {
-                UiTheme.Fill(graphics, Parent.BackColor, bounds);
+                UiTheme.Fill(graphics, Parent?.BackColor ?? theme.Background, bounds);
                 TextRenderer.DrawText(graphics, readout ?? GetItemText(SelectedItem), Font, bounds, foreground,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
@@ -87,7 +80,7 @@ namespace Neurocle.WinForms
             using (var fill = new SolidBrush(background))
             using (var border = new Pen(FieldBackground.HasValue ? theme.Muted : theme.Border))
             {
-                UiTheme.Fill(graphics, Parent.BackColor, bounds);
+                UiTheme.Fill(graphics, Parent?.BackColor ?? theme.Background, bounds);
                 graphics.FillPath(fill, frame);
                 graphics.DrawPath(border, frame);
             }

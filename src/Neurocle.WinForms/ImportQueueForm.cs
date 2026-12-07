@@ -55,6 +55,17 @@ namespace Neurocle.WinForms
             }
         }
 
+        protected override void WndProc(ref Message message)
+        {
+            if (message.Msg == WorkspaceCaption.CalculateNonClientSize)
+            {
+                message.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref message);
+            WorkspaceCaption.ApplyResizeHitTest(this, ref message, allowWidthChange: false);
+        }
+
         internal void ApplyAppearance(UiTheme theme)
         {
             appearance = theme;

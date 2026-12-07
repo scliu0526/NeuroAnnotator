@@ -299,20 +299,24 @@ namespace Neurocle.WinForms
                 .ToArray();
             bool columnsChanged = list.Columns.Count != desiredColumns.Length
                 || list.Columns.Cast<ColumnHeader>().Where((header, index) => header != desiredColumns[index]).Any();
-            if (columnsChanged)
+            list.BeginUpdate();
+            try
             {
-                sizingColumns = true;
-                try
+                if (columnsChanged)
                 {
-                    list.Columns.Clear();
-                    list.Columns.AddRange(desiredColumns);
-                    ResizeBrowserColumns();
+                    sizingColumns = true;
+                    try
+                    {
+                        list.Columns.Clear();
+                        list.Columns.AddRange(desiredColumns);
+                        ResizeBrowserColumns();
+                    }
+                    finally { sizingColumns = false; }
                 }
-                finally { sizingColumns = false; }
+                refreshing = true;
+                RefreshList();
             }
-            refreshing = true;
-            try { RefreshList(); }
-            finally { refreshing = false; }
+            finally { refreshing = false; list.EndUpdate(); }
         }
 
         /// <summary>
@@ -335,12 +339,16 @@ namespace Neurocle.WinForms
         /// </summary>
         private void RefreshList()
         {
-            var selectedIds = new HashSet<string>(list.SelectedIndices.Cast<int>().Select(index => visible[index].Image.Id), StringComparer.Ordinal);
+            int[] previousSelection = list.SelectedIndices.Cast<int>().ToArray();
+            var selectedIds = new HashSet<string>(previousSelection.Select(index => visible[index].Image.Id), StringComparer.Ordinal);
             visible = ImageListProjection.FilterAndSort(source, search.Text, column, direction);
             list.VirtualListSize = visible.Count;
-            list.SelectedIndices.Clear();
-            foreach (int selectedIndex in visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index))
-                list.SelectedIndices.Add(selectedIndex);
+            int[] nextSelection = visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index).ToArray();
+            if (!nextSelection.SequenceEqual(list.SelectedIndices.Cast<int>()))
+            {
+                list.SelectedIndices.Clear();
+                foreach (int selectedIndex in nextSelection) list.SelectedIndices.Add(selectedIndex);
+            }
             list.Invalidate();
             LayoutSearchEmptyState();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
@@ -365,8 +373,6 @@ namespace Neurocle.WinForms
             {
                 list.DrawColumnHeader += DrawImageHeader;
                 list.DrawSubItem += DrawImageCell;
-                list.GotFocus += (sender, args) => list.Invalidate();
-                list.LostFocus += (sender, args) => list.Invalidate();
                 list.SmallImageList = rowSpacing;
                 list.Font = listMetricsFont;
                 list.OwnerDraw = true;
@@ -656,6 +662,7 @@ namespace Neurocle.WinForms
 
     internal class SelectionPreservingListView : ListView
     {
+        internal SelectionPreservingListView() { DoubleBuffered = true; }
         internal bool KeyboardFocusVisible { get { return false; } }
         private const int LeftButtonDownMessage = 0x0201;
         private const int RightButtonDownMessage = 0x0204;

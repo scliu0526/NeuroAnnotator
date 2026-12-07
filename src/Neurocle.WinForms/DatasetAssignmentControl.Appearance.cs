@@ -59,8 +59,6 @@ namespace Neurocle.WinForms
             list.OwnerDraw = true;
             list.DrawColumnHeader += DrawDatasetHeader;
             list.DrawSubItem += DrawDatasetCell;
-            list.GotFocus += (sender, args) => list.Invalidate();
-            list.LostFocus += (sender, args) => list.Invalidate();
             list.ClientSizeChanged += (sender, args) => { SizeListColumns(); PositionEmptyResults(); };
             list.LocationChanged += (sender, args) => PositionEmptyResults();
             list.ColumnWidthChanged += (sender, args) =>
@@ -525,16 +523,14 @@ namespace Neurocle.WinForms
         protected override void OnPaint(PaintEventArgs e)
         {
             UiTheme.Fill(e.Graphics, appearance.Input, ClientRectangle);
-            int width = Math.Max(18, 22 * DeviceDpi / 96);
-            int x = ClientSize.Width - width;
-            using (var separator = new Pen(appearance.Border)) e.Graphics.DrawLine(separator, x, 4, x, ClientSize.Height - 4);
-            using (var brush = new SolidBrush(Enabled ? appearance.Text : appearance.DisabledText))
-            {
-                Point[] up = { new Point(x + width / 2, 9), new Point(x + 6, 17), new Point(x + width - 6, 17) };
-                Point[] down = { new Point(x + 6, ClientSize.Height - 17), new Point(x + width - 6, ClientSize.Height - 17), new Point(x + width / 2, ClientSize.Height - 9) };
-                e.Graphics.FillPolygon(brush, up);
-                e.Graphics.FillPolygon(brush, down);
-            }
+            int x = ClientSize.Width - ArrowWidth;
+            int half = ClientSize.Height / 2;
+            int size = Math.Min(14 * DeviceDpi / 96, half - 2);
+            if (size <= 0) return;
+            int left = x + (ArrowWidth - size) / 2;
+            Color color = Enabled ? appearance.Text : appearance.DisabledText;
+            UiGlyphs.Draw(e.Graphics, UiGlyph.ChevronUp, new Rectangle(left, (half - size) / 2, size, size), color);
+            UiGlyphs.Draw(e.Graphics, UiGlyph.ChevronDown, new Rectangle(left, half + (ClientSize.Height - half - size) / 2, size, size), color);
         }
 
         private int ArrowWidth { get { return Math.Max(18, 22 * DeviceDpi / 96); } }

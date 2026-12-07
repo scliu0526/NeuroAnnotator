@@ -1287,6 +1287,71 @@ namespace Neurocle.Tests
         }
 
         [STATestMethod]
+        public void Workspace_dialogs_place_their_caption_at_the_window_top()
+        {
+            using (var shortcuts = new KeyboardShortcutsForm())
+            using (var missing = new MissingImagesForm())
+            using (var backups = new BackupManagementForm())
+            using (var queue = new ImportQueueForm())
+            {
+                foreach (Form dialog in new Form[] { shortcuts, missing, backups, queue })
+                {
+                    dialog.Show();
+                    Control caption = Field<Panel>(dialog, dialog == queue ? "queueCaption" : "caption");
+                    Assert.AreEqual(dialog.Top, caption.PointToScreen(Point.Empty).Y, dialog.Text);
+                    Point top = caption.PointToScreen(new Point(caption.Width / 2, 1));
+                    var location = new IntPtr((ushort)top.X | ((long)(ushort)top.Y << 16));
+                    Assert.AreEqual(new IntPtr(12), SendWindowMessage(dialog.Handle, 0x0084, IntPtr.Zero, location));
+                    dialog.Hide();
+                }
+            }
+        }
+
+        [STATestMethod]
+        public void Compact_numeric_input_renders_two_distinct_clickable_arrows()
+        {
+            using (var form = new Form())
+            using (var input = new WorkspaceNumericUpDown { Size = new Size(64, 28), Value = 80 })
+            {
+                form.Controls.Add(input);
+                form.Show();
+                using (var bitmap = new Bitmap(input.Width, input.Height))
+                {
+                    input.DrawToBitmap(bitmap, input.ClientRectangle);
+                    int x = input.Width - 11;
+                    int half = input.Height / 2;
+                    Color background = UiTheme.GraphiteBlue.Input;
+                    Assert.IsTrue(Enumerable.Range(0, half - 2).Any(y => bitmap.GetPixel(x, y).ToArgb() != background.ToArgb()));
+                    Assert.AreEqual(background.ToArgb(), bitmap.GetPixel(x, half).ToArgb());
+                    Assert.IsTrue(Enumerable.Range(half + 2, half - 2).Any(y => bitmap.GetPixel(x, y).ToArgb() != background.ToArgb()));
+                    SendWindowMessage(input.Handle, 0x0201, new IntPtr(1), new IntPtr(x | (4 << 16)));
+                    Assert.AreEqual(81m, input.Value);
+                    SendWindowMessage(input.Handle, 0x0201, new IntPtr(1), new IntPtr(x | ((input.Height - 4) << 16)));
+                    Assert.AreEqual(80m, input.Value);
+                }
+            }
+        }
+
+        [STATestMethod]
+        public void Workspace_combo_draws_the_hovered_item_in_its_own_row()
+        {
+            using (var combo = new WorkspaceComboBox())
+            using (var bitmap = new Bitmap(160, 90))
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                combo.Items.Add("Second row");
+                graphics.Clear(Color.Magenta);
+                var row = new Rectangle(0, 40, 160, 36);
+                Invoke(combo, "OnDrawItem", new DrawItemEventArgs(graphics, combo.Font, row, 0, DrawItemState.Selected));
+                int fill = UiTheme.GraphiteBlue.Selection.ToArgb();
+                Assert.AreEqual(fill, bitmap.GetPixel(150, 41).ToArgb());
+                Assert.AreEqual(Color.Magenta.ToArgb(), bitmap.GetPixel(10, 39).ToArgb());
+                Assert.IsTrue(Enumerable.Range(45, 25).Any(y =>
+                    Enumerable.Range(4, 75).Any(x => bitmap.GetPixel(x, y).ToArgb() != fill)));
+            }
+        }
+
+        [STATestMethod]
         public void Import_queue_window_displays_waiting_running_and_completed_jobs()
         {
             using (var form = new ImportQueueForm())
@@ -1309,7 +1374,6 @@ namespace Neurocle.Tests
                 ProgressBar completedProgress = Field<ProgressBar>(cards.Controls[2], "progressBar");
                 Assert.AreEqual(50, runningProgress.Value);
                 Assert.AreEqual(100, completedProgress.Value);
-                Assert.AreEqual(522, form.ClientSize.Width);
                 Assert.AreEqual(FormBorderStyle.Sizable, form.FormBorderStyle);
                 Assert.AreEqual(0, form.MaximumSize.Height, "The queue window must not define a maximum height.");
                 Assert.AreEqual(804, ImportQueueForm.ScaleFixedWidthForDpi(form.Width, 96, 144), "The fixed logical width must scale at 150% DPI.");
@@ -1320,6 +1384,7 @@ namespace Neurocle.Tests
                 Assert.AreEqual(600, form.Height, "The queue window height must remain adjustable.");
                 form.Show();
                 System.Windows.Forms.Application.DoEvents();
+                Assert.AreEqual(form.Width, form.ClientSize.Width);
                 Assert.IsTrue(form.ClientSize.Height >= form.MinimumSize.Height, "The queue window must retain enough height to display job cards and progress bars.");
                 jobs.Items[2].Selected = true;
                 Assert.IsFalse(Field<Button>(form, "cancelButton").Enabled);
@@ -3462,9 +3527,12 @@ namespace Neurocle.Tests
                     Assert.IsTrue(form.AnnotationCanvas.AnnotationsVisible);
                     showAnnotations.PerformClick();
 
+                    int listUpdates = 0;
+                    form.ImageBrowser.SelectionChanged += (sender, args) => listUpdates++;
                     Invoke(form, "ApplyImageSelection", new ImageSelectedEventArgs(images[1], Path.Combine(activeStore.ImagesDirectory, images[1].ManagedFileName)));
                     WaitForImage(form.ImageCanvas, Path.Combine(activeStore.ImagesDirectory, images[1].ManagedFileName));
                     WaitForImage(form.AnnotationCanvas, Path.Combine(activeStore.ImagesDirectory, images[1].ManagedFileName));
+                    Assert.AreEqual(0, listUpdates, "Loading a different image must not refresh the image rows.");
                     Assert.AreEqual(UiGlyph.EyeOff, showAnnotations.Glyph, "Changing images should preserve the display toggle.");
                     ComboBox sets = Field<ComboBox>(form, "annotationSets");
                     sets.SelectedItem = AnnotationSet(sets, secondSet.Id);
@@ -7533,6 +7601,7 @@ namespace Neurocle.Tests
                     TextBox editor = opacityValue.Controls.OfType<TextBox>().Single();
                     Control spinner = opacityValue.Controls.Cast<Control>().Single(control => control != editor);
                     Assert.IsTrue(opacityFrame.ClientRectangle.Contains(opacityValue.Bounds));
+                    Assert.IsFalse(Field<Label>(form, "annotationOpacitySuffix").Bounds.IntersectsWith(opacityValue.Bounds));
                     Assert.IsFalse(spinner.Visible);
                     Assert.IsTrue(editor.Width >= TextRenderer.MeasureText("100", editor.Font, Size.Empty, TextFormatFlags.NoPadding).Width);
 
