@@ -35,7 +35,7 @@ namespace Neurocle.WinForms
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
-            UiTheme.Fill(e.Graphics, e.ToolStrip is ToolStripDropDown ? theme.Panel : theme.Background, e.AffectedBounds);
+            UiTheme.Fill(e.Graphics, theme.Panel, e.AffectedBounds);
         }
 
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)

@@ -229,6 +229,8 @@ namespace Neurocle.WinForms
         private Color previewColor = Color.White;
         // 記錄標註是否顯示並允許選取。
         private bool annotationsVisible = true;
+        private string classificationLabel;
+        private bool alignmentGuidesVisible;
 
         private sealed class SegTransformLayer : IDisposable
         {
@@ -305,6 +307,18 @@ namespace Neurocle.WinForms
                 }
                 Invalidate();
             }
+        }
+
+        internal string ClassificationLabel
+        {
+            get { return classificationLabel; }
+            set { if (classificationLabel == value) return; classificationLabel = value; Invalidate(); }
+        }
+
+        internal bool AlignmentGuidesVisible
+        {
+            get { return alignmentGuidesVisible; }
+            set { if (alignmentGuidesVisible == value) return; alignmentGuidesVisible = value; Invalidate(); }
         }
         // 取得或設定目前繪製預覽顏色。
         public Color PreviewColor
@@ -922,6 +936,16 @@ namespace Neurocle.WinForms
                     }
                 }
             }
+            if (AnnotationsVisible && !string.IsNullOrEmpty(classificationLabel))
+            {
+                using (var background = new SolidBrush(Color.FromArgb(180, Color.Black)))
+                using (var foreground = new SolidBrush(Color.White))
+                {
+                    SizeF measured = args.Graphics.MeasureString(classificationLabel, Font);
+                    args.Graphics.FillRectangle(background, 8f, 8f, measured.Width + 12f, measured.Height + 6f);
+                    args.Graphics.DrawString(classificationLabel, Font, foreground, 14f, 11f);
+                }
+            }
             foreach (ObdAnnotation annotation in obdAnnotations.Where(item => !selectedObdIds.Contains(item.Id)).Concat(obdAnnotations.Where(item => selectedObdIds.Contains(item.Id))))
             {
                 if (!AnnotationsVisible) continue;
@@ -1102,6 +1126,7 @@ namespace Neurocle.WinForms
                     args.Graphics.DrawLine(pen, viewport.ImageToScreen(segLineStart.Value), viewport.ImageToScreen(segCursor));
                 }
             }
+            DrawAlignmentGuides(args.Graphics);
             DrawToolCursor(args.Graphics, polygonStartMarker);
             if (polygonStartMarker.HasValue)
             {
@@ -1690,7 +1715,7 @@ namespace Neurocle.WinForms
             }
             PointF previousSegCursor = segCursor;
             bool hadToolCursor = hasToolCursor;
-            Rectangle oldCursorBounds = hadToolCursor ? GetToolCursorBounds(toolCursor) : Rectangle.Empty;
+            Rectangle oldCursorBounds = hadToolCursor ? GetToolCursorInvalidationBounds() : Rectangle.Empty;
             RefreshToolCursor();
             ApplyToolCursor();
             if (SegEnabled && image != null) segCursor = ClampPoint(viewport.ScreenToImage(args.Location));
@@ -1793,7 +1818,7 @@ namespace Neurocle.WinForms
             }
             else if (hadToolCursor || hasToolCursor)
             {
-                Rectangle cursorBounds = hasToolCursor ? GetToolCursorBounds(toolCursor) : Rectangle.Empty;
+                Rectangle cursorBounds = hasToolCursor ? GetToolCursorInvalidationBounds() : Rectangle.Empty;
                 Invalidate(hadToolCursor && hasToolCursor ? Rectangle.Union(oldCursorBounds, cursorBounds) : hadToolCursor ? oldCursorBounds : cursorBounds);
             }
             base.OnMouseMove(args);
@@ -1845,7 +1870,7 @@ namespace Neurocle.WinForms
         {
             Rectangle bounds = previewBounds;
             if (!oldCursorBounds.IsEmpty) bounds = Rectangle.Union(bounds, oldCursorBounds);
-            if (hasToolCursor) bounds = Rectangle.Union(bounds, GetToolCursorBounds(toolCursor));
+            if (hasToolCursor) bounds = Rectangle.Union(bounds, GetToolCursorInvalidationBounds());
             bounds.Intersect(ClientRectangle);
             if (!bounds.IsEmpty) Invalidate(bounds);
         }
@@ -1861,6 +1886,30 @@ namespace Neurocle.WinForms
                 ? (float)(SegStrokeWidth * viewport.Zoom / 2d + 14f)
                 : SegEnabled && SegTool == SegToolKind.Polygon ? 42f : 20f;
             return Rectangle.Round(new RectangleF(center.X - radius, center.Y - radius, radius * 2f, radius * 2f));
+        }
+
+        private Rectangle GetToolCursorInvalidationBounds()
+        {
+            return ShouldDrawAlignmentGuides() ? ClientRectangle : GetToolCursorBounds(toolCursor);
+        }
+
+        private bool ShouldDrawAlignmentGuides()
+        {
+            return alignmentGuidesVisible && hasToolCursor && ((ObdEnabled && !ObdSelectMode)
+                || (SegEnabled && SegTool.HasValue && SegTool != SegToolKind.Select));
+        }
+
+        private void DrawAlignmentGuides(Graphics graphics)
+        {
+            if (!ShouldDrawAlignmentGuides()) return;
+            using (var pen = new Pen(Color.FromArgb(105, Color.White)))
+            {
+                Rectangle gap = GetToolCursorBounds(toolCursor);
+                graphics.DrawLine(pen, toolCursor.X, 0, toolCursor.X, Math.Max(0, gap.Top));
+                graphics.DrawLine(pen, toolCursor.X, Math.Min(ClientSize.Height, gap.Bottom), toolCursor.X, ClientSize.Height);
+                graphics.DrawLine(pen, 0, toolCursor.Y, Math.Max(0, gap.Left), toolCursor.Y);
+                graphics.DrawLine(pen, Math.Min(ClientSize.Width, gap.Right), toolCursor.Y, ClientSize.Width, toolCursor.Y);
+            }
         }
 
         /// <summary>
@@ -2195,7 +2244,7 @@ namespace Neurocle.WinForms
         /// </summary>
         private void InvalidateToolCursor()
         {
-            if (hasToolCursor) Invalidate(GetToolCursorBounds(toolCursor));
+            if (hasToolCursor) Invalidate(GetToolCursorInvalidationBounds());
         }
 
         /// <summary>

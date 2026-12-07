@@ -3237,6 +3237,99 @@ namespace Neurocle.Tests
         }
 
         [TestMethod]
+        public void Obd_roi_zip_export_writes_each_bounding_rectangle_under_class_folder()
+        {
+            string path = TemporaryProjectPath();
+            string source = Path.Combine(Path.GetDirectoryName(path), "sample.png");
+            string output = Path.Combine(Path.GetDirectoryName(path), "rois.zip");
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(source));
+                using (var bitmap = new Bitmap(20, 20)) using (Graphics graphics = Graphics.FromImage(bitmap)) { graphics.Clear(Color.Red); bitmap.Save(source, ImageFormat.Png); }
+                using (var store = ProjectStore.Create(path))
+                {
+                    ProjectImage image = store.ImportFiles(new[] { source }).Single();
+                    AnnotationSet set = store.CreateAnnotationSet("boxes", AnnotationSetType.Obd);
+                    AnnotationClass value = store.GetClasses(set.Id).Single();
+                    ObdAnnotation first = store.AddObdAnnotation(set.Id, image.Id, value.Id, 2, 3, 4, 5);
+                    ObdAnnotation second = store.AddObdAnnotation(set.Id, image.Id, value.Id, 10, 11, 3, 2);
+                    RoiExportResult result = store.ExportRoiZip(set.Id, output, new[] { image.Id });
+                    Assert.AreEqual(2, result.SuccessfulCount);
+                    Assert.AreEqual(0, result.Failures.Count);
+                    using (var archive = ZipFile.OpenRead(result.OutputPath))
+                    {
+                        Assert.AreEqual(2, archive.Entries.Count);
+                        foreach (ZipArchiveEntry entry in archive.Entries)
+                        {
+                            Assert.IsTrue(entry.FullName.StartsWith("class1/", StringComparison.OrdinalIgnoreCase));
+                            using (var bitmap = new Bitmap(entry.Open()))
+                            {
+                                Assert.IsTrue((bitmap.Width == first.Width && bitmap.Height == first.Height) || (bitmap.Width == second.Width && bitmap.Height == second.Height));
+                                Assert.AreEqual(Color.Red.ToArgb(), bitmap.GetPixel(0, 0).ToArgb());
+                            }
+                        }
+                    }
+                }
+            }
+            finally { DeleteTemporaryProject(path); if (File.Exists(source)) File.Delete(source); }
+        }
+
+        [TestMethod]
+        public void Obd_roi_zip_export_reports_safe_class_folder_mapping_and_cleans_empty_output()
+        {
+            string path = TemporaryProjectPath();
+            string source = Path.Combine(Path.GetDirectoryName(path), "sample.png");
+            string output = Path.Combine(Path.GetDirectoryName(path), "rois.zip");
+            try
+            {
+                CreateBitmap(source, Color.Red, ImageFormat.Png, 10, 10);
+                using (var store = ProjectStore.Create(path))
+                {
+                    ProjectImage image = store.ImportFiles(new[] { source }).Single();
+                    AnnotationSet set = store.CreateAnnotationSet("boxes", AnnotationSetType.Obd);
+                    AnnotationClass value = store.GetClasses(set.Id).Single();
+                    store.RenameClass(value.Id, "bad/name");
+                    store.AddObdAnnotation(set.Id, image.Id, value.Id, 1, 1, 2, 2);
+                    RoiExportResult result = store.ExportRoiZip(set.Id, output, null);
+                    Assert.IsTrue(result.Warnings.Any(warning => warning.Contains("bad/name")));
+                    using (var archive = ZipFile.OpenRead(result.OutputPath)) Assert.IsTrue(archive.Entries.Single().FullName.StartsWith("bad_name/", StringComparison.Ordinal));
+                    AnnotationSet empty = store.CreateAnnotationSet("empty", AnnotationSetType.Obd);
+                    Assert.ThrowsException<InvalidOperationException>(() => store.ExportRoiZip(empty.Id, output, null));
+                    Assert.IsFalse(File.Exists(Path.Combine(Path.GetDirectoryName(output), "rois (1).zip")));
+                }
+            }
+            finally { DeleteTemporaryProject(path); if (File.Exists(source)) File.Delete(source); }
+        }
+
+        [TestMethod]
+        public void Seg_roi_zip_export_uses_each_region_external_rectangle()
+        {
+            string path = TemporaryProjectPath();
+            string source = Path.Combine(Path.GetDirectoryName(path), "sample.png");
+            string output = Path.Combine(Path.GetDirectoryName(path), "seg-rois.zip");
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(source));
+                using (var bitmap = new Bitmap(30, 30)) using (Graphics graphics = Graphics.FromImage(bitmap)) { graphics.Clear(Color.Blue); bitmap.Save(source, ImageFormat.Png); }
+                using (var store = ProjectStore.Create(path))
+                {
+                    ProjectImage image = store.ImportFiles(new[] { source }).Single();
+                    AnnotationSet set = store.CreateAnnotationSet("regions", AnnotationSetType.Seg);
+                    AnnotationClass value = store.GetClasses(set.Id).Single();
+                    store.AddSegRegion(set.Id, image.Id, value.Id, SegRegionType.Ellipse, 15, 15, 4, 3);
+                    store.AddSegPath(set.Id, image.Id, value.Id, SegRegionType.PolyGon, new[] { new SegPoint(2, 4), new SegPoint(10, 5), new SegPoint(7, 12) }, 0);
+                    RoiExportResult result = store.ExportRoiZip(set.Id, output, null);
+                    using (var archive = ZipFile.OpenRead(result.OutputPath))
+                    {
+                        Assert.AreEqual(2, archive.Entries.Count);
+                        CollectionAssert.AreEquivalent(new[] { new Size(8, 6), new Size(9, 9) }, archive.Entries.Select(entry => { using (var bitmap = new Bitmap(entry.Open())) return bitmap.Size; }).ToArray());
+                    }
+                }
+            }
+            finally { DeleteTemporaryProject(path); if (File.Exists(source)) File.Delete(source); }
+        }
+
+        [TestMethod]
         public void Annotation_json_export_round_trips_a_selected_set_and_skips_missing_images()
         {
             string path = TemporaryProjectPath();

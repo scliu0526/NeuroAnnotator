@@ -8,6 +8,17 @@ namespace Neurocle.WinForms
 {
     public sealed partial class MainForm
     {
+        private const int MinimumImageBrowserWidth = 240;
+        private const int MinimumCanvasWidth = 240;
+        private const int MinimumAnnotationSidebarWidth = 220;
+        private int imagesBrowserWidth = ImageBrowserWidth;
+        private int annotationBrowserWidth = AnnotationBrowserWidth;
+        private int exportBrowserWidth = 448;
+        private int annotationSidebarWidth = 268;
+        private Splitter imagesBrowserSplitter;
+        private Splitter annotationBrowserSplitter;
+        private Splitter exportBrowserSplitter;
+        private Splitter annotationSidebarSplitter;
         private static readonly UiGlyph[] PageGlyphs = { UiGlyph.Images, UiGlyph.Annotation, UiGlyph.Dataset, UiGlyph.Export };
         private static readonly int[] DesktopPageLabelOffsets = { 119, 319, 515, 777 };
         private UiTheme appearance = UiTheme.GraphiteBlue;
@@ -63,9 +74,13 @@ namespace Neurocle.WinForms
                 annotationToolTips.SetToolTip(command, command.AccessibleName);
             foreach (ThemeButton command in new[] { newSet, renameSet, deleteSet, importAnnotationButton })
                 command.GlyphSize = 30;
-            annotationButtons = new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass, fit, showAnnotations, annotationZoomIn, annotationZoomOut,
+            annotationButtons = new[] { newSet, renameSet, deleteSet, importAnnotationButton, addClass, fit, showAnnotations, showAlignmentGuides, annotationZoomIn, annotationZoomOut,
                 obdSelect, obdRectangle, segSelect, segRectangle, segEllipse, segPolygon, segBrush, segLine, segEraser };
+            imageCanvas.AlignmentGuidesVisible = canvas.AlignmentGuidesVisible = true;
             SetAnnotationsVisible(canvas.AnnotationsVisible);
+            showAlignmentGuides.Text = string.Empty;
+            showAlignmentGuides.Glyph = UiGlyph.Eye;
+            showAlignmentGuides.AccessibleName = "隱藏輔助線";
             imageCanvas.Paint += DrawEmptyImagePreview;
             annotationTools.Paint += DrawWorkspaceEdge;
             annotationSidebar.Paint += DrawWorkspaceEdge;
@@ -78,26 +93,14 @@ namespace Neurocle.WinForms
                     DrawAnnotationDivider(args.Graphics, divider, deleteSet, importAnnotationButton);
             };
             annotationFooter.Paint += DrawAnnotationFooter;
-            TextBox opacityEditor = annotationOpacityValue.Controls.OfType<TextBox>().Single();
-            Control opacityStepper = annotationOpacityValue.Controls.Cast<Control>().Single(control => control != opacityEditor);
-            annotationOpacitySuffix.BringToFront();
-            void PositionOpacitySuffix()
-            {
-                int gap = opacityStepper.Visible ? Math.Max(1, 2 * DeviceDpi / 96) : 0;
-                int edge = opacityStepper.Visible ? annotationOpacityValue.Right : annotationOpacityValue.Left + opacityEditor.Right;
-                int rightmost = annotationOpacityFrame.ClientSize.Width - annotationOpacitySuffix.Width - annotationOpacityFrame.Padding.Right;
-                annotationOpacitySuffix.SetBounds(Math.Min(edge + gap, rightmost), annotationOpacityFrame.Padding.Top,
-                    annotationOpacitySuffix.Width, Math.Max(0, annotationOpacityFrame.ClientSize.Height - annotationOpacityFrame.Padding.Vertical));
-            }
-            opacityEditor.SizeChanged += (sender, args) => PositionOpacitySuffix();
-            opacityStepper.VisibleChanged += (sender, args) => PositionOpacitySuffix();
             annotationOpacityFrame.Layout += (sender, args) =>
             {
                 int inset = Math.Max(2, 3 * DeviceDpi / 96);
                 int height = Math.Min(annotationOpacityValue.PreferredSize.Height, Math.Max(1, annotationOpacityFrame.ClientSize.Height - inset * 2));
                 annotationOpacityValue.SetBounds(inset, (annotationOpacityFrame.ClientSize.Height - height) / 2,
                     Math.Max(1, annotationOpacityFrame.ClientSize.Width - annotationOpacitySuffix.Width - inset * 2), height);
-                PositionOpacitySuffix();
+                annotationOpacitySuffix.SetBounds(annotationOpacityValue.Right, annotationOpacityFrame.Padding.Top,
+                    annotationOpacitySuffix.Width, Math.Max(0, annotationOpacityFrame.ClientSize.Height - annotationOpacityFrame.Padding.Vertical));
             };
             annotationClasses.Resize += (sender, args) => ResizeAnnotationClassButtons();
             imageCanvas.ImageLoaded += (path, version, success) => UpdateImageCommands();
@@ -105,6 +108,7 @@ namespace Neurocle.WinForms
             status.TextChanged += (sender, args) => UpdateWorkspaceStatusColor();
             datasetAssignments.AttachProjectHeader(datasetHeader, datasetSetLabel, datasetAnnotationSets);
             InitializeExportWorkspace();
+            InitializeWorkspaceSplitters();
             imageZoom.OnCanvas = zoom.OnCanvas = true;
             zoom.ShowClosedFrame = false;
             UpdateZoomText();
@@ -134,6 +138,8 @@ namespace Neurocle.WinForms
             datasetAssignments.ApplyAppearance(theme);
             if (importQueueForm != null && !importQueueForm.IsDisposed) importQueueForm.ApplyAppearance(theme);
             ApplyExportWorkspaceAppearance(theme);
+            foreach (Splitter splitter in new[] { imagesBrowserSplitter, annotationBrowserSplitter, exportBrowserSplitter, annotationSidebarSplitter })
+                if (splitter != null) theme.ColorSurface(splitter, theme.Border);
             theme.ColorSurface(imageCanvasHost, theme.Canvas);
             theme.ColorSurface(imageCanvas, theme.Canvas);
             imageBrowser.ApplyAppearance(theme);
@@ -154,6 +160,7 @@ namespace Neurocle.WinForms
             foreach (Control input in new Control[] { annotationSets, zoom, segStrokeWidth })
                 theme.ColorSurface(input, theme.Input);
             annotationOpacityValue.ApplyTheme(theme);
+            ((WorkspaceNumericUpDown)segStrokeWidth).ApplyTheme(theme);
             theme.ColorSurface(annotationOpacityFrame, theme.Input);
             theme.ColorSurface(annotationOpacitySuffix, theme.Input);
             theme.ColorSurface(annotationOpacity, theme.Panel);
@@ -259,6 +266,7 @@ namespace Neurocle.WinForms
             pages.ItemSize = new Size(0, (compact ? 48 : 78) * dpi / 96);
             menu.Height = (compact ? 36 : 43) * dpi / 96;
             appearanceSettingsButton.Height = (compact ? 40 : 64) * dpi / 96;
+            appearanceSettingsButton.GlyphSize = compact ? 30 : 38;
             annotationFooter.MinimumSize = new Size(0, (compact ? 58 : 77) * dpi / 96);
             int footerInset = 12 * dpi / 96;
             annotationFooter.Padding = new Padding(footerInset, (compact ? 4 : 13) * dpi / 96, footerInset, 0);
@@ -267,6 +275,7 @@ namespace Neurocle.WinForms
             annotationSets.Width = (compact ? 178 : 308) * dpi / 96;
             annotationSetCaption.Visible = !compact;
             annotationHeader.Padding = compact ? new Padding(8, 4, 8, 1) : new Padding(6, 12, 12, 6);
+            annotationClassHeader.Height = (compact ? 48 : 58) * dpi / 96;
             annotationSets.Margin = compact ? new Padding(4, 8, 12, 3) : new Padding(4, 8, 28, 3);
             foreach (ThemeButton button in new[] { newSet, renameSet, deleteSet })
             {
@@ -278,10 +287,14 @@ namespace Neurocle.WinForms
             importAnnotationButton.Text = compact ? string.Empty : "匯入";
             UpdateAnnotationSetReadout();
             zoom.Width = (compact ? 72 : 84) * dpi / 96;
+            ((ThemeButton)imageFit).TextSize = compact ? 12F : 15F;
+            ((ThemeButton)imageFit).GlyphSize = compact ? 26 : 31;
+            fit.GlyphSize = compact ? 16 : 18;
             annotationOpacity.Width = (compact ? 100 : 218) * dpi / 96;
             annotationOpacityFrame.Size = new Size(76 * dpi / 96, (compact ? 34 : 38) * dpi / 96);
             annotationOpacityFrame.Margin = compact ? new Padding(3) : new Padding(3, 6, 42, 3);
-            showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 48, 3);
+            showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 8, 3);
+            showAlignmentGuides.Margin = compact ? new Padding(3) : new Padding(3, 3, 48, 3);
             annotationZoomOut.Margin = compact ? new Padding(3) : new Padding(25, 3, 3, 3);
             annotationTools.Padding = new Padding((compact ? 3 : 0) * dpi / 96, (compact ? 0 : 23) * dpi / 96, 0, 0);
             annotationZoomIn.Width = annotationZoomOut.Width = (compact ? 38 : 44) * dpi / 96;
@@ -316,8 +329,9 @@ namespace Neurocle.WinForms
             if (args.Index < 0 || args.Index >= pages.TabCount) return;
             var bounds = new Rectangle(args.Bounds.X + 5, args.Bounds.Y + 7, Math.Max(0, args.Bounds.Width - 5), Math.Max(0, args.Bounds.Height - 7));
             bool selected = args.Index == pages.SelectedIndex;
+            bool hovered = pages.HoveredIndex == args.Index;
             bool outlined = selected && ReferenceEquals(appearance, UiTheme.HighContrast);
-            Color background = selected && !outlined ? appearance.Accent : appearance.Background;
+            Color background = selected && !outlined ? appearance.Accent : hovered ? appearance.Hover : appearance.Background;
             Color foreground = outlined ? appearance.Accent : selected ? appearance.AccentText : appearance.Text;
             if (selected)
             {
@@ -347,28 +361,71 @@ namespace Neurocle.WinForms
                 Math.Max(0, bounds.Right - start - size - inset), bounds.Height);
             TextRenderer.DrawText(args.Graphics, label, font, text, foreground,
                 TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-            args.DrawFocusRectangle();
         }
 
         private void ArrangeImageBrowser()
         {
             TabPage target = pages.SelectedTab;
+            imageBrowser.ColumnWidthProfile = target == imagesPage ? "images" : target == annotationPage ? "annotation" : "export";
             if (target == datasetPage || target == null)
             {
                 imageBrowser.Visible = false;
+                if (project != null) RefreshImageBrowser();
                 return;
             }
-            if (imageBrowser.Parent != target)
+            imageBrowser.Visible = false;
+            target.SuspendLayout();
+            try
             {
-                target.Controls.Add(imageBrowser);
-                Control dockAnchor = target == imagesPage ? (Control)imageHeader : target == annotationPage ? annotationFooter : null;
-                if (dockAnchor != null) target.Controls.SetChildIndex(imageBrowser, target.Controls.GetChildIndex(dockAnchor));
+                if (imageBrowser.Parent != target)
+                {
+                    target.Controls.Add(imageBrowser);
+                    Control dockAnchor = target == imagesPage ? (Control)imageHeader : target == annotationPage ? annotationFooter : null;
+                    if (dockAnchor != null) target.Controls.SetChildIndex(imageBrowser, target.Controls.GetChildIndex(dockAnchor));
+                }
+                if (target == imagesPage) PlaceBefore(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
+                else if (target == annotationPage) PlaceBefore(annotationPage.Controls, annotationBrowserSplitter, imageBrowser);
+                else if (target == exportPage) PlaceBefore(exportPage.Controls, exportBrowserSplitter, imageBrowser);
+                AlignImageFooter();
+                ResizeImageBrowserForWorkspace();
+                AlignAnnotationFooter();
+                imageBrowser.ShowWorkflowSequence = target == exportPage;
+                if (project != null) RefreshImageBrowser();
+                imageBrowser.Visible = true;
             }
-            AlignImageFooter();
-            ResizeImageBrowserForWorkspace();
-            AlignAnnotationFooter();
-            imageBrowser.ShowWorkflowSequence = target == exportPage;
-            imageBrowser.Visible = true;
+            finally { target.ResumeLayout(); }
+        }
+
+        private void InitializeWorkspaceSplitters()
+        {
+            imagesBrowserSplitter = CreateWorkspaceSplitter("imagesBrowserSplitter");
+            annotationBrowserSplitter = CreateWorkspaceSplitter("annotationBrowserSplitter");
+            exportBrowserSplitter = CreateWorkspaceSplitter("exportBrowserSplitter");
+            annotationSidebarSplitter = CreateWorkspaceSplitter("annotationSidebarSplitter");
+            annotationSidebarSplitter.Dock = DockStyle.Right;
+            annotationSidebarSplitter.MinSize = MinimumAnnotationSidebarWidth;
+            imagesPage.Controls.Add(imagesBrowserSplitter);
+            annotationPage.Controls.Add(annotationBrowserSplitter);
+            annotationPage.Controls.Add(annotationSidebarSplitter);
+            exportPage.Controls.Add(exportBrowserSplitter);
+            imagesBrowserSplitter.SplitterMoved += (sender, args) => { imagesBrowserWidth = imagesBrowserSplitter.Left; ResizeImageBrowserForWorkspace(); };
+            annotationBrowserSplitter.SplitterMoved += (sender, args) => { annotationBrowserWidth = annotationBrowserSplitter.Left; ResizeImageBrowserForWorkspace(); };
+            exportBrowserSplitter.SplitterMoved += (sender, args) => { exportBrowserWidth = exportBrowserSplitter.Left; ResizeImageBrowserForWorkspace(); };
+            annotationSidebarSplitter.SplitterMoved += (sender, args) =>
+            {
+                annotationSidebarWidth = annotationPage.ClientSize.Width - annotationSidebarSplitter.Right;
+                annotationSidebar.Width = annotationSidebarWidth;
+                AlignAnnotationFooter();
+            };
+            PlaceBefore(imagesPage.Controls, imagesBrowserSplitter, imageBrowser);
+            PlaceAfter(annotationPage.Controls, annotationSidebarSplitter, annotationSidebar);
+            PlaceBefore(annotationPage.Controls, annotationBrowserSplitter, annotationCanvasHost);
+            PlaceBefore(exportPage.Controls, exportBrowserSplitter, exportWorkspace);
+        }
+
+        private static Splitter CreateWorkspaceSplitter(string name)
+        {
+            return new Splitter { Name = name, Dock = DockStyle.Left, Width = 5, MinSize = MinimumImageBrowserWidth, TabStop = false };
         }
 
         private void AlignImageFooter()
@@ -398,6 +455,14 @@ namespace Neurocle.WinForms
             int current = controls.GetChildIndex(control);
             int anchorIndex = controls.GetChildIndex(anchor);
             int desired = current < anchorIndex ? anchorIndex - 1 : anchorIndex;
+            if (current != desired) controls.SetChildIndex(control, desired);
+        }
+
+        private static void PlaceAfter(Control.ControlCollection controls, Control control, Control anchor)
+        {
+            int current = controls.GetChildIndex(control);
+            int anchorIndex = controls.GetChildIndex(anchor);
+            int desired = current < anchorIndex ? anchorIndex : anchorIndex + 1;
             if (current != desired) controls.SetChildIndex(control, desired);
         }
 
@@ -436,14 +501,14 @@ namespace Neurocle.WinForms
         {
             Control workspace = imageBrowser?.Parent;
             if (workspace == null) return;
-            int width = ImageBrowserWidth;
-            if (workspace == exportPage) width = Math.Min(448 * DeviceDpi / 96, workspace.ClientSize.Width / 3);
+            int width = workspace == imagesPage ? imagesBrowserWidth : workspace == annotationPage ? annotationBrowserWidth : exportBrowserWidth;
             if (workspace == annotationPage)
             {
-                int available = workspace.ClientSize.Width - annotationSidebar.Width - annotationTools.Width;
-                int canvasReserve = Math.Min(200, available / 2);
-                width = Math.Max(1, Math.Min(AnnotationBrowserWidth, available - canvasReserve));
+                int available = workspace.ClientSize.Width - annotationSidebarWidth - annotationTools.Width;
+                width = Math.Min(width, available - MinimumCanvasWidth);
             }
+            else if (workspace == exportPage) width = Math.Min(width, workspace.ClientSize.Width - MinimumCanvasWidth);
+            width = Math.Max(MinimumImageBrowserWidth * DeviceDpi / 96, width);
             if (width > 0 && imageBrowser.Width != width) imageBrowser.Width = width;
         }
 

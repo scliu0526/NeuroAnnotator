@@ -31,6 +31,7 @@ namespace Neurocle.WinForms
         private int layoutDpi;
         private int listColumnsWidth;
         private bool sizingListColumns;
+        private bool userSizedColumns;
 
         private void InitializeWorkspaceAppearance()
         {
@@ -58,11 +59,13 @@ namespace Neurocle.WinForms
             list.OwnerDraw = true;
             list.DrawColumnHeader += DrawDatasetHeader;
             list.DrawSubItem += DrawDatasetCell;
-            list.GotFocus += (sender, args) => list.Invalidate();
-            list.LostFocus += (sender, args) => list.Invalidate();
             list.ClientSizeChanged += (sender, args) => { SizeListColumns(); PositionEmptyResults(); };
             list.LocationChanged += (sender, args) => PositionEmptyResults();
-            list.ColumnWidthChanged += (sender, args) => listColumnsWidth = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
+            list.ColumnWidthChanged += (sender, args) =>
+            {
+                listColumnsWidth = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
+                if (!sizingListColumns) userSizedColumns = true;
+            };
             listPanel.Paint += DrawSurfaceEdge;
             actions.Paint += DrawSurfaceEdge;
             emptyResults = new Label { Name = "emptyResults", Text = "沒有符合篩選條件的圖片", Height = 40, TextAlign = ContentAlignment.MiddleCenter, Visible = false };
@@ -375,6 +378,8 @@ namespace Neurocle.WinForms
         {
             int width = Math.Max(650 * DeviceDpi / 96, list.ClientSize.Width);
             if (sizingListColumns || (!force && listColumnsWidth == width)) return;
+            if (!force && userSizedColumns) return;
+            if (force) userSizedColumns = false;
             sizingListColumns = true;
             try
             {
@@ -413,7 +418,7 @@ namespace Neurocle.WinForms
         private void DrawDatasetHeader(object sender, DrawListViewColumnHeaderEventArgs e)
         {
             UiTheme.Fill(e.Graphics, appearance.ListHeader, e.Bounds);
-            string heading = e.Header == annotationCountColumn ? "標註數" : e.Header.Text;
+            string heading = e.Header == annotationCountColumn ? "標註數" : e.Header == retestColumn ? "再測試" : e.Header.Text;
             Rectangle bounds = AdjustColumnTextBounds(e.Bounds, e.ColumnIndex, header: true);
             PaintCellText(e.Graphics, heading, bounds, appearance.Text, e.ColumnIndex > 1);
         }
@@ -449,13 +454,6 @@ namespace Neurocle.WinForms
                 else if (display == Strings.DatasetTest) display = "Test";
             }
             PaintCellText(e.Graphics, display, bounds, text, e.ColumnIndex > 1);
-            if (list.Focused && list.FocusedItem?.Index == e.ItemIndex)
-            {
-                GraphicsState state = e.Graphics.Save();
-                e.Graphics.SetClip(e.Bounds, CombineMode.Intersect);
-                ControlPaint.DrawFocusRectangle(e.Graphics, new Rectangle(0, e.Bounds.Top, listColumnsWidth, e.Bounds.Height), text, fill);
-                e.Graphics.Restore(state);
-            }
         }
 
         private Rectangle AdjustColumnTextBounds(Rectangle bounds, int column, bool header)
@@ -476,13 +474,13 @@ namespace Neurocle.WinForms
 
     }
 
-    internal sealed class WorkspaceRatioInput : NumericUpDown
+    internal class WorkspaceNumericUpDown : NumericUpDown
     {
         private readonly TextBox editor;
         private readonly Control spinButtons;
         private UiTheme appearance = UiTheme.GraphiteBlue;
 
-        public WorkspaceRatioInput()
+        public WorkspaceNumericUpDown()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             editor = Controls.OfType<TextBox>().Single();
@@ -492,14 +490,6 @@ namespace Neurocle.WinForms
             BorderStyle = BorderStyle.None;
             TextAlign = HorizontalAlignment.Center;
             spinButtons.Visible = false;
-            foreach (Control control in new Control[] { this, editor, spinButtons })
-            {
-                control.MouseEnter += (sender, args) => ShowSpinner(true);
-                control.MouseLeave += (sender, args) =>
-                {
-                    if (!ClientRectangle.Contains(PointToClient(Cursor.Position))) ShowSpinner(false);
-                };
-            }
         }
 
         internal void ApplyTheme(UiTheme theme)
@@ -508,13 +498,6 @@ namespace Neurocle.WinForms
             theme.ColorSurface(this, theme.Input);
             theme.ColorSurface(editor, theme.Input);
             Invalidate();
-        }
-
-        private void ShowSpinner(bool visible)
-        {
-            if (spinButtons.Visible == visible) return;
-            spinButtons.Visible = visible;
-            ArrangeEditor();
         }
 
         protected override void OnLayout(LayoutEventArgs args)
@@ -532,7 +515,7 @@ namespace Neurocle.WinForms
         private void ArrangeEditor()
         {
             int inset = 4 * DeviceDpi / 96;
-            int width = Math.Max(1, ClientSize.Width - inset * 2 - (spinButtons.Visible ? spinButtons.Width : 0));
+            int width = Math.Max(1, ClientSize.Width - inset * 2 - ArrowWidth);
             int editHeight = editor.PreferredHeight;
             editor.SetBounds(inset, Math.Max(1, (ClientSize.Height - editHeight) / 2), width, editHeight);
         }
@@ -540,6 +523,31 @@ namespace Neurocle.WinForms
         protected override void OnPaint(PaintEventArgs e)
         {
             UiTheme.Fill(e.Graphics, appearance.Input, ClientRectangle);
+            int x = ClientSize.Width - ArrowWidth;
+            int half = ClientSize.Height / 2;
+            int size = Math.Min(14 * DeviceDpi / 96, half - 2);
+            if (size <= 0) return;
+            int left = x + (ArrowWidth - size) / 2;
+            Color color = Enabled ? appearance.Text : appearance.DisabledText;
+            UiGlyphs.Draw(e.Graphics, UiGlyph.ChevronUp, new Rectangle(left, (half - size) / 2, size, size), color);
+            UiGlyphs.Draw(e.Graphics, UiGlyph.ChevronDown, new Rectangle(left, half + (ClientSize.Height - half - size) / 2, size, size), color);
         }
+
+        private int ArrowWidth { get { return Math.Max(18, 22 * DeviceDpi / 96); } }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && e.X >= ClientSize.Width - ArrowWidth)
+            {
+                if (e.Y < ClientSize.Height / 2) UpButton(); else DownButton();
+                Focus();
+                return;
+            }
+            base.OnMouseDown(e);
+        }
+    }
+
+    internal sealed class WorkspaceRatioInput : WorkspaceNumericUpDown
+    {
     }
 }

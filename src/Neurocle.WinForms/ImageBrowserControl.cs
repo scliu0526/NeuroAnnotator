@@ -39,7 +39,11 @@ namespace Neurocle.WinForms
         private bool showWorkflowSequence;
         private bool showExportEmptyState;
         private bool sizingColumns;
+        private string columnWidthProfile = "images";
+        private int automaticRightmostFill;
+        private readonly Dictionary<string, Dictionary<string, int>> columnWidthProfiles = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
         private readonly Panel exportEmptyState = new Panel { Name = "exportEmptyState", AccessibleName = "專案尚無圖片", TabStop = false, Visible = false };
+        private readonly Panel searchEmptyState = new Panel { Name = "searchEmptyState", AccessibleName = "沒有符合搜尋條件的圖片", TabStop = false, Visible = false };
 
         internal bool ShowWorkflowSequence
         {
@@ -59,6 +63,12 @@ namespace Neurocle.WinForms
                 SizeBrowserColumns();
                 LayoutExportEmptyState();
             }
+        }
+
+        internal string ColumnWidthProfile
+        {
+            get { return columnWidthProfile; }
+            set { columnWidthProfile = string.IsNullOrEmpty(value) ? "images" : value; }
         }
 
         internal bool ShowExportEmptyState
@@ -159,11 +169,20 @@ namespace Neurocle.WinForms
             search.GotFocus += (sender, args) => UpdateSearchHint();
             search.LostFocus += (sender, args) => UpdateSearchHint();
             search.TextChanged += (sender, args) => UpdateSearchHint();
-            list.ClientSizeChanged += (sender, args) => { SizeBrowserColumns(); LayoutExportEmptyState(); };
-            list.LocationChanged += (sender, args) => LayoutExportEmptyState();
+            list.ClientSizeChanged += (sender, args) => { SizeBrowserColumns(); LayoutExportEmptyState(); LayoutSearchEmptyState(); };
+            list.ColumnWidthChanged += (sender, args) =>
+            {
+                if (sizingColumns) return;
+                SaveColumnWidths();
+                SizeBrowserColumns();
+            };
+            list.LocationChanged += (sender, args) => { LayoutExportEmptyState(); LayoutSearchEmptyState(); };
             Controls.Add(exportEmptyState);
             exportEmptyState.BringToFront();
             exportEmptyState.Paint += DrawExportEmptyState;
+            Controls.Add(searchEmptyState);
+            searchEmptyState.BringToFront();
+            searchEmptyState.Paint += DrawSearchEmptyState;
             LayoutSearch();
             Disposed += (sender, args) =>
             {
@@ -272,17 +291,32 @@ namespace Neurocle.WinForms
                 column = ImageListSortColumn.Sequence;
                 direction = ImageListSortDirection.Ascending;
             }
-            list.Columns.Clear();
-            list.Columns.Add(sequenceColumn);
-            list.Columns.Add(fileNameColumn);
-            if (showClass) list.Columns.Add(classColumn);
-            if (showAnnotationCount) list.Columns.Add(annotationCountColumn);
-            if (showDataset) list.Columns.Add(datasetColumn);
-            if (showRetest) list.Columns.Add(retestColumn);
-            SizeBrowserColumns();
-            refreshing = true;
-            try { RefreshList(); }
-            finally { refreshing = false; }
+            ColumnHeader[] desiredColumns = new[] { sequenceColumn, fileNameColumn }
+                .Concat(showClass ? new[] { classColumn } : new ColumnHeader[0])
+                .Concat(showAnnotationCount ? new[] { annotationCountColumn } : new ColumnHeader[0])
+                .Concat(showDataset ? new[] { datasetColumn } : new ColumnHeader[0])
+                .Concat(showRetest ? new[] { retestColumn } : new ColumnHeader[0])
+                .ToArray();
+            bool columnsChanged = list.Columns.Count != desiredColumns.Length
+                || list.Columns.Cast<ColumnHeader>().Where((header, index) => header != desiredColumns[index]).Any();
+            list.BeginUpdate();
+            try
+            {
+                if (columnsChanged)
+                {
+                    sizingColumns = true;
+                    try
+                    {
+                        list.Columns.Clear();
+                        list.Columns.AddRange(desiredColumns);
+                        ResizeBrowserColumns();
+                    }
+                    finally { sizingColumns = false; }
+                }
+                refreshing = true;
+                RefreshList();
+            }
+            finally { refreshing = false; list.EndUpdate(); }
         }
 
         /// <summary>
@@ -305,13 +339,18 @@ namespace Neurocle.WinForms
         /// </summary>
         private void RefreshList()
         {
-            var selectedIds = new HashSet<string>(list.SelectedIndices.Cast<int>().Select(index => visible[index].Image.Id), StringComparer.Ordinal);
+            int[] previousSelection = list.SelectedIndices.Cast<int>().ToArray();
+            var selectedIds = new HashSet<string>(previousSelection.Select(index => visible[index].Image.Id), StringComparer.Ordinal);
             visible = ImageListProjection.FilterAndSort(source, search.Text, column, direction);
             list.VirtualListSize = visible.Count;
-            list.SelectedIndices.Clear();
-            foreach (int selectedIndex in visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index))
-                list.SelectedIndices.Add(selectedIndex);
+            int[] nextSelection = visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index).ToArray();
+            if (!nextSelection.SequenceEqual(list.SelectedIndices.Cast<int>()))
+            {
+                list.SelectedIndices.Clear();
+                foreach (int selectedIndex in nextSelection) list.SelectedIndices.Add(selectedIndex);
+            }
             list.Invalidate();
+            LayoutSearchEmptyState();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -324,6 +363,8 @@ namespace Neurocle.WinForms
             theme.ColorSurface(list, theme.Input);
             theme.ColorSurface(exportEmptyState, theme.Input);
             exportEmptyState.Invalidate();
+            theme.ColorSurface(searchEmptyState, theme.Input);
+            searchEmptyState.Invalidate();
             theme.ColorSurface(search, theme.Input);
             theme.ColorSurface(searchHint, theme.Input);
             searchHint.ForeColor = theme.Muted;
@@ -332,8 +373,6 @@ namespace Neurocle.WinForms
             {
                 list.DrawColumnHeader += DrawImageHeader;
                 list.DrawSubItem += DrawImageCell;
-                list.GotFocus += (sender, args) => list.Invalidate();
-                list.LostFocus += (sender, args) => list.Invalidate();
                 list.SmallImageList = rowSpacing;
                 list.Font = listMetricsFont;
                 list.OwnerDraw = true;
@@ -347,29 +386,70 @@ namespace Neurocle.WinForms
         {
             if (sizingColumns) return;
             sizingColumns = true;
+            list.BeginUpdate();
             try { ResizeBrowserColumns(); }
-            finally { sizingColumns = false; }
+            finally { list.EndUpdate(); sizingColumns = false; }
         }
 
         private void ResizeBrowserColumns()
         {
-            bool imageOnly = list.Columns.Count == 2;
+            Dictionary<string, int> widths = GetColumnWidths();
+            automaticRightmostFill = 0;
+            foreach (ColumnHeader column in list.Columns) SetColumnWidth(column, widths[ColumnKey(column)]);
+            int total = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
             int available = Math.Max(1, list.ClientSize.Width);
-            SetColumnWidth(sequenceColumn, (imageOnly ? 92 : showWorkflowSequence ? 42 : 0) * DeviceDpi / 96);
-            if (imageOnly)
+            if (total < available && list.Columns.Count > 0)
             {
-                SetColumnWidth(fileNameColumn, Math.Max(126, available - sequenceColumn.Width));
-                return;
+                ColumnHeader rightmost = list.Columns[list.Columns.Count - 1];
+                automaticRightmostFill = available - total;
+                SetColumnWidth(rightmost, rightmost.Width + automaticRightmostFill);
             }
-            int details = Math.Max(344, available);
-            SetColumnWidth(classColumn, details * (showWorkflowSequence ? 11 : 12) / 100);
-            SetColumnWidth(annotationCountColumn, details * (showWorkflowSequence ? 14 : 13) / 100);
-            SetColumnWidth(datasetColumn, details * (showWorkflowSequence ? 15 : 16) / 100);
-            SetColumnWidth(retestColumn, details * (showWorkflowSequence ? 17 : 19) / 100);
-            int remaining = details;
+        }
+
+        private Dictionary<string, int> GetColumnWidths()
+        {
+            Dictionary<string, int> widths;
+            if (!columnWidthProfiles.TryGetValue(columnWidthProfile, out widths))
+            {
+                widths = new Dictionary<string, int>(StringComparer.Ordinal);
+                columnWidthProfiles[columnWidthProfile] = widths;
+            }
             foreach (ColumnHeader column in list.Columns)
-                if (column != fileNameColumn) remaining -= column.Width;
-            SetColumnWidth(fileNameColumn, remaining);
+                if (!widths.ContainsKey(ColumnKey(column))) widths[ColumnKey(column)] = DefaultColumnWidth(column);
+            return widths;
+        }
+
+        private string ColumnKey(ColumnHeader column)
+        {
+            if (column == sequenceColumn) return "sequence";
+            if (column == fileNameColumn) return "fileName";
+            if (column == classColumn) return "class";
+            if (column == annotationCountColumn) return "annotationCount";
+            if (column == datasetColumn) return "dataset";
+            return "retest";
+        }
+
+        private int DefaultColumnWidth(ColumnHeader column)
+        {
+            if (column == sequenceColumn) return (list.Columns.Count == 2 ? 92 : 72) * DeviceDpi / 96;
+            if (column == fileNameColumn) return 130 * DeviceDpi / 96;
+            if (column == classColumn) return 85 * DeviceDpi / 96;
+            if (column == annotationCountColumn) return 65 * DeviceDpi / 96;
+            if (column == datasetColumn) return 80 * DeviceDpi / 96;
+            return 60 * DeviceDpi / 96;
+        }
+
+        private void SaveColumnWidths()
+        {
+            Dictionary<string, int> widths = GetColumnWidths();
+            ColumnHeader rightmost = list.Columns.Count == 0 ? null : list.Columns[list.Columns.Count - 1];
+            foreach (ColumnHeader column in list.Columns)
+            {
+                int width = column.Width;
+                if (column == rightmost && automaticRightmostFill > 0) width = Math.Max(1, width - automaticRightmostFill);
+                widths[ColumnKey(column)] = width;
+            }
+            automaticRightmostFill = 0;
         }
 
         private void LayoutExportEmptyState()
@@ -380,6 +460,14 @@ namespace Neurocle.WinForms
             exportEmptyState.SetBounds(list.Left, list.Top + headingHeight, list.ClientSize.Width, Math.Max(0, list.ClientSize.Height - headingHeight));
         }
 
+        private void LayoutSearchEmptyState()
+        {
+            searchEmptyState.Visible = source.Count > 0 && visible.Count == 0 && search.Text.Length > 0;
+            if (!searchEmptyState.Visible) return;
+            int headingHeight = 47 * DeviceDpi / 96;
+            searchEmptyState.SetBounds(list.Left, list.Top + headingHeight, list.ClientSize.Width, Math.Max(0, list.ClientSize.Height - headingHeight));
+        }
+
         private void DrawExportEmptyState(object sender, PaintEventArgs e)
         {
             if (appearance == null) return;
@@ -388,6 +476,17 @@ namespace Neurocle.WinForms
             var icon = new Rectangle((exportEmptyState.Width - size) / 2, middle - size - 7, size, size);
             UiGlyphs.Draw(e.Graphics, UiGlyph.Images, icon, appearance.Muted);
             TextRenderer.DrawText(e.Graphics, exportEmptyState.AccessibleName, imageListFont, new Rectangle(0, middle, exportEmptyState.Width, size),
+                appearance.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        private void DrawSearchEmptyState(object sender, PaintEventArgs e)
+        {
+            if (appearance == null) return;
+            int size = 26 * DeviceDpi / 96;
+            int middle = searchEmptyState.Height / 2;
+            var icon = new Rectangle((searchEmptyState.Width - size) / 2, middle - size - 7, size, size);
+            UiGlyphs.Draw(e.Graphics, UiGlyph.Search, icon, appearance.Muted);
+            TextRenderer.DrawText(e.Graphics, searchEmptyState.AccessibleName, imageListFont, new Rectangle(0, middle, searchEmptyState.Width, size),
                 appearance.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
@@ -432,7 +531,9 @@ namespace Neurocle.WinForms
         private void DrawImageHeader(object sender, DrawListViewColumnHeaderEventArgs args)
         {
             UiTheme.Fill(args.Graphics, appearance.ListHeader, args.Bounds);
-            string label = args.Header == annotationCountColumn ? "標註數" : args.Header == retestColumn && !showWorkflowSequence ? "再測" : args.Header.Text;
+            using (var separator = new Pen(Color.FromArgb(90, appearance.Border)))
+                args.Graphics.DrawLine(separator, args.Bounds.Right - 1, args.Bounds.Top, args.Bounds.Right - 1, args.Bounds.Bottom);
+            string label = args.Header == annotationCountColumn ? "標註數" : args.Header == retestColumn ? "再測試" : args.Header.Text;
             Rectangle text = args.Bounds;
             if ((args.Header == sequenceColumn && !showWorkflowSequence) || args.Header == fileNameColumn)
             {
@@ -468,6 +569,8 @@ namespace Neurocle.WinForms
             }
             else using (var border = new Pen(appearance.Border))
                 args.Graphics.DrawLine(border, args.Bounds.Left, args.Bounds.Bottom - 1, args.Bounds.Right, args.Bounds.Bottom - 1);
+            using (var separator = new Pen(Color.FromArgb(70, appearance.Border)))
+                args.Graphics.DrawLine(separator, args.Bounds.Right - 1, args.Bounds.Top, args.Bounds.Right - 1, args.Bounds.Bottom);
             Rectangle bounds = args.Bounds;
             if (args.ColumnIndex == 0)
             {
@@ -491,8 +594,6 @@ namespace Neurocle.WinForms
                 else if (column == datasetColumn && display == Strings.DatasetTest) display = "Test";
             }
             DrawImageListText(args.Graphics, display, bounds, text);
-            if (list.Focused && list.FocusedItem?.Index == args.ItemIndex)
-                ControlPaint.DrawFocusRectangle(args.Graphics, args.Bounds, text, background);
         }
 
         private void DrawImageListText(Graphics graphics, string text, Rectangle bounds, Color color)
@@ -561,6 +662,9 @@ namespace Neurocle.WinForms
 
     internal class SelectionPreservingListView : ListView
     {
+        internal SelectionPreservingListView() { DoubleBuffered = true; }
+        internal bool KeyboardFocusVisible { get { return false; } }
+        private const int LeftButtonDownMessage = 0x0201;
         private const int RightButtonDownMessage = 0x0204;
         private const int ContextMenuMessage = 0x007B;
         internal Point? ContextMenuPoint { get; private set; }
@@ -581,6 +685,16 @@ namespace Neurocle.WinForms
                 var location = new Point((short)(coordinates & 0xffff), (short)((coordinates >> 16) & 0xffff));
                 ListViewItem item = HitTest(location).Item;
                 if (item == null || !item.Selected)
+                {
+                    message.Result = IntPtr.Zero;
+                    return;
+                }
+            }
+            if ((message.Msg == LeftButtonDownMessage || message.Msg == 0x0203) && VirtualMode && VirtualListSize > 0)
+            {
+                long coordinates = message.LParam.ToInt64();
+                var location = new Point((short)(coordinates & 0xffff), (short)(coordinates >> 16));
+                if (HitTest(location).Item == null && location.Y >= GetItemRect(0).Top)
                 {
                     message.Result = IntPtr.Zero;
                     return;

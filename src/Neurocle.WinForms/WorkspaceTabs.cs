@@ -9,7 +9,10 @@ namespace Neurocle.WinForms
     /// </summary>
     internal sealed class WorkspaceTabs : TabControl
     {
+        internal bool KeyboardFocusVisible { get { return false; } }
         internal UiTheme Theme { get; set; } = UiTheme.GraphiteBlue;
+        private int hoveredIndex = -1;
+        internal int HoveredIndex { get { return hoveredIndex; } }
 
         internal WorkspaceTabs()
         {
@@ -23,7 +26,6 @@ namespace Neurocle.WinForms
             {
                 Rectangle bounds = GetTabRect(index);
                 var state = index == SelectedIndex ? DrawItemState.Selected : DrawItemState.Default;
-                if (Focused && index == SelectedIndex && ShowFocusCues) state |= DrawItemState.Focus;
                 OnDrawItem(new DrawItemEventArgs(e.Graphics, Font, bounds, index, state));
             }
             using (var border = new Pen(Theme.Border))
@@ -35,6 +37,20 @@ namespace Neurocle.WinForms
             base.OnSelectedIndexChanged(e);
             AlignPages();
             Invalidate();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int next = -1;
+            for (int index = 0; index < TabCount; index++) if (GetTabRect(index).Contains(e.Location)) { next = index; break; }
+            if (next != hoveredIndex) { int previous = hoveredIndex; hoveredIndex = next; if (previous >= 0) Invalidate(GetTabRect(previous)); if (next >= 0) Invalidate(GetTabRect(next)); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            if (hoveredIndex >= 0) { Rectangle previous = GetTabRect(hoveredIndex); hoveredIndex = -1; Invalidate(previous); }
+            base.OnMouseLeave(e);
         }
 
         protected override void OnLayout(LayoutEventArgs e)

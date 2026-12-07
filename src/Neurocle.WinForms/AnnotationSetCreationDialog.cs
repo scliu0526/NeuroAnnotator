@@ -180,7 +180,7 @@ namespace Neurocle.WinForms
             var outline = new Rectangle(1, 1, Width - 3, Height - 3);
             using (var path = UiTheme.RoundedFrame(outline, ScaleLogical(7)))
             using (var background = new SolidBrush(selected ? theme.Hover : theme.Input))
-            using (var border = new Pen(selected || (Focused && ShowFocusCues) ? theme.Focus : theme.Muted, ScaleLogical(selected ? 2 : 1)))
+            using (var border = new Pen(selected ? theme.Focus : theme.Muted, ScaleLogical(selected ? 2 : 1)))
             {
                 graphics.FillPath(background, path);
                 graphics.DrawPath(border, path);

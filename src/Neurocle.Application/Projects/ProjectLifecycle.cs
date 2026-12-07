@@ -504,6 +504,7 @@ namespace Neurocle.Application.Projects
         /// <param name="imageIds">要匯出的圖片識別碼。</param>
         /// <returns>實際寫入的 ZIP 路徑。</returns>
         string ExportImagesZip(string outputPath, IEnumerable<string> imageIds);
+        RoiExportResult ExportRoiZip(string annotationSetId, string outputPath, IEnumerable<string> imageIds);
         /// <summary>
         /// 取得專案中的全部圖片，包含目前檔案缺失的項目。
         /// </summary>
@@ -958,6 +959,22 @@ namespace Neurocle.Application.Projects
         public int Sequence { get; }
         // 取得受管理圖片檔案是否缺失。
         public bool IsMissing { get; }
+    }
+
+    public sealed class RoiExportResult
+    {
+        public RoiExportResult(string outputPath, int successfulCount, IEnumerable<string> failures, IEnumerable<string> warnings = null)
+        {
+            OutputPath = outputPath;
+            SuccessfulCount = successfulCount;
+            Failures = Array.AsReadOnly((failures ?? new string[0]).ToArray());
+            Warnings = Array.AsReadOnly((warnings ?? new string[0]).ToArray());
+        }
+
+        public string OutputPath { get; }
+        public int SuccessfulCount { get; }
+        public IReadOnlyList<string> Failures { get; }
+        public IReadOnlyList<string> Warnings { get; }
     }
 
     // 建立、開啟或從備份還原專案的生命週期操作契約。

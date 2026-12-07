@@ -59,11 +59,6 @@ namespace Neurocle.WinForms
                 e.Graphics.SmoothingMode = smoothing;
             }
             else UiTheme.Fill(e.Graphics, background, bounds);
-            if (Focused && bounds.Width > 7 && bounds.Height > 7)
-            {
-                using (var pen = new Pen(theme.Focus, 2f))
-                    e.Graphics.DrawRectangle(pen, 3, 3, bounds.Width - 7, bounds.Height - 7);
-            }
             if (ShowSeparator && bounds.Height > 20)
                 using (var separator = new Pen(theme.Border))
                     e.Graphics.DrawLine(separator, bounds.Right - 1, 11, bounds.Right - 1, bounds.Bottom - 11);

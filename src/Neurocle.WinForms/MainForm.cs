@@ -70,6 +70,7 @@ namespace Neurocle.WinForms
         private Panel annotationOpacityFrame;
         private Label annotationOpacitySuffix;
         private ThemeButton showAnnotations;
+        private ThemeButton showAlignmentGuides;
         private ThemeButton addClass;
         private ThemeButton obdSelect;
         private ThemeButton obdRectangle;
@@ -244,12 +245,17 @@ namespace Neurocle.WinForms
         /// <param name="args">包含關閉原因及取消狀態的事件資料。</param>
         private void MainForm_FormClosing(object sender, FormClosingEventArgs args)
         {
-            if (importJobQueue != null && importJobQueue.IsBusy)
+            if (closeRequestedByUser && ConfirmClose(Strings.ClosePrompt) != DialogResult.Yes)
+            {
+                args.Cancel = true;
+                return;
+            }
+            if (closeRequestedByUser && importJobQueue != null && importJobQueue.IsBusy)
             {
                 IReadOnlyList<ImportJobSnapshot> jobs = importJobQueue.Jobs;
                 int running = jobs.Count(job => job.Status == ImportJobStatus.Running);
                 int waiting = jobs.Count(job => job.Status == ImportJobStatus.Waiting);
-                DialogResult choice = MessageBox.Show(this, string.Format(Strings.ImportQueueClosePrompt, running, waiting), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                DialogResult choice = ConfirmClose(string.Format(Strings.ImportQueueClosePrompt, running, waiting));
                 if (choice != DialogResult.Yes)
                 {
                     args.Cancel = true;
@@ -263,6 +269,22 @@ namespace Neurocle.WinForms
                 }
             }
             if ((importJobQueue != null && importJobQueue.IsBusy) || annotationOperationInProgress) args.Cancel = true;
+        }
+
+        internal void RequestClose()
+        {
+            closeRequestedByUser = true;
+            Close();
+        }
+
+        internal Func<string, DialogResult> CloseConfirmation { get; set; }
+        private bool closeRequestedByUser;
+
+        private DialogResult ConfirmClose(string message)
+        {
+            return CloseConfirmation != null
+                ? CloseConfirmation(message)
+                : MessageBox.Show(this, message, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         }
 
         /// <summary>
@@ -696,6 +718,17 @@ namespace Neurocle.WinForms
         /// <param name="args">按鈕的點擊事件資料。</param>
         private void ShowAnnotations_Click(object sender, EventArgs args) { SetAnnotationsVisible(!canvas.AnnotationsVisible); }
 
+        private void ShowAlignmentGuides_Click(object sender, EventArgs args)
+        {
+            bool visible = !canvas.AlignmentGuidesVisible;
+            imageCanvas.AlignmentGuidesVisible = visible;
+            canvas.AlignmentGuidesVisible = visible;
+            showAlignmentGuides.Text = string.Empty;
+            showAlignmentGuides.Glyph = visible ? UiGlyph.Eye : UiGlyph.EyeOff;
+            showAlignmentGuides.AccessibleName = visible ? "隱藏輔助線" : "顯示輔助線";
+            showAlignmentGuides.Invalidate();
+        }
+
         /// <summary>
         /// 將目前作用中的畫布調整為符合視窗大小。
         /// </summary>
@@ -763,7 +796,6 @@ namespace Neurocle.WinForms
             ArrangeImageBrowser();
             if (pages.SelectedTab == datasetPage) RefreshDatasetAssignments();
             UpdateImageContextMenuAvailability(IsSelectedAnnotationSetLocked());
-            if (project != null) RefreshImageBrowser();
         }
 
         /// <summary>
@@ -1339,7 +1371,9 @@ namespace Neurocle.WinForms
         /// <summary>
         /// 依目前標註集重建類別清單與畫布類別資料。
         /// </summary>
-        private void RefreshAnnotationClasses()
+        private void RefreshAnnotationClasses() { RefreshAnnotationView(refreshImageRows: true); }
+
+        private void RefreshAnnotationView(bool refreshImageRows)
         {
             if (annotationClasses == null) return;
             AnnotationSet selected = annotationSets.SelectedItem as AnnotationSet;
@@ -1385,6 +1419,9 @@ namespace Neurocle.WinForms
                 : selectedImageId == null ? null : project.GetClaClassId(selected.Id, selectedImageId);
             AnnotationClass previewClass = classes.FirstOrDefault(value => value.Id == previewClassId);
             canvas.PreviewColor = previewClass == null ? Color.White : AnnotationColorFormat.ToColor(previewClass.Color);
+            string classificationLabel = selected?.Type == AnnotationSetType.Cla && previewClass != null ? previewClass.Name : null;
+            imageCanvas.ClassificationLabel = classificationLabel;
+            canvas.ClassificationLabel = classificationLabel;
             canvas.ObdClasses = classes.ToDictionary(value => value.Id);
             canvas.ObdAnnotations = canvas.ObdEnabled ? project.GetObdAnnotations(selected.Id, selectedImageId) : null;
             canvas.SegClasses = classes.ToDictionary(value => value.Id);
@@ -1392,7 +1429,7 @@ namespace Neurocle.WinForms
             if (project == null || selected == null)
             {
                 DisposeAnnotationClassButtons();
-                RefreshImageBrowser();
+                if (refreshImageRows) RefreshImageBrowser();
                 return;
             }
             ClassLabelButton[] existingButtons = annotationClasses.Controls.OfType<ClassLabelButton>().ToArray();
@@ -1470,7 +1507,7 @@ namespace Neurocle.WinForms
                 button.FlatAppearance.BorderColor = activeClass ? SystemColors.Highlight : SystemColors.ControlDark;
                 button.Invalidate();
             }
-            RefreshImageBrowser();
+            if (refreshImageRows) RefreshImageBrowser();
         }
 
         private void DisposeAnnotationClassButtons()
@@ -1753,6 +1790,20 @@ namespace Neurocle.WinForms
             return Task.CompletedTask;
         }
 
+        private void ExportRoiSelected_Click(object sender, EventArgs args) { ExportRoiAsync(imageBrowser.SelectedImageIds); }
+        private void ExportRoiAll_Click(object sender, EventArgs args) { ExportRoiAsync(null); }
+
+        private void ExportRoiAsync(IEnumerable<string> imageIds)
+        {
+            AnnotationSet set = SelectedAnnotationSet;
+            if (project == null || importJobQueue == null || set == null || (set.Type != AnnotationSetType.Obd && set.Type != AnnotationSetType.Seg)) return;
+            using (var dialog = new SaveFileDialog { DefaultExt = "zip", AddExtension = true, Filter = Strings.ImageZipFileFilter, OverwritePrompt = false, FileName = set.Name + "-roi" })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                TryEnqueueImportJob(new RoiZipExportJobRequest(set.Id, imageIds == null ? null : imageIds.ToArray(), dialog.FileName));
+            }
+        }
+
         /// <summary>
         /// 非同步匯出目前專案標註 JSON。
         /// </summary>
@@ -1929,7 +1980,7 @@ namespace Neurocle.WinForms
             pendingImageLoadFailed = false;
             imageCanvas.LoadImage(selectedImagePath, pendingImageLoadVersion);
             canvas.LoadImage(selectedImagePath, pendingImageLoadVersion);
-            if (selectedImagePath == null) RefreshAnnotationClasses();
+            if (selectedImagePath == null) RefreshAnnotationView(refreshImageRows: false);
         }
 
         private void ImageCanvasLoaded(string path, long version, bool success) { CompleteImageLoad(path, version, success); }
@@ -1946,13 +1997,13 @@ namespace Neurocle.WinForms
             {
                 selectedImageId = displayedImageId;
                 selectedImagePath = displayedImagePath;
-                if (displayedImageId == null) RefreshAnnotationClasses();
+                if (displayedImageId == null) RefreshAnnotationView(refreshImageRows: false);
                 else imageBrowser.SelectImage(displayedImageId);
                 return;
             }
             displayedImageId = selectedImageId;
             displayedImagePath = selectedImagePath;
-            RefreshAnnotationClasses();
+            RefreshAnnotationView(refreshImageRows: false);
         }
 
         private void TranslateSegRegions(IReadOnlyCollection<string> regionIds, int offsetX, int offsetY)
@@ -2361,6 +2412,15 @@ namespace Neurocle.WinForms
                 progress(new ImportJobProgress(1, 1, 1, 0));
                 return new ImportJobResult(false, new string[0], outputPath: output);
             }
+            var roiExport = request as RoiZipExportJobRequest;
+            if (roiExport != null)
+            {
+                if (cancellationRequested()) return new ImportJobResult(true, new string[0]);
+                progress(new ImportJobProgress(0, 1, 0, 0));
+                RoiExportResult result = session.ExportRoiZip(roiExport.AnnotationSetId, roiExport.OutputPath, roiExport.ImageIds);
+                progress(new ImportJobProgress(1, 1, result.SuccessfulCount, result.Failures.Count));
+                return new ImportJobResult(false, new string[0], failedCount: result.Failures.Count, outputPath: result.OutputPath, exportWarnings: result.Failures.Concat(result.Warnings));
+            }
             ImageImportReport report;
             var imageRequest = request as ImageFilesImportJobRequest;
             if (imageRequest != null)
@@ -2564,7 +2624,8 @@ namespace Neurocle.WinForms
             if (selected == null || importJobQueue == null) return false;
             return importJobQueue.Jobs.Any(job => (job.Status == ImportJobStatus.Waiting || job.Status == ImportJobStatus.Running)
                 && ((job.Request as AnnotationJsonImportJobRequest)?.TargetAnnotationSetId == selected.Id
-                    || (job.Request as JsonExportJobRequest)?.AnnotationSetId == selected.Id));
+                    || (job.Request as JsonExportJobRequest)?.AnnotationSetId == selected.Id
+                    || (job.Request as RoiZipExportJobRequest)?.AnnotationSetId == selected.Id));
         }
 
         /// <summary>
