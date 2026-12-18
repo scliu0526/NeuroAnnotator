@@ -13,7 +13,7 @@ namespace Neurocle.WinForms
         private readonly ThemeButton cancel = new ThemeButton { Name = "cancelAppearance", Text = "取消", CenterContent = true, DialogResult = DialogResult.Cancel };
         private readonly ThemeButton dismiss = new ThemeButton { AccessibleName = "關閉", Glyph = UiGlyph.Close, GlyphSize = 29, ShowBorder = false, UseParentSurface = true, Dock = DockStyle.Right, DialogResult = DialogResult.Cancel };
         private readonly Panel title = new Panel { Dock = DockStyle.Top };
-        private readonly Label prompt = new Label { Text = "選擇 Neurocle 的外觀風格。", Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleLeft };
+        private readonly Label prompt = new Label { Text = "選擇 NeuroAnnotator 的外觀風格。", Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleLeft };
         private readonly TableLayoutPanel choices = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
         private readonly FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft };
         private readonly Font dialogFont = new Font("Microsoft JhengHei UI", 12F);
@@ -26,7 +26,7 @@ namespace Neurocle.WinForms
         {
             this.preference = preference;
             firstSelection = current == null;
-            Text = firstSelection ? "選擇 Neurocle 外觀" : "外觀設定";
+            Text = firstSelection ? "選擇 NeuroAnnotator 外觀" : "外觀設定";
             ClientSize = new Size(1000, 562);
             StartPosition = firstSelection ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.None;
@@ -45,7 +45,7 @@ namespace Neurocle.WinForms
             actions.Controls.Add(apply);
             if (firstSelection)
             {
-                prompt.Text = "選擇一種風格開始使用 Neurocle。";
+                prompt.Text = "選擇一種風格開始使用 NeuroAnnotator。";
                 apply.Text = "開始使用";
                 apply.Enabled = false;
                 dismiss.TabStop = false;

@@ -1,8 +1,8 @@
 <p align="right"><a href="README.md">English</a></p>
 
-# Neurocle（繁體中文）
+# NeuroAnnotator（繁體中文）
 
-Neurocle 是一套完全離線的 Windows 桌面圖片資料集人工標記工具。它讓同一圖片池可建立並獨立管理多份分類（CLA）、物件偵測（OBD）與分割（SEG）標註集。
+NeuroAnnotator 是一套完全離線的 Windows 桌面圖片資料集人工標記工具。它讓同一圖片池可建立並獨立管理多份分類（CLA）、物件偵測（OBD）與分割（SEG）標註集。
 
 > 第一版刻意不包含模型訓練、推論、自動標記、雲端儲存、帳號、遙測或自動更新。
 
@@ -50,10 +50,10 @@ Neurocle 是一套完全離線的 Windows 桌面圖片資料集人工標記工�
 
 ```powershell
 New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-Compress-Archive -Path .\src\Neurocle.WinForms\bin\x64\Release\* -DestinationPath .\artifacts\Neurocle-win-x64.zip -Force
+Compress-Archive -Path .\src\Neurocle.WinForms\bin\x64\Release\* -DestinationPath .\artifacts\NeuroAnnotator-win-x64.zip -Force
 ```
 
-解壓縮後直接執行 `Neurocle.WinForms.exe`。ZIP 會包含 x64 SQLite 原生程式庫與 `THIRD-PARTY-NOTICES.md`。
+解壓縮後直接執行 `NeuroAnnotator.exe`。ZIP 會包含 x64 SQLite 原生程式庫與 `THIRD-PARTY-NOTICES.md`。
 
 ## 匿名驗收素材
 

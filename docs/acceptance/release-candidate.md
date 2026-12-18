@@ -1,13 +1,13 @@
 # Release Candidate 驗收紀錄
 
-此文件是 Neurocle 可攜式 Release Candidate 的可重跑驗收程序與證據紀錄。驗收不得使用 `images/` 或 `labels/` 的完整資料集；請以 `tools/New-AcceptanceAssets.ps1` 產生匿名 64×64 PNG。
+此文件是 NeuroAnnotator 可攜式 Release Candidate 的可重跑驗收程序與證據紀錄。驗收不得使用 `images/` 或 `labels/` 的完整資料集；請以 `tools/New-AcceptanceAssets.ps1` 產生匿名 64×64 PNG。
 
 ## 建立素材與封裝
 
 ```powershell
 & .\tools\New-AcceptanceAssets.ps1 -OutputDirectory .\artifacts\acceptance\images
 & 'C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Current\Bin\amd64\MSBuild.exe' Neurocle.sln -m:1 -p:Configuration=Release -p:Platform=x64
-Compress-Archive -Path .\src\Neurocle.WinForms\bin\x64\Release\* -DestinationPath .\artifacts\Neurocle-win-x64.zip -Force
+Compress-Archive -Path .\src\Neurocle.WinForms\bin\x64\Release\* -DestinationPath .\artifacts\NeuroAnnotator-win-x64.zip -Force
 ```
 
 保留 `artifacts/` 中的 ZIP、測試輸出、此文件副本及量測原始資料；該目錄受 `.gitignore` 排除，以免誤提交本機產物。
@@ -16,7 +16,7 @@ Compress-Archive -Path .\src\Neurocle.WinForms\bin\x64\Release\* -DestinationPat
 
 | 項目 | Windows 10 x64 | Windows 11 x64 |
 |---|---:|---:|
-| 從全新解壓縮目錄啟動 ZIP 內 `Neurocle.WinForms.exe` | ☐ | ☐ |
+| 從全新解壓縮目錄啟動 ZIP 內 `NeuroAnnotator.exe` | ☐ | ☐ |
 | 斷網後建立專案、匯入三張合成圖片、重新開啟 | ☐ | ☐ |
 | 建立 CLA、OBD、SEG 各一組，完成最少一個標記 | ☐ | ☐ |
 | 分配 train/test、設定 Retest，匯出 JSON 與圖片 ZIP | ☐ | ☐ |
@@ -26,7 +26,7 @@ Compress-Archive -Path .\src\Neurocle.WinForms\bin\x64\Release\* -DestinationPat
 
 ## 可攜式內容檢查
 
-解壓後應至少存在：`Neurocle.WinForms.exe`、`Microsoft.Data.Sqlite.dll`、`SQLitePCLRaw.batteries_v2.dll`、`SQLitePCLRaw.core.dll`、`SQLitePCLRaw.provider.dynamic_cdecl.dll`、`e_sqlite3.dll` 和 `THIRD-PARTY-NOTICES.md`。程式不應包含訓練、推論、雲端、遙測或自動更新功能。
+解壓後應至少存在：`NeuroAnnotator.exe`、`Microsoft.Data.Sqlite.dll`、`SQLitePCLRaw.batteries_v2.dll`、`SQLitePCLRaw.core.dll`、`SQLitePCLRaw.provider.dynamic_cdecl.dll`、`e_sqlite3.dll` 和 `THIRD-PARTY-NOTICES.md`。程式不應包含訓練、推論、雲端、遙測或自動更新功能。
 
 ## 目前證據
 

@@ -1,8 +1,8 @@
 <p align="right"><a href="README.zh-TW.md">繁體中文</a></p>
 
-# Neurocle
+# NeuroAnnotator
 
-Neurocle is a fully offline Windows desktop application for manually annotating image datasets. It supports independent, named classification (CLA), object-detection (OBD), and segmentation (SEG) annotation sets over one shared image pool.
+NeuroAnnotator is a fully offline Windows desktop application for manually annotating image datasets. It supports independent, named classification (CLA), object-detection (OBD), and segmentation (SEG) annotation sets over one shared image pool.
 
 > The first release deliberately excludes model training, inference, auto-annotation, cloud storage, accounts, telemetry, and automatic updates.
 
@@ -50,10 +50,10 @@ The application output is located at `src\Neurocle.WinForms\bin\x64\Release`. Cr
 
 ```powershell
 New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-Compress-Archive -Path .\src\Neurocle.WinForms\bin\x64\Release\* -DestinationPath .\artifacts\Neurocle-win-x64.zip -Force
+Compress-Archive -Path .\src\Neurocle.WinForms\bin\x64\Release\* -DestinationPath .\artifacts\NeuroAnnotator-win-x64.zip -Force
 ```
 
-Extract the ZIP and launch `Neurocle.WinForms.exe`. The archive includes the x64 SQLite native library and `THIRD-PARTY-NOTICES.md`.
+Extract the ZIP and launch `NeuroAnnotator.exe`. The archive includes the x64 SQLite native library and `THIRD-PARTY-NOTICES.md`.
 
 ## Anonymous acceptance assets
 

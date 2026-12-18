@@ -18,7 +18,7 @@ namespace Neurocle.WinForms
             {
                 if (instance == null)
                 {
-                    MessageBox.Show("Neurocle 已在執行中。", Resources.Strings.ApplicationTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("NeuroAnnotator 已在執行中。", Resources.Strings.ApplicationTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 

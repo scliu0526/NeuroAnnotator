@@ -221,7 +221,7 @@ namespace Neurocle.WinForms
         {
             bool projectNameOnly = project != null && status.Text == System.IO.Path.GetFileName(project.ProjectPath);
             status.ForeColor = status.Text == Strings.OfflineStatus || projectNameOnly ? appearance.Background : appearance.Text;
-            workspaceBrand.ToolTipText = project == null ? "Neurocle" : System.IO.Path.GetFileName(project.ProjectPath);
+            workspaceBrand.ToolTipText = project == null ? "NeuroAnnotator" : System.IO.Path.GetFileName(project.ProjectPath);
             workspaceBrand.AccessibleDescription = workspaceBrand.ToolTipText;
         }
 

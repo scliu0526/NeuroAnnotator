@@ -301,7 +301,7 @@ namespace Neurocle.Tests
                 Invoke(form, "RequestClose");
                 Assert.IsFalse(form.IsDisposed);
                 Assert.IsTrue(form.Visible);
-                CollectionAssert.AreEqual(new[] { "確定要關閉 Neurocle 嗎？" }, messages);
+                CollectionAssert.AreEqual(new[] { "確定要關閉 NeuroAnnotator 嗎？" }, messages);
             }
         }
 

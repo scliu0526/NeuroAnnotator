@@ -30,14 +30,14 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="ApplicationTitle" xml:space="preserve"><value>Neurocle AI 標記工具</value></data>
-  <data name="OfflineStatus" xml:space="preserve"><value>Neurocle 已準備就緒，可完全離線執行。</value></data>
+  <data name="ApplicationTitle" xml:space="preserve"><value>NeuroAnnotator AI 標記工具</value></data>
+  <data name="OfflineStatus" xml:space="preserve"><value>NeuroAnnotator 已準備就緒，可完全離線執行。</value></data>
   <data name="ProjectMenu" xml:space="preserve"><value>專案</value></data>
   <data name="NewProject" xml:space="preserve"><value>新增</value></data>
   <data name="OpenProject" xml:space="preserve"><value>開啟</value></data>
   <data name="SaveProject" xml:space="preserve"><value>儲存</value></data>
   <data name="SaveProjectAs" xml:space="preserve"><value>另存新檔</value></data>
-  <data name="ProjectFileFilter" xml:space="preserve"><value>Neurocle Project (*.neurocle)|*.neurocle</value></data>
+  <data name="ProjectFileFilter" xml:space="preserve"><value>NeuroAnnotator Project (*.neurocle)|*.neurocle</value></data>
   <data name="ProjectOperationFailed" xml:space="preserve"><value>專案操作失敗。請確認專案位置與檔案狀態後再試一次。</value></data>
   <data name="ImportImages" xml:space="preserve"><value>匯入圖片</value></data>
   <data name="ImportAnnotationJson" xml:space="preserve"><value>匯入標註 JSON</value></data>
@@ -89,7 +89,7 @@
   <data name="ImportQueueCapacityReached" xml:space="preserve"><value>匯入佇列已達十筆等待中或執行中的上限。</value></data>
   <data name="OpenImportQueue" xml:space="preserve"><value>開啟匯入佇列</value></data>
   <data name="ImportQueueClosePrompt" xml:space="preserve"><value>目前有 {0} 筆執行中、{1} 筆等待中的匯入工作。要取消可取消工作並等待安全完成後關閉嗎？</value></data>
-  <data name="ClosePrompt" xml:space="preserve"><value>確定要關閉 Neurocle 嗎？</value></data>
+  <data name="ClosePrompt" xml:space="preserve"><value>確定要關閉 NeuroAnnotator 嗎？</value></data>
   <data name="Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="ClearCompleted" xml:space="preserve"><value>清除已結束</value></data>
   <data name="ShowDetails" xml:space="preserve"><value>展開詳細</value></data>

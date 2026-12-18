@@ -20,7 +20,7 @@ namespace Neurocle.WinForms
             menu.Font = menuFont;
             menu.ShowItemToolTips = true;
             workspaceBrandIcon = new Bitmap(30, 30);
-            workspaceBrand = new ToolStripLabel("Neurocle", workspaceBrandIcon)
+            workspaceBrand = new ToolStripLabel("NeuroAnnotator", workspaceBrandIcon)
             {
                 AutoSize = false,
                 Size = new Size(183, menu.Height),
