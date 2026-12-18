@@ -1,14 +1,15 @@
-# Neurocle 領域脈絡
+# NeuroAnnotator 領域脈絡
 
 ## 產品目的
 
-Neurocle 是完全離線的 Windows 桌面圖片標記工具。它管理同一批圖片，以及可獨立切換、命名、編輯與匯出的 CLA、OBD、SEG 標註集；第一版不包含模型訓練、推論或自動標記。
+NeuroAnnotator 是完全離線的 Windows 桌面圖片標註工具，舊版名稱為 Neurocle。它管理同一批圖片，以及可獨立切換、命名、編輯與匯出的 CLA、OBD、SEG 標註集；第一版不包含模型訓練、推論或自動標記。
 
 ## 核心詞彙
 
 | 詞彙 | 定義 |
 |---|---|
 | 專案（Project） | 一個 SQLite 專案資料庫及其受管理圖片目錄。 |
+| 專案檔（Project File） | 作為專案入口的資料庫檔案。新版使用 `.na`，舊版使用 `.neurocle`。受管理圖片與專案備份另存於同名目錄。 |
 | 圖片（Image） | 匯入專案且具有不可變內部識別碼、來源內容雜湊、來源檔名、顯示檔名與目前顯示序號的圖片。 |
 | 來源檔名 | 圖片匯入時所選檔案的名稱；轉檔後仍用於辨識原始來源及重新連結。 |
 | 顯示檔名 | 圖片在清單及標註 JSON 中使用的名稱；新匯入 BMP 轉成 PNG 後使用唯一的 `.png` 名稱。 |
@@ -24,10 +25,12 @@ Neurocle 是完全離線的 Windows 桌面圖片標記工具。它管理同一�
 | 空洞橋接 | SEG 區域以單一路徑表示外圈與洞時，連接內外輪廓且往返重合的路徑段；它不增加填色面積。 |
 | 畫布視角（Canvas View） | 目前圖片在畫布中的實際縮放比例與原圖左上角位置；圖片頁與標註頁共享同一視角。 |
 | 可用圖片（Available Image） | 受管理圖片檔仍存在且可讀取的圖片。缺失圖片不匯出。 |
+| 選取圖片（Selected Images） | 使用者在圖片清單選中的圖片集合。Shift 範圍選取依當下可見順序形成，完成後的集合決定選取張數及批次操作範圍。 |
+| 分類 ROI ZIP | 依目前 OBD 或 SEG 標註集的物件或區域產生、按類別分組的裁切圖 ZIP。選取範圍以來源圖片為單位。 |
 | 完成操作（Completed Operation） | 已通過有效性檢查且可形成單一 Undo/Redo 記錄的使用者動作。 |
 | 專案工作（Project Job） | 對目前開啟專案提出的一次匯入或匯出要求；具有等待中、執行中、已完成、完成但有警告、失敗或已取消狀態。 |
 | 匯入工作（Import Job） | 匯入圖片檔案、資料夾或標註 JSON 的專案工作。 |
-| 匯出工作（Export Job） | 匯出標註 JSON、所選圖片 ZIP 或全部圖片 ZIP 的專案工作。 |
+| 匯出工作（Export Job） | 匯出標註 JSON、選取或全部圖片 ZIP，以及選取或全部分類 ROI ZIP 的專案工作。 |
 | 專案工作佇列（Project Job Queue） | 同一專案及程式工作階段內，依全域加入順序保存並逐一執行匯入與匯出工作的集合。工作與歷史不跨程式重啟保存。 |
 
 ## 不變條件
@@ -55,18 +58,21 @@ Neurocle 是完全離線的 Windows 桌面圖片標記工具。它管理同一�
 2. 建立或選擇標註集與類別。
 3. 依 CLA、OBD 或 SEG 工具完成標註。
 4. 手動或自動分配 train、test、未分配、not_used，並視需要設定 Retest。
-5. 單獨匯出所選標註集的 JSON，或單獨將圖片匯出為 ZIP。
+5. 分別匯出所選標註集的 JSON、圖片 ZIP 或分類 ROI ZIP。
 
 ## 系統邊界
 
 - 執行環境：Windows 10/11 x64、.NET Framework 4.7.2 WinForms。
-- 同一 Windows 登入工作階段只允許一個 Neurocle 應用程式執行個體。
+- 同一 Windows 登入工作階段只允許一個 NeuroAnnotator 應用程式執行個體。
 - 儲存位置：本機固定磁碟；不支援網路磁碟、NAS、雲端同步目錄或可移除磁碟。
 - 網路：應用程式執行期間不需要且不得主動使用網路。
 - 外部交換：PNG、JPG、JPEG、BMP 圖片與指定 JSON 格式。
 - 第一版範圍外：訓練、推論、自動標記、雲端同步、協作、遙測與自動更新。
 
 ## 參考文件
+
+- 更名、專案轉換與工作區修正規格：`docs/specs/neuroannotator-workspace-fixes.md`
+- 更名與工作區修正計畫：`docs/plans/neuroannotator-workspace-fixes.md`
 
 - 正式產品規格：`docs/specs/ai-labeling-tool.md`
 - 標註介面與 SEG 增量規格：`docs/specs/annotation-ui-seg-performance.md`
