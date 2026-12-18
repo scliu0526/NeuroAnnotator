@@ -1137,14 +1137,44 @@ namespace Neurocle.WinForms
             using (var dialog = new OpenFileDialog { Filter = Strings.ProjectFileFilter })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                string projectPath = dialog.FileName;
+                string originalLegacyPath = null;
+                if (string.Equals(Path.GetExtension(projectPath), ".neurocle", StringComparison.OrdinalIgnoreCase))
+                {
+                    DialogResult conversion = MessageBox.Show(this, Strings.LegacyProjectConversionPrompt, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    if (conversion != DialogResult.Yes) return;
+                    string convertedPath = Path.ChangeExtension(projectPath, ".na");
+                    if (File.Exists(convertedPath))
+                    {
+                        MessageBox.Show(this, Strings.LegacyProjectConversionExists, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    try { File.Move(projectPath, convertedPath); originalLegacyPath = projectPath; projectPath = convertedPath; }
+                    catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+                    {
+                        MessageBox.Show(this, Strings.LegacyProjectConversionFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
+                }
                 try
                 {
-                    ReplaceProject(projectLifecycle.Open(dialog.FileName));
+                    ReplaceProject(projectLifecycle.Open(projectPath));
                     WriteDiagnostic(DiagnosticEvent.ProjectOpened);
                 }
                 catch (ProjectOpenException exception)
                 {
+                    if (originalLegacyPath != null && File.Exists(projectPath) && !File.Exists(originalLegacyPath))
+                    {
+                        File.Move(projectPath, originalLegacyPath);
+                        MessageBox.Show(this, Strings.LegacyProjectConversionFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
                     RestoreCorruptProject(exception);
+                }
+                catch (Exception)
+                {
+                    if (originalLegacyPath != null && File.Exists(projectPath) && !File.Exists(originalLegacyPath)) File.Move(projectPath, originalLegacyPath);
+                    MessageBox.Show(this, Strings.LegacyProjectConversionFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }

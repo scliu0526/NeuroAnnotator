@@ -38,6 +38,9 @@
   <data name="SaveProject" xml:space="preserve"><value>儲存</value></data>
   <data name="SaveProjectAs" xml:space="preserve"><value>另存新檔</value></data>
   <data name="ProjectFileFilter" xml:space="preserve"><value>NeuroAnnotator Project (*.na;*.neurocle)|*.na;*.neurocle</value></data>
+  <data name="LegacyProjectConversionPrompt" xml:space="preserve"><value>此專案使用舊的 .neurocle 副檔名。是否將它轉換為 .na 並開啟？</value></data>
+  <data name="LegacyProjectConversionExists" xml:space="preserve"><value>無法轉換專案，因為同名的 .na 檔案已存在。原專案未變更。</value></data>
+  <data name="LegacyProjectConversionFailed" xml:space="preserve"><value>無法轉換此專案。請確認檔案未被其他程式使用，原專案仍保留。</value></data>
   <data name="ProjectOperationFailed" xml:space="preserve"><value>專案操作失敗。請確認專案位置與檔案狀態後再試一次。</value></data>
   <data name="ImportImages" xml:space="preserve"><value>匯入圖片</value></data>
   <data name="ImportAnnotationJson" xml:space="preserve"><value>匯入標註 JSON</value></data>
