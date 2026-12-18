@@ -7600,6 +7600,10 @@ namespace Neurocle.Tests
                     NumericUpDown opacityValue = Field<NumericUpDown>(form, "annotationOpacityValue");
                     Control opacityFrame = Field<Control>(form, "annotationOpacityFrame");
                     Label opacitySuffix = Field<Label>(form, "annotationOpacitySuffix");
+                    Label annotationVisibilityLabel = Field<Label>(form, "annotationVisibilityLabel");
+                    Label alignmentGuidesLabel = Field<Label>(form, "alignmentGuidesLabel");
+                    Assert.AreEqual("標註", annotationVisibilityLabel.Text);
+                    Assert.AreEqual("輔助線", alignmentGuidesLabel.Text);
                     Assert.AreSame(opacityFrame, opacityValue.Parent);
                     Assert.AreSame(opacityFrame, opacitySuffix.Parent);
                     Assert.AreEqual("%", opacitySuffix.Text);

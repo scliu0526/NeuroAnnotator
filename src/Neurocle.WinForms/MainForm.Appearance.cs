@@ -155,6 +155,8 @@ namespace Neurocle.WinForms
             theme.ColorSurface(canvas, theme.Canvas);
             foreach (Control panel in new Control[] { annotationHeader, annotationFooter, annotationClassHeader, segWidths })
                 theme.ColorSurface(panel, theme.Panel);
+            foreach (Control label in new Control[] { annotationVisibilityLabel, alignmentGuidesLabel })
+                theme.ColorSurface(label, theme.Panel);
             foreach (Control rail in new Control[] { annotationTools, annotationSidebar, annotationClasses })
                 theme.ColorSurface(rail, theme.Input);
             foreach (Control input in new Control[] { annotationSets, zoom, segStrokeWidth })

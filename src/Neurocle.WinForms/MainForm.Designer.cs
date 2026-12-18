@@ -97,6 +97,8 @@ namespace Neurocle.WinForms
             this.annotationOpacityFrame = new Panel();
             this.annotationOpacitySuffix = new Label();
             this.segOpacityLabel = new Label();
+            this.annotationVisibilityLabel = new Label();
+            this.alignmentGuidesLabel = new Label();
             this.showAnnotations = new ThemeButton();
             this.showAlignmentGuides = new ThemeButton();
             this.fit = new ThemeButton();
@@ -308,6 +310,16 @@ namespace Neurocle.WinForms
             this.segOpacityLabel.Margin = new Padding(8, 6, 0, 0);
             this.segOpacityLabel.Name = "segOpacityLabel";
             this.segOpacityLabel.Text = "不透明度";
+            this.annotationVisibilityLabel.AutoSize = true;
+            this.annotationVisibilityLabel.Anchor = AnchorStyles.Left;
+            this.annotationVisibilityLabel.Margin = new Padding(3, 3, 0, 3);
+            this.annotationVisibilityLabel.Name = "annotationVisibilityLabel";
+            this.annotationVisibilityLabel.Text = "標註";
+            this.alignmentGuidesLabel.AutoSize = true;
+            this.alignmentGuidesLabel.Anchor = AnchorStyles.Left;
+            this.alignmentGuidesLabel.Margin = new Padding(3, 3, 0, 3);
+            this.alignmentGuidesLabel.Name = "alignmentGuidesLabel";
+            this.alignmentGuidesLabel.Text = "輔助線";
             this.showAnnotations.Size = new Size(44, 44);
             this.showAnnotations.Margin = new Padding(3, 3, 48, 3);
             this.showAnnotations.Name = "showAnnotations";
@@ -364,7 +376,7 @@ namespace Neurocle.WinForms
             this.imageZoom.Items.AddRange(new object[] { Strings.FitToWindow, "10%", "50%", "75%", "100%", "125%", "150%", "200%" });
             this.imageZoom.SelectedIndex = 0;
             this.annotationHeader.Controls.AddRange(new Control[] { this.annotationSetCaption, this.annotationSets, this.newSet, this.renameSet, this.deleteSet, this.importAnnotationButton, this.segWidths });
-            this.annotationFooter.Controls.AddRange(new Control[] { this.fit, this.annotationZoomIn, this.zoom, this.annotationZoomOut, this.annotationOpacityFrame, this.annotationOpacity, this.segOpacityLabel, this.showAlignmentGuides, this.showAnnotations });
+            this.annotationFooter.Controls.AddRange(new Control[] { this.fit, this.annotationZoomIn, this.zoom, this.annotationZoomOut, this.annotationOpacityFrame, this.annotationOpacity, this.segOpacityLabel, this.alignmentGuidesLabel, this.showAlignmentGuides, this.annotationVisibilityLabel, this.showAnnotations });
             this.annotationSidebar.Dock = DockStyle.Right;
             this.annotationSidebar.Width = 268;
             this.annotationSidebar.Padding = new Padding(1, 16, 1, 1);

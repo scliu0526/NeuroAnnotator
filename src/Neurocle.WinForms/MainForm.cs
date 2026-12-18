@@ -118,6 +118,8 @@ namespace Neurocle.WinForms
         private TableLayoutPanel segWidths;
         private Label segWidthLabel;
         private Label segOpacityLabel;
+        private Label annotationVisibilityLabel;
+        private Label alignmentGuidesLabel;
         private Label datasetSetLabel;
         private ThemeButton exportJson;
         private ThemeButton exportSelected;
