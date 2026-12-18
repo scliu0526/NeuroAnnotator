@@ -2096,23 +2096,25 @@ namespace Neurocle.Tests
                     search.Text = searchText;
                     System.Windows.Forms.Application.DoEvents();
 
-                    IProjectSession restored = current.RestoreBackup(backup.Path);
-                    Invoke(form, "ReplaceProject", restored);
-                    System.Windows.Forms.Application.DoEvents();
-
-                    ListView list = Field<ListView>(form.ImageBrowser, "list");
-                    Panel emptyResults = Field<Panel>(form.ImageBrowser, "searchEmptyState");
-                    Assert.AreEqual(searchText, search.Text);
-                    Assert.AreEqual(expectsMatch ? 1 : 0, list.Items.Count);
-                    Assert.AreEqual(!expectsMatch, emptyResults.Visible);
-                    Assert.AreEqual(1, form.ImageBrowser.Rows.Count);
-
-                    if (!expectsMatch)
+                    using (IProjectSession restored = current.RestoreBackup(backup.Path))
                     {
-                        search.Clear();
+                        Invoke(form, "ReplaceProject", restored);
                         System.Windows.Forms.Application.DoEvents();
-                        Assert.AreEqual(1, list.Items.Count);
-                        Assert.IsFalse(emptyResults.Visible);
+
+                        ListView list = Field<ListView>(form.ImageBrowser, "list");
+                        Panel emptyResults = Field<Panel>(form.ImageBrowser, "searchEmptyState");
+                        Assert.AreEqual(searchText, search.Text);
+                        Assert.AreEqual(expectsMatch ? 1 : 0, list.Items.Count);
+                        Assert.AreEqual(!expectsMatch, emptyResults.Visible);
+                        Assert.AreEqual(1, form.ImageBrowser.Rows.Count);
+
+                        if (!expectsMatch)
+                        {
+                            search.Clear();
+                            System.Windows.Forms.Application.DoEvents();
+                            Assert.AreEqual(1, list.Items.Count);
+                            Assert.IsFalse(emptyResults.Visible);
+                        }
                     }
                     form.Close();
                 }
