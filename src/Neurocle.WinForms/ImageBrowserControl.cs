@@ -400,7 +400,13 @@ namespace Neurocle.WinForms
         {
             Dictionary<string, int> widths = GetColumnWidths();
             automaticRightmostFill = 0;
-            foreach (ColumnHeader column in list.Columns) SetColumnWidth(column, widths[ColumnKey(column)]);
+            foreach (ColumnHeader column in list.Columns)
+            {
+                int minimum = MinimumColumnWidth(column);
+                int width = Math.Max(minimum, widths[ColumnKey(column)]);
+                widths[ColumnKey(column)] = width;
+                SetColumnWidth(column, width);
+            }
             int total = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
             int available = Math.Max(1, list.ClientSize.Width);
             if (total < available && list.Columns.Count > 0)
@@ -442,6 +448,16 @@ namespace Neurocle.WinForms
             if (column == annotationCountColumn) return 65 * DeviceDpi / 96;
             if (column == datasetColumn) return 80 * DeviceDpi / 96;
             return 60 * DeviceDpi / 96;
+        }
+
+        private int MinimumColumnWidth(ColumnHeader column)
+        {
+            if (column == sequenceColumn) return 64 * DeviceDpi / 96;
+            if (column == fileNameColumn) return 120 * DeviceDpi / 96;
+            if (column == classColumn) return 80 * DeviceDpi / 96;
+            if (column == datasetColumn) return 88 * DeviceDpi / 96;
+            if (column == annotationCountColumn) return 96 * DeviceDpi / 96;
+            return 80 * DeviceDpi / 96;
         }
 
         private void SaveColumnWidths()
