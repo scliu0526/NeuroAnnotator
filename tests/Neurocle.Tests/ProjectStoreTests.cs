@@ -100,7 +100,7 @@ namespace Neurocle.Tests
                     Assert.AreEqual(".na", Path.GetExtension(reopened.ProjectPath));
                     Assert.AreEqual(1, reopened.GetImages().Count);
                   AnnotationSet reopenedSet = reopened.GetAnnotationSets().Single();
-                  Assert.AreEqual(1, reopened.GetClaAnnotations(reopenedSet.Id, reopened.GetImages().Single().Id).Count);
+                  Assert.IsNotNull(reopened.GetClaClassId(reopenedSet.Id, reopened.GetImages().Single().Id));
                   Assert.AreEqual(DatasetAssignmentStatus.Test, reopened.GetDatasetAssignments(reopenedSet.Id).Single().Status);
                     Assert.IsTrue(File.Exists(Path.Combine(reopened.ImagesDirectory, reopened.GetImages().Single().ManagedFileName)));
                 }
@@ -315,7 +315,7 @@ namespace Neurocle.Tests
                             Assert.AreEqual(".na", Path.GetExtension(restored.ProjectPath));
                             ProjectImage image = restored.GetImages().Single();
                             AnnotationSet set = restored.GetAnnotationSets().Single();
-                            Assert.AreEqual(1, restored.GetClaAnnotations(set.Id, image.Id).Count);
+                            Assert.IsNotNull(restored.GetClaClassId(set.Id, image.Id));
                             Assert.AreEqual(DatasetAssignmentStatus.Test, restored.GetDatasetAssignments(set.Id).Single().Status);
                         }
                     }
