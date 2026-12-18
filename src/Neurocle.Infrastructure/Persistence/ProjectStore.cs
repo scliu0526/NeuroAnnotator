@@ -2954,11 +2954,11 @@ namespace Neurocle.Infrastructure.Persistence
             foreach (string oldBackup in Directory.GetFiles(directory)
                 .Where(path => string.Equals(Path.GetExtension(path), ".na", StringComparison.OrdinalIgnoreCase) || string.Equals(Path.GetExtension(path), ".neurocle", StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(File.GetLastWriteTimeUtc).ThenByDescending(file => file, StringComparer.OrdinalIgnoreCase).Skip(MaximumBackupCount)) File.Delete(oldBackup);
+        }
 
         private static string GetProjectExtension(string projectPath)
         {
             return string.Equals(Path.GetExtension(projectPath), ".na", StringComparison.OrdinalIgnoreCase) ? ".na" : ".neurocle";
-        }
         }
 
         /// <summary>
