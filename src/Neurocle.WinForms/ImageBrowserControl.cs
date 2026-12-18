@@ -665,6 +665,7 @@ namespace Neurocle.WinForms
         internal SelectionPreservingListView() { DoubleBuffered = true; }
         internal bool KeyboardFocusVisible { get { return false; } }
         private const int LeftButtonDownMessage = 0x0201;
+        private int selectionAnchor = -1;
         private const int RightButtonDownMessage = 0x0204;
         private const int ContextMenuMessage = 0x007B;
         internal Point? ContextMenuPoint { get; private set; }
@@ -694,10 +695,27 @@ namespace Neurocle.WinForms
             {
                 long coordinates = message.LParam.ToInt64();
                 var location = new Point((short)(coordinates & 0xffff), (short)(coordinates >> 16));
-                if (HitTest(location).Item == null && location.Y >= GetItemRect(0).Top)
+                ListViewItem hit = HitTest(location).Item;
+                if (hit == null && location.Y >= GetItemRect(0).Top)
                 {
                     message.Result = IntPtr.Zero;
                     return;
+                }
+                if (message.Msg == LeftButtonDownMessage && hit != null)
+                {
+                    int index = hit.Index;
+                    if ((ModifierKeys & Keys.Shift) != 0 && selectionAnchor >= 0)
+                    {
+                        int first = Math.Min(selectionAnchor, index);
+                        int last = Math.Max(selectionAnchor, index);
+                        SelectedIndices.Clear();
+                        for (int selected = first; selected <= last; selected++) SelectedIndices.Add(selected);
+                        EnsureVisible(index);
+                        Focus();
+                        message.Result = IntPtr.Zero;
+                        return;
+                    }
+                    selectionAnchor = index;
                 }
             }
             base.WndProc(ref message);

@@ -257,6 +257,16 @@ namespace Neurocle.Tests
             }
         }
 
+        [TestMethod]
+        public void Image_browser_allows_multiple_selection_for_batch_commands()
+        {
+            using (var browser = new ImageBrowserControl())
+            {
+                ListView list = Field<ListView>(browser, "list");
+                Assert.IsTrue(list.MultiSelect);
+            }
+        }
+
         [STATestMethod]
         public void Closing_waits_for_the_seg_operation_to_commit_and_refresh()
         {
