@@ -130,6 +130,11 @@ namespace Neurocle.WinForms
             if (index >= 0) list.SelectedIndices.Add(index);
         }
 
+        internal void ResetSearch()
+        {
+            if (search.TextLength > 0) search.Clear();
+        }
+
         /// <summary>
         /// 清除搜尋並取代目前選取，選取仍存在的指定圖片且確保第一張可見。
         /// </summary>
@@ -176,6 +181,7 @@ namespace Neurocle.WinForms
                 SaveColumnWidths();
                 SizeBrowserColumns();
             };
+            list.MinimumColumnWidth = index => MinimumColumnWidth(list.Columns[index]);
             list.LocationChanged += (sender, args) => { LayoutExportEmptyState(); LayoutSearchEmptyState(); };
             Controls.Add(exportEmptyState);
             exportEmptyState.BringToFront();
@@ -340,7 +346,7 @@ namespace Neurocle.WinForms
         private void RefreshList()
         {
             int[] previousSelection = list.SelectedIndices.Cast<int>().ToArray();
-            var selectedIds = new HashSet<string>(previousSelection.Select(index => visible[index].Image.Id), StringComparer.Ordinal);
+            var selectedIds = new HashSet<string>(previousSelection.Where(index => index >= 0 && index < visible.Count).Select(index => visible[index].Image.Id), StringComparer.Ordinal);
             visible = ImageListProjection.FilterAndSort(source, search.Text, column, direction);
             list.VirtualListSize = visible.Count;
             int[] nextSelection = visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index).ToArray();
@@ -386,23 +392,29 @@ namespace Neurocle.WinForms
         {
             if (sizingColumns) return;
             sizingColumns = true;
-            list.BeginUpdate();
             try { ResizeBrowserColumns(); }
-            finally { list.EndUpdate(); sizingColumns = false; }
+            finally { sizingColumns = false; }
         }
 
         private void ResizeBrowserColumns()
         {
             Dictionary<string, int> widths = GetColumnWidths();
             automaticRightmostFill = 0;
-            foreach (ColumnHeader column in list.Columns) SetColumnWidth(column, widths[ColumnKey(column)]);
-            int total = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
+            int[] targetWidths = list.Columns.Cast<ColumnHeader>()
+                .Select(column => Math.Max(MinimumColumnWidth(column), widths[ColumnKey(column)])).ToArray();
+            int total = targetWidths.Sum();
             int available = Math.Max(1, list.ClientSize.Width);
-            if (total < available && list.Columns.Count > 0)
+            for (int index = 0; index < list.Columns.Count; index++)
             {
-                ColumnHeader rightmost = list.Columns[list.Columns.Count - 1];
-                automaticRightmostFill = available - total;
-                SetColumnWidth(rightmost, rightmost.Width + automaticRightmostFill);
+                ColumnHeader column = list.Columns[index];
+                int width = targetWidths[index];
+                widths[ColumnKey(column)] = width;
+                if (index == list.Columns.Count - 1 && total < available)
+                {
+                    automaticRightmostFill = available - total;
+                    width += automaticRightmostFill;
+                }
+                SetColumnWidth(column, width);
             }
         }
 
@@ -437,6 +449,16 @@ namespace Neurocle.WinForms
             if (column == annotationCountColumn) return 65 * DeviceDpi / 96;
             if (column == datasetColumn) return 80 * DeviceDpi / 96;
             return 60 * DeviceDpi / 96;
+        }
+
+        private int MinimumColumnWidth(ColumnHeader column)
+        {
+            if (column == sequenceColumn) return 64 * DeviceDpi / 96;
+            if (column == fileNameColumn) return 120 * DeviceDpi / 96;
+            if (column == classColumn) return 80 * DeviceDpi / 96;
+            if (column == datasetColumn) return 88 * DeviceDpi / 96;
+            if (column == annotationCountColumn) return 96 * DeviceDpi / 96;
+            return 80 * DeviceDpi / 96;
         }
 
         private void SaveColumnWidths()
@@ -662,15 +684,51 @@ namespace Neurocle.WinForms
 
     internal class SelectionPreservingListView : ListView
     {
+        internal Func<int, int> MinimumColumnWidth { get; set; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NotificationHeader
+        {
+            public IntPtr Window;
+            public IntPtr Id;
+            public int Code;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HeaderNotification
+        {
+            public NotificationHeader Header;
+            public int Item;
+            public int Button;
+            public IntPtr HeaderItem;
+        }
+
         internal SelectionPreservingListView() { DoubleBuffered = true; }
         internal bool KeyboardFocusVisible { get { return false; } }
         private const int LeftButtonDownMessage = 0x0201;
+        private int selectionAnchor = -1;
         private const int RightButtonDownMessage = 0x0204;
         private const int ContextMenuMessage = 0x007B;
         internal Point? ContextMenuPoint { get; private set; }
 
         protected override void WndProc(ref Message message)
         {
+            // Clamp the native proposed width before Windows draws either the
+            // tracking preview or the live column, rather than correcting it later.
+            if (message.Msg == 0x004E && message.LParam != IntPtr.Zero && MinimumColumnWidth != null)
+            {
+                NotificationHeader notification = (NotificationHeader)Marshal.PtrToStructure(message.LParam, typeof(NotificationHeader));
+                if (notification.Code == -300 || notification.Code == -320 || notification.Code == -306 || notification.Code == -326)
+                {
+                    HeaderNotification header = (HeaderNotification)Marshal.PtrToStructure(message.LParam, typeof(HeaderNotification));
+                    if (header.HeaderItem != IntPtr.Zero && header.Item >= 0 && header.Item < Columns.Count
+                        && (Marshal.ReadInt32(header.HeaderItem) & 1) != 0)
+                    {
+                        int proposed = Marshal.ReadInt32(header.HeaderItem, 4);
+                        Marshal.WriteInt32(header.HeaderItem, 4, Math.Max(MinimumColumnWidth(header.Item), proposed));
+                    }
+                }
+            }
             if (message.Msg == ContextMenuMessage && message.LParam != new IntPtr(-1))
             {
                 long coordinates = message.LParam.ToInt64();
@@ -694,10 +752,27 @@ namespace Neurocle.WinForms
             {
                 long coordinates = message.LParam.ToInt64();
                 var location = new Point((short)(coordinates & 0xffff), (short)(coordinates >> 16));
-                if (HitTest(location).Item == null && location.Y >= GetItemRect(0).Top)
+                ListViewItem hit = HitTest(location).Item;
+                if (hit == null && location.Y >= GetItemRect(0).Top)
                 {
                     message.Result = IntPtr.Zero;
                     return;
+                }
+                if (message.Msg == LeftButtonDownMessage && hit != null)
+                {
+                    int index = hit.Index;
+                    if ((ModifierKeys & Keys.Shift) != 0 && selectionAnchor >= 0)
+                    {
+                        int first = Math.Min(selectionAnchor, index);
+                        int last = Math.Max(selectionAnchor, index);
+                        SelectedIndices.Clear();
+                        for (int selected = first; selected <= last; selected++) SelectedIndices.Add(selected);
+                        EnsureVisible(index);
+                        Focus();
+                        message.Result = IntPtr.Zero;
+                        return;
+                    }
+                    selectionAnchor = index;
                 }
             }
             base.WndProc(ref message);

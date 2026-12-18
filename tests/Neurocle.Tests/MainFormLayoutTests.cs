@@ -23,6 +23,105 @@ namespace Neurocle.Tests
     public class MainFormLayoutTests
     {
         [STATestMethod]
+        public void Workspace_feedback_renders_hover_and_keeps_opacity_suffix_outside_input_border()
+        {
+            using (var form = new MainForm(new ProjectLifecycle()))
+            {
+                form.Show();
+                var tabs = Field<WorkspaceTabs>(form, "pages");
+                foreach (UiTheme theme in UiTheme.Choices)
+                {
+                    Invoke(form, "ApplyAppearance", theme);
+                    for (int index = 0; index < tabs.TabCount; index++)
+                    {
+                        tabs.SelectedIndex = (index + 1) % tabs.TabCount;
+                        Rectangle bounds = tabs.GetTabRect(index);
+                        typeof(WorkspaceTabs).GetMethod("OnMouseMove", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(tabs, new object[] { new MouseEventArgs(MouseButtons.None, 0, bounds.Left + 10, bounds.Top + 10, 0) });
+                        using (var bitmap = new Bitmap(tabs.Width, tabs.Height))
+                        {
+                            tabs.DrawToBitmap(bitmap, tabs.ClientRectangle);
+                            Assert.AreEqual(theme.Hover.ToArgb(), bitmap.GetPixel(bounds.Left + 12, bounds.Top + 12).ToArgb(), "Unselected tab must actually paint its hover background.");
+                        }
+                    }
+                }
+                tabs.SelectedIndex = 1;
+                System.Windows.Forms.Application.DoEvents();
+                var frame = Field<Panel>(form, "annotationOpacityFrame");
+                var suffix = Field<Label>(form, "annotationOpacitySuffix");
+                Assert.AreEqual(frame.BackColor, Field<FlowLayoutPanel>(form, "annotationFooter").BackColor, "The suffix container must use the surrounding surface, outside the numeric input border.");
+                foreach (string prefix in new[] { "annotationVisibility", "alignmentGuides" })
+                {
+                    Label label = Field<Label>(form, prefix + "Label");
+                    Control button = Field<Control>(form, prefix == "annotationVisibility" ? "showAnnotations" : "showAlignmentGuides");
+                    Assert.IsTrue(Math.Abs(label.Left - button.Right) <= 8 * form.DeviceDpi / 96, "Each label must remain beside its icon.");
+                }
+            }
+        }
+
+        [STATestMethod]
+        public void Image_header_tracking_clamps_native_preview_before_width_is_applied()
+        {
+            using (var form = new Form())
+            using (var browser = new ImageBrowserControl { Dock = DockStyle.Fill })
+            {
+                form.Controls.Add(browser);
+                form.Show();
+                var image = new ProjectImage("image", "image.png", "image.png", "sha", 10, 10, 1);
+                browser.LoadRows(new[] { new ImageListRow(image, new[] { "class1" }, 1, true, true) }, Path.GetTempPath(), true);
+                browser.ApplyAppearance(UiTheme.GraphiteBlue);
+                ListView list = Field<ListView>(browser, "list");
+                Assert.AreEqual(6, list.Columns.Count);
+                IntPtr item = Marshal.AllocHGlobal(72);
+                IntPtr notification = Marshal.AllocHGlobal(64);
+                try
+                {
+                    for (int offset = 0; offset < 72; offset += 4) Marshal.WriteInt32(item, offset, 0);
+                    for (int offset = 0; offset < 64; offset += 4) Marshal.WriteInt32(notification, offset, 0);
+                    Marshal.WriteIntPtr(notification, SendWindowMessage(list.Handle, 0x101F, IntPtr.Zero, IntPtr.Zero));
+                    int headerSize = IntPtr.Size == 8 ? 24 : 12;
+                    Marshal.WriteIntPtr(notification, headerSize + 8, item);
+                    Marshal.WriteInt32(item, 0, 1);
+                    foreach (int code in new[] { -300, -320, -306, -326 })
+                        for (int index = 0; index < list.Columns.Count; index++)
+                        {
+                            Marshal.WriteInt32(notification, IntPtr.Size * 2, code);
+                            Marshal.WriteInt32(notification, headerSize, index);
+                            Marshal.WriteInt32(item, 4, 1);
+                            SendWindowMessage(list.Handle, 0x004E, IntPtr.Zero, notification);
+                            int minimum = (int)typeof(ImageBrowserControl).GetMethod("MinimumColumnWidth", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(browser, new object[] { list.Columns[index] });
+                            Assert.IsTrue(Marshal.ReadInt32(item, 4) >= minimum, "Native preview must clamp column " + index);
+                        }
+                }
+                finally { Marshal.FreeHGlobal(notification); Marshal.FreeHGlobal(item); }
+            }
+        }
+
+        [STATestMethod]
+        public void Image_columns_apply_only_final_fill_width_when_crossing_horizontal_overflow()
+        {
+            using (var form = new Form { ClientSize = new Size(900, 300) })
+            using (var browser = new ImageBrowserControl { Dock = DockStyle.Fill })
+            {
+                form.Controls.Add(browser);
+                form.Show();
+                var image = new ProjectImage("image", "image.png", "image.png", "sha", 10, 10, 1);
+                browser.LoadRows(new[] { new ImageListRow(image, new[] { "class1" }, 1, true, true) }, Path.GetTempPath(), true);
+                browser.ApplyAppearance(UiTheme.GraphiteBlue);
+                ListView list = Field<ListView>(browser, "list");
+                int last = list.Columns.Count - 1;
+                var widths = new List<int>();
+                list.ColumnWidthChanged += (sender, args) => { if (args.ColumnIndex == last) widths.Add(list.Columns[last].Width); };
+                foreach (int width in new[] { 140, 400, 850, 130, 760, 150 })
+                {
+                    widths.Clear();
+                    list.Columns[0].Width = width;
+                    Assert.IsTrue(widths.Count <= 1, "The filler column must not shrink to its base width and then expand again in a single drag update.");
+                    Assert.IsTrue(list.Columns.Cast<ColumnHeader>().Sum(column => column.Width) >= list.ClientSize.Width);
+                }
+            }
+        }
+
+        [STATestMethod]
         public void Running_json_job_blocks_canvas_edits_and_undo_for_only_the_target_set()
         {
             string directory = Path.Combine(Path.GetTempPath(), "Neurocle.Tests", Guid.NewGuid().ToString("N"));
@@ -227,12 +326,43 @@ namespace Neurocle.Tests
                 first.Save(UiTheme.MistWhiteBlue);
                 Assert.AreSame(UiTheme.MistWhiteBlue, first.Load());
                 Assert.AreSame(UiTheme.GraphiteBlue, second.Load());
-                File.WriteAllText(Path.Combine(firstProfile, "Neurocle", "appearance.txt"), "unknown");
+                File.WriteAllText(Path.Combine(firstProfile, "NeuroAnnotator", "appearance.txt"), "unknown");
                 Assert.IsNull(first.Load());
+
+                string legacyDirectory = Path.Combine(directory, "legacy-profile");
+                Directory.CreateDirectory(Path.Combine(legacyDirectory, "Neurocle"));
+                File.WriteAllText(Path.Combine(legacyDirectory, "Neurocle", "appearance.txt"), UiTheme.HighContrast.Key);
+                var migrated = new AppearancePreference(legacyDirectory);
+                Assert.AreSame(UiTheme.HighContrast, migrated.Load());
+                migrated.Save(UiTheme.MistWhiteBlue);
+                Assert.IsTrue(File.Exists(Path.Combine(legacyDirectory, "NeuroAnnotator", "appearance.txt")));
+                Assert.AreSame(UiTheme.MistWhiteBlue, migrated.Load());
             }
             finally
             {
                 if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
+        [TestMethod]
+        public void Project_dialog_defaults_to_na_and_lists_legacy_projects()
+        {
+            MethodInfo method = typeof(MainForm).GetMethod("CreateProjectDialog", BindingFlags.Static | BindingFlags.NonPublic);
+            using (var dialog = (SaveFileDialog)method.Invoke(null, null))
+            {
+                Assert.AreEqual("na", dialog.DefaultExt);
+                StringAssert.Contains(dialog.Filter, "*.na");
+                StringAssert.Contains(dialog.Filter, "*.neurocle");
+            }
+        }
+
+        [TestMethod]
+        public void Image_browser_allows_multiple_selection_for_batch_commands()
+        {
+            using (var browser = new ImageBrowserControl())
+            {
+                ListView list = Field<ListView>(browser, "list");
+                Assert.IsTrue(list.MultiSelect);
             }
         }
 
@@ -301,7 +431,7 @@ namespace Neurocle.Tests
                 Invoke(form, "RequestClose");
                 Assert.IsFalse(form.IsDisposed);
                 Assert.IsTrue(form.Visible);
-                CollectionAssert.AreEqual(new[] { "確定要關閉 Neurocle 嗎？" }, messages);
+                CollectionAssert.AreEqual(new[] { "確定要關閉 NeuroAnnotator 嗎？" }, messages);
             }
         }
 
@@ -600,7 +730,7 @@ namespace Neurocle.Tests
                     Assert.AreEqual(Field<ThemeButton>(form, "imageFit").Glyph, fit.Glyph);
                     Assert.AreSame(Field<ThemeButton>(form, "obdSelect").Image, Field<ThemeButton>(form, "segSelect").Image);
                     Assert.AreSame(Field<ThemeButton>(form, "obdRectangle").Image, Field<ThemeButton>(form, "segRectangle").Image);
-                    Assert.AreSame(footer, eye.Parent);
+                    Assert.AreSame(footer, eye.Parent.Parent);
                     Assert.IsTrue(canvasHost.Bottom <= footer.Top);
 
                     sets.SelectedItem = AnnotationSet(sets, cla.Id);
@@ -2065,23 +2195,25 @@ namespace Neurocle.Tests
                     search.Text = searchText;
                     System.Windows.Forms.Application.DoEvents();
 
-                    IProjectSession restored = current.RestoreBackup(backup.Path);
-                    Invoke(form, "ReplaceProject", restored);
-                    System.Windows.Forms.Application.DoEvents();
-
-                    ListView list = Field<ListView>(form.ImageBrowser, "list");
-                    Panel emptyResults = Field<Panel>(form.ImageBrowser, "searchEmptyState");
-                    Assert.AreEqual(searchText, search.Text);
-                    Assert.AreEqual(expectsMatch ? 1 : 0, list.Items.Count);
-                    Assert.AreEqual(!expectsMatch, emptyResults.Visible);
-                    Assert.AreEqual(1, form.ImageBrowser.Rows.Count);
-
-                    if (!expectsMatch)
+                    using (IProjectSession restored = current.RestoreBackup(backup.Path))
                     {
-                        search.Clear();
+                        Invoke(form, "ReplaceProject", restored);
                         System.Windows.Forms.Application.DoEvents();
-                        Assert.AreEqual(1, list.Items.Count);
-                        Assert.IsFalse(emptyResults.Visible);
+
+                        ListView list = Field<ListView>(form.ImageBrowser, "list");
+                        Panel emptyResults = Field<Panel>(form.ImageBrowser, "searchEmptyState");
+                        Assert.AreEqual(searchText, search.Text);
+                        Assert.AreEqual(expectsMatch ? 1 : 0, list.Items.Count);
+                        Assert.AreEqual(!expectsMatch, emptyResults.Visible);
+                        Assert.AreEqual(1, form.ImageBrowser.Rows.Count);
+
+                        if (!expectsMatch)
+                        {
+                            search.Clear();
+                            System.Windows.Forms.Application.DoEvents();
+                            Assert.AreEqual(1, list.Items.Count);
+                            Assert.IsFalse(emptyResults.Visible);
+                        }
                     }
                     form.Close();
                 }
@@ -7569,6 +7701,10 @@ namespace Neurocle.Tests
                     NumericUpDown opacityValue = Field<NumericUpDown>(form, "annotationOpacityValue");
                     Control opacityFrame = Field<Control>(form, "annotationOpacityFrame");
                     Label opacitySuffix = Field<Label>(form, "annotationOpacitySuffix");
+                    Label annotationVisibilityLabel = Field<Label>(form, "annotationVisibilityLabel");
+                    Label alignmentGuidesLabel = Field<Label>(form, "alignmentGuidesLabel");
+                    Assert.AreEqual("標註", annotationVisibilityLabel.Text);
+                    Assert.AreEqual("輔助線", alignmentGuidesLabel.Text);
                     Assert.AreSame(opacityFrame, opacityValue.Parent);
                     Assert.AreSame(opacityFrame, opacitySuffix.Parent);
                     Assert.AreEqual("%", opacitySuffix.Text);

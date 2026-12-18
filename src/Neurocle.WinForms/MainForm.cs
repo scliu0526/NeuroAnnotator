@@ -118,6 +118,8 @@ namespace Neurocle.WinForms
         private TableLayoutPanel segWidths;
         private Label segWidthLabel;
         private Label segOpacityLabel;
+        private Label annotationVisibilityLabel;
+        private Label alignmentGuidesLabel;
         private Label datasetSetLabel;
         private ThemeButton exportJson;
         private ThemeButton exportSelected;
@@ -1137,14 +1139,44 @@ namespace Neurocle.WinForms
             using (var dialog = new OpenFileDialog { Filter = Strings.ProjectFileFilter })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                string projectPath = dialog.FileName;
+                string originalLegacyPath = null;
+                if (string.Equals(Path.GetExtension(projectPath), ".neurocle", StringComparison.OrdinalIgnoreCase))
+                {
+                    DialogResult conversion = MessageBox.Show(this, Strings.LegacyProjectConversionPrompt, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    if (conversion != DialogResult.Yes) return;
+                    string convertedPath = Path.ChangeExtension(projectPath, ".na");
+                    if (File.Exists(convertedPath))
+                    {
+                        MessageBox.Show(this, Strings.LegacyProjectConversionExists, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    try { File.Move(projectPath, convertedPath); originalLegacyPath = projectPath; projectPath = convertedPath; }
+                    catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+                    {
+                        MessageBox.Show(this, Strings.LegacyProjectConversionFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
+                }
                 try
                 {
-                    ReplaceProject(projectLifecycle.Open(dialog.FileName));
+                    ReplaceProject(projectLifecycle.Open(projectPath));
                     WriteDiagnostic(DiagnosticEvent.ProjectOpened);
                 }
                 catch (ProjectOpenException exception)
                 {
+                    if (originalLegacyPath != null && File.Exists(projectPath) && !File.Exists(originalLegacyPath))
+                    {
+                        File.Move(projectPath, originalLegacyPath);
+                        MessageBox.Show(this, Strings.LegacyProjectConversionFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
                     RestoreCorruptProject(exception);
+                }
+                catch (Exception)
+                {
+                    if (originalLegacyPath != null && File.Exists(projectPath) && !File.Exists(originalLegacyPath)) File.Move(projectPath, originalLegacyPath);
+                    MessageBox.Show(this, Strings.LegacyProjectConversionFailed, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
@@ -1630,7 +1662,8 @@ namespace Neurocle.WinForms
                 bool showClass = showWorkflowSummary;
                 bool showCount = showClass && selected.Type != AnnotationSetType.Cla;
                 bool showDataset = showWorkflowSummary;
-                DatasetAssignment assignment = assignments[image.Id];
+                DatasetAssignment assignment;
+                if (!assignments.TryGetValue(image.Id, out assignment)) assignment = new DatasetAssignment(selected.Id, image.Id, DatasetAssignmentStatus.Unassigned, false);
                 return new ImageListRow(image, classNames, summary == null ? 0 : summary.AnnotationCount, showClass, showCount,
                     assignment.Status, assignment.Retest, showDataset, showDataset);
             });
@@ -2687,7 +2720,7 @@ namespace Neurocle.WinForms
         /// <returns>包含命中控制點種類及其所屬 SEG 區域的結果。</returns>
         private static SaveFileDialog CreateProjectDialog()
         {
-            return new SaveFileDialog { DefaultExt = "neurocle", AddExtension = true, Filter = Strings.ProjectFileFilter };
+            return new SaveFileDialog { DefaultExt = "na", AddExtension = true, Filter = Strings.ProjectFileFilter };
         }
 
         /// <summary>
@@ -2697,11 +2730,13 @@ namespace Neurocle.WinForms
         private void ReplaceProject(IProjectSession replacement)
         {
             IProjectSession previous = project;
+            bool projectPathChanged = previous == null || !string.Equals(previous.ProjectPath, replacement.ProjectPath, StringComparison.OrdinalIgnoreCase);
             pendingImageSelection = null;
             project = replacement;
             previous?.Dispose();
             ImageDecodeCache.Clear();
             InitializeImageImportQueue(replacement);
+            if (projectPathChanged) imageBrowser.ResetSearch();
             ResetAnnotationOpacity();
             SetAnnotationsVisible(true);
             canvas.DiscardUnfinishedShape();

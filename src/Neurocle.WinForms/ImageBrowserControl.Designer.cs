@@ -54,6 +54,7 @@ namespace Neurocle.WinForms
             this.list.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.list.FullRowSelect = true;
             this.list.HideSelection = false;
+            this.list.MultiSelect = true;
             this.list.Name = "list";
             this.list.TabIndex = 0;
             this.list.View = System.Windows.Forms.View.Details;

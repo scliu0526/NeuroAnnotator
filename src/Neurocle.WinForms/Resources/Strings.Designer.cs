@@ -24,6 +24,9 @@ namespace Neurocle.WinForms.Resources
         internal static string SaveProject { get { return ResourceManager.GetString("SaveProject", CultureInfo.CurrentUICulture); } }
         internal static string SaveProjectAs { get { return ResourceManager.GetString("SaveProjectAs", CultureInfo.CurrentUICulture); } }
         internal static string ProjectFileFilter { get { return ResourceManager.GetString("ProjectFileFilter", CultureInfo.CurrentUICulture); } }
+        internal static string LegacyProjectConversionPrompt { get { return ResourceManager.GetString("LegacyProjectConversionPrompt", CultureInfo.CurrentUICulture); } }
+        internal static string LegacyProjectConversionExists { get { return ResourceManager.GetString("LegacyProjectConversionExists", CultureInfo.CurrentUICulture); } }
+        internal static string LegacyProjectConversionFailed { get { return ResourceManager.GetString("LegacyProjectConversionFailed", CultureInfo.CurrentUICulture); } }
         internal static string ProjectOperationFailed { get { return ResourceManager.GetString("ProjectOperationFailed", CultureInfo.CurrentUICulture); } }
         internal static string ImportImages { get { return ResourceManager.GetString("ImportImages", CultureInfo.CurrentUICulture); } }
         internal static string ImportAnnotationJson { get { return ResourceManager.GetString("ImportAnnotationJson", CultureInfo.CurrentUICulture); } }

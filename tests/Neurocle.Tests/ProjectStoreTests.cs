@@ -77,6 +77,43 @@ namespace Neurocle.Tests
         }
 
         [TestMethod]
+        public void Na_project_can_be_created_saved_as_and_reopened_with_managed_images()
+        {
+            string path = Path.Combine(Path.GetDirectoryName(TemporaryProjectPath()), "project.na");
+            string copyPath = Path.Combine(Path.GetDirectoryName(path), "project-copy.na");
+            string sourcePath = Path.Combine(Path.GetDirectoryName(path), "source.png");
+            try
+            {
+                CreateBitmap(sourcePath, Color.Red);
+                using (ProjectStore store = ProjectStore.Create(path))
+                {
+                    ProjectImage image = store.ImportFiles(new[] { sourcePath }).Single();
+                    AnnotationSet set = store.CreateAnnotationSet("labels", AnnotationSetType.Cla);
+                AnnotationClass annotationClass = store.GetClasses(set.Id).Single();
+                store.SetClaClass(set.Id, image.Id, annotationClass.Id);
+                    store.SetDatasetAssignments(set.Id, new[] { image.Id }, DatasetAssignmentStatus.Test);
+                    store.SaveAs(copyPath).Dispose();
+                }
+
+                using (ProjectStore reopened = ProjectStore.Open(copyPath))
+                {
+                    Assert.AreEqual(".na", Path.GetExtension(reopened.ProjectPath));
+                    Assert.AreEqual(1, reopened.GetImages().Count);
+                  AnnotationSet reopenedSet = reopened.GetAnnotationSets().Single();
+                  Assert.IsNotNull(reopened.GetClaClassId(reopenedSet.Id, reopened.GetImages().Single().Id));
+                  Assert.AreEqual(DatasetAssignmentStatus.Test, reopened.GetDatasetAssignments(reopenedSet.Id).Single().Status);
+                    Assert.IsTrue(File.Exists(Path.Combine(reopened.ImagesDirectory, reopened.GetImages().Single().ManagedFileName)));
+                }
+            }
+            finally
+            {
+                DeleteTemporaryProject(path);
+                DeleteTemporaryProject(copyPath);
+                if (File.Exists(sourcePath)) File.Delete(sourcePath);
+            }
+        }
+
+        [TestMethod]
         public void Failed_completed_operation_rolls_back()
         {
             string path = TemporaryProjectPath();
@@ -246,6 +283,51 @@ namespace Neurocle.Tests
                 Assert.IsFalse(File.Exists(destination + ".importing"));
             }
             finally { DeleteTemporaryProject(path); if (File.Exists(source)) File.Delete(source); }
+        }
+
+        [TestMethod]
+        public void Na_projects_create_and_restore_mixed_extension_backups()
+        {
+            string path = Path.Combine(Path.GetDirectoryName(TemporaryProjectPath()), "project.na");
+            string backupDirectory = Path.Combine(Path.GetDirectoryName(path), "project.backups");
+            string sourcePath = Path.Combine(Path.GetDirectoryName(path), "source.png");
+            try
+            {
+                CreateBitmap(sourcePath, Color.Red);
+                using (ProjectStore created = ProjectStore.Create(path))
+                {
+                    ProjectImage image = created.ImportFiles(new[] { sourcePath }).Single();
+                    AnnotationSet set = created.CreateAnnotationSet("labels", AnnotationSetType.Cla);
+                    AnnotationClass annotationClass = created.GetClasses(set.Id).Single();
+                    created.SetClaClass(set.Id, image.Id, annotationClass.Id);
+                    created.SetDatasetAssignments(set.Id, new[] { image.Id }, DatasetAssignmentStatus.Test);
+                }
+                string naBackup = Path.Combine(backupDirectory, "content.na");
+                File.Copy(path, naBackup, true);
+                string legacyBackup = Path.Combine(backupDirectory, "legacy.neurocle");
+                File.Copy(naBackup, legacyBackup);
+                using (ProjectStore opened = ProjectStore.Open(path))
+                {
+                    string[] backupNames = opened.GetBackups().Select(item => Path.GetFileName(item.Path)).ToArray();
+                    CollectionAssert.Contains(backupNames, "content.na");
+                    CollectionAssert.Contains(backupNames, "legacy.neurocle");
+                }
+                foreach (string backupPath in new[] { naBackup, legacyBackup })
+                {
+                    using (ProjectStore opened = ProjectStore.Open(path))
+                    {
+                        using (IProjectSession restored = opened.RestoreBackup(backupPath))
+                        {
+                            Assert.AreEqual(".na", Path.GetExtension(restored.ProjectPath));
+                            ProjectImage image = restored.GetImages().Single();
+                            AnnotationSet set = restored.GetAnnotationSets().Single();
+                            Assert.IsNotNull(restored.GetClaClassId(set.Id, image.Id));
+                            Assert.AreEqual(DatasetAssignmentStatus.Test, restored.GetDatasetAssignments(set.Id).Single().Status);
+                        }
+                    }
+                }
+            }
+            finally { DeleteTemporaryProject(path); if (File.Exists(sourcePath)) File.Delete(sourcePath); }
         }
 
         [TestMethod]
