@@ -85,7 +85,12 @@ namespace Neurocle.WinForms
             annotationTools.Paint += DrawWorkspaceEdge;
             annotationSidebar.Paint += DrawWorkspaceEdge;
             annotationClassHeader.Paint += DrawAnnotationClassHeader;
-            annotationOpacityFrame.Paint += DrawWorkspaceEdge;
+            annotationOpacityFrame.Paint += (sender, args) =>
+            {
+                Rectangle borderBounds = new Rectangle(0, 0, annotationOpacitySuffix.Left - 3 * DeviceDpi / 96, annotationOpacityFrame.Height - 1);
+                UiTheme.Fill(args.Graphics, appearance.Input, borderBounds);
+                using (var border = new Pen(appearance.Border)) args.Graphics.DrawRectangle(border, borderBounds);
+            };
             annotationHeader.Paint += (sender, args) =>
             {
                 if (compactWorkspace) return;
@@ -98,8 +103,8 @@ namespace Neurocle.WinForms
                 int inset = Math.Max(2, 3 * DeviceDpi / 96);
                 int height = Math.Min(annotationOpacityValue.PreferredSize.Height, Math.Max(1, annotationOpacityFrame.ClientSize.Height - inset * 2));
                 annotationOpacityValue.SetBounds(inset, (annotationOpacityFrame.ClientSize.Height - height) / 2,
-                    Math.Max(1, annotationOpacityFrame.ClientSize.Width - annotationOpacitySuffix.Width - inset * 2), height);
-                annotationOpacitySuffix.SetBounds(annotationOpacityValue.Right, annotationOpacityFrame.Padding.Top,
+                    Math.Max(1, annotationOpacityFrame.ClientSize.Width - annotationOpacitySuffix.Width - inset * 4), height);
+                annotationOpacitySuffix.SetBounds(annotationOpacityValue.Right + inset * 2, annotationOpacityFrame.Padding.Top,
                     annotationOpacitySuffix.Width, Math.Max(0, annotationOpacityFrame.ClientSize.Height - annotationOpacityFrame.Padding.Vertical));
             };
             annotationClasses.Resize += (sender, args) => ResizeAnnotationClassButtons();
@@ -156,15 +161,18 @@ namespace Neurocle.WinForms
             foreach (Control panel in new Control[] { annotationHeader, annotationFooter, annotationClassHeader, segWidths })
                 theme.ColorSurface(panel, theme.Panel);
             foreach (Control label in new Control[] { annotationVisibilityLabel, alignmentGuidesLabel })
+            {
                 theme.ColorSurface(label, theme.Panel);
+                theme.ColorSurface(label.Parent, theme.Panel);
+            }
             foreach (Control rail in new Control[] { annotationTools, annotationSidebar, annotationClasses })
                 theme.ColorSurface(rail, theme.Input);
             foreach (Control input in new Control[] { annotationSets, zoom, segStrokeWidth })
                 theme.ColorSurface(input, theme.Input);
             annotationOpacityValue.ApplyTheme(theme);
             ((WorkspaceNumericUpDown)segStrokeWidth).ApplyTheme(theme);
-            theme.ColorSurface(annotationOpacityFrame, theme.Input);
-            theme.ColorSurface(annotationOpacitySuffix, theme.Input);
+            theme.ColorSurface(annotationOpacityFrame, theme.Panel);
+            theme.ColorSurface(annotationOpacitySuffix, theme.Panel);
             theme.ColorSurface(annotationOpacity, theme.Panel);
             theme.ColorSurface(segStrokeWidthSlider, theme.Panel);
             annotationOpacity.ApplyTheme(theme);
@@ -213,6 +221,8 @@ namespace Neurocle.WinForms
 
         private void DrawAnnotationDivider(Graphics graphics, Pen divider, Control left, Control right)
         {
+            if (left.Parent != annotationFooter && left.Parent?.Parent == annotationFooter) left = left.Parent;
+            if (right.Parent != annotationFooter && right.Parent?.Parent == annotationFooter) right = right.Parent;
             int inset = 4 * DeviceDpi / 96;
             if (right.Left - left.Right < 2 * inset || right.Top >= left.Bottom || left.Top >= right.Bottom) return;
             int x = (left.Right + right.Left) / 2;
@@ -293,10 +303,10 @@ namespace Neurocle.WinForms
             ((ThemeButton)imageFit).GlyphSize = compact ? 26 : 31;
             fit.GlyphSize = compact ? 16 : 18;
             annotationOpacity.Width = (compact ? 100 : 218) * dpi / 96;
-            annotationOpacityFrame.Size = new Size(76 * dpi / 96, (compact ? 34 : 38) * dpi / 96);
+            annotationOpacityFrame.Size = new Size(94 * dpi / 96, (compact ? 34 : 38) * dpi / 96);
             annotationOpacityFrame.Margin = compact ? new Padding(3) : new Padding(3, 6, 42, 3);
-            showAnnotations.Margin = compact ? new Padding(3) : new Padding(3, 3, 8, 3);
-            showAlignmentGuides.Margin = compact ? new Padding(3) : new Padding(3, 3, 48, 3);
+            showAnnotations.Margin = new Padding(3);
+            showAlignmentGuides.Margin = new Padding(3);
             annotationZoomOut.Margin = compact ? new Padding(3) : new Padding(25, 3, 3, 3);
             annotationTools.Padding = new Padding((compact ? 3 : 0) * dpi / 96, (compact ? 0 : 23) * dpi / 96, 0, 0);
             annotationZoomIn.Width = annotationZoomOut.Width = (compact ? 38 : 44) * dpi / 96;
@@ -333,16 +343,19 @@ namespace Neurocle.WinForms
             bool selected = args.Index == pages.SelectedIndex;
             bool hovered = pages.HoveredIndex == args.Index;
             bool outlined = selected && ReferenceEquals(appearance, UiTheme.HighContrast);
-            Color background = selected && !outlined ? appearance.Accent : hovered ? appearance.Hover : appearance.Background;
+            Color background = selected && !outlined ? (hovered ? appearance.Pressed : appearance.Accent) : hovered ? appearance.Hover : appearance.Background;
             Color foreground = outlined ? appearance.Accent : selected ? appearance.AccentText : appearance.Text;
-            if (selected)
+            if (selected || hovered)
             {
                 using (var frame = UiTheme.RoundedFrame(bounds, 5 * DeviceDpi / 96))
                 using (var brush = new SolidBrush(background))
                     args.Graphics.FillPath(brush, frame);
-                int underline = Math.Max(2, 5 * DeviceDpi / 96);
-                UiTheme.Fill(args.Graphics, appearance.Focus,
-                    new Rectangle(bounds.Left, bounds.Bottom - underline, bounds.Width, underline));
+                if (selected)
+                {
+                    int underline = Math.Max(2, 5 * DeviceDpi / 96);
+                    UiTheme.Fill(args.Graphics, appearance.Focus,
+                        new Rectangle(bounds.Left, bounds.Bottom - underline, bounds.Width, underline));
+                }
                 if (outlined)
                     using (var edge = new Pen(appearance.Accent, 2F)) args.Graphics.DrawRectangle(edge, bounds.Left + 1, bounds.Top + 1, bounds.Width - 2, bounds.Height - 2);
             }

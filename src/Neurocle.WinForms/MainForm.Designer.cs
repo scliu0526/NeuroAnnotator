@@ -296,7 +296,7 @@ namespace Neurocle.WinForms
             this.annotationOpacityValue.AccessibleName = "標註不透明度百分比";
             this.annotationOpacityValue.TextAlign = HorizontalAlignment.Right;
             this.annotationOpacityFrame.Name = "annotationOpacityFrame";
-            this.annotationOpacityFrame.Size = new Size(76, 38);
+            this.annotationOpacityFrame.Size = new Size(94, 38);
             this.annotationOpacityFrame.Padding = new Padding(1);
             this.annotationOpacityFrame.Margin = new Padding(3, 6, 42, 3);
             this.annotationOpacityFrame.Controls.Add(this.annotationOpacityValue);
@@ -321,11 +321,11 @@ namespace Neurocle.WinForms
             this.alignmentGuidesLabel.Name = "alignmentGuidesLabel";
             this.alignmentGuidesLabel.Text = "輔助線";
             this.showAnnotations.Size = new Size(44, 44);
-            this.showAnnotations.Margin = new Padding(3, 3, 48, 3);
+            this.showAnnotations.Margin = new Padding(3);
             this.showAnnotations.Name = "showAnnotations";
             this.showAnnotations.AccessibleName = Strings.ShowAnnotations;
             this.showAlignmentGuides.Size = new Size(44, 44);
-            this.showAlignmentGuides.Margin = new Padding(3, 3, 48, 3);
+            this.showAlignmentGuides.Margin = new Padding(3);
             this.showAlignmentGuides.Name = "showAlignmentGuides";
             this.showAlignmentGuides.Text = "";
             this.showAlignmentGuides.AccessibleName = "隱藏輔助線";
@@ -376,7 +376,11 @@ namespace Neurocle.WinForms
             this.imageZoom.Items.AddRange(new object[] { Strings.FitToWindow, "10%", "50%", "75%", "100%", "125%", "150%", "200%" });
             this.imageZoom.SelectedIndex = 0;
             this.annotationHeader.Controls.AddRange(new Control[] { this.annotationSetCaption, this.annotationSets, this.newSet, this.renameSet, this.deleteSet, this.importAnnotationButton, this.segWidths });
-            this.annotationFooter.Controls.AddRange(new Control[] { this.fit, this.annotationZoomIn, this.zoom, this.annotationZoomOut, this.annotationOpacityFrame, this.annotationOpacity, this.segOpacityLabel, this.alignmentGuidesLabel, this.showAlignmentGuides, this.annotationVisibilityLabel, this.showAnnotations });
+            var guidesGroup = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
+            guidesGroup.Controls.AddRange(new Control[] { this.alignmentGuidesLabel, this.showAlignmentGuides });
+            var visibilityGroup = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
+            visibilityGroup.Controls.AddRange(new Control[] { this.annotationVisibilityLabel, this.showAnnotations });
+            this.annotationFooter.Controls.AddRange(new Control[] { this.fit, this.annotationZoomIn, this.zoom, this.annotationZoomOut, this.annotationOpacityFrame, this.annotationOpacity, this.segOpacityLabel, guidesGroup, visibilityGroup });
             this.annotationSidebar.Dock = DockStyle.Right;
             this.annotationSidebar.Width = 268;
             this.annotationSidebar.Padding = new Padding(1, 16, 1, 1);

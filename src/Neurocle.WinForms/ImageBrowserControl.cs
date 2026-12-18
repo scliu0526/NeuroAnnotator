@@ -181,6 +181,7 @@ namespace Neurocle.WinForms
                 SaveColumnWidths();
                 SizeBrowserColumns();
             };
+            list.MinimumColumnWidth = index => MinimumColumnWidth(list.Columns[index]);
             list.LocationChanged += (sender, args) => { LayoutExportEmptyState(); LayoutSearchEmptyState(); };
             Controls.Add(exportEmptyState);
             exportEmptyState.BringToFront();
@@ -391,29 +392,29 @@ namespace Neurocle.WinForms
         {
             if (sizingColumns) return;
             sizingColumns = true;
-            list.BeginUpdate();
             try { ResizeBrowserColumns(); }
-            finally { list.EndUpdate(); sizingColumns = false; }
+            finally { sizingColumns = false; }
         }
 
         private void ResizeBrowserColumns()
         {
             Dictionary<string, int> widths = GetColumnWidths();
             automaticRightmostFill = 0;
-            foreach (ColumnHeader column in list.Columns)
-            {
-                int minimum = MinimumColumnWidth(column);
-                int width = Math.Max(minimum, widths[ColumnKey(column)]);
-                widths[ColumnKey(column)] = width;
-                SetColumnWidth(column, width);
-            }
-            int total = list.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
+            int[] targetWidths = list.Columns.Cast<ColumnHeader>()
+                .Select(column => Math.Max(MinimumColumnWidth(column), widths[ColumnKey(column)])).ToArray();
+            int total = targetWidths.Sum();
             int available = Math.Max(1, list.ClientSize.Width);
-            if (total < available && list.Columns.Count > 0)
+            for (int index = 0; index < list.Columns.Count; index++)
             {
-                ColumnHeader rightmost = list.Columns[list.Columns.Count - 1];
-                automaticRightmostFill = available - total;
-                SetColumnWidth(rightmost, rightmost.Width + automaticRightmostFill);
+                ColumnHeader column = list.Columns[index];
+                int width = targetWidths[index];
+                widths[ColumnKey(column)] = width;
+                if (index == list.Columns.Count - 1 && total < available)
+                {
+                    automaticRightmostFill = available - total;
+                    width += automaticRightmostFill;
+                }
+                SetColumnWidth(column, width);
             }
         }
 
@@ -683,6 +684,25 @@ namespace Neurocle.WinForms
 
     internal class SelectionPreservingListView : ListView
     {
+        internal Func<int, int> MinimumColumnWidth { get; set; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NotificationHeader
+        {
+            public IntPtr Window;
+            public IntPtr Id;
+            public int Code;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HeaderNotification
+        {
+            public NotificationHeader Header;
+            public int Item;
+            public int Button;
+            public IntPtr HeaderItem;
+        }
+
         internal SelectionPreservingListView() { DoubleBuffered = true; }
         internal bool KeyboardFocusVisible { get { return false; } }
         private const int LeftButtonDownMessage = 0x0201;
@@ -693,6 +713,22 @@ namespace Neurocle.WinForms
 
         protected override void WndProc(ref Message message)
         {
+            // Clamp the native proposed width before Windows draws either the
+            // tracking preview or the live column, rather than correcting it later.
+            if (message.Msg == 0x004E && message.LParam != IntPtr.Zero && MinimumColumnWidth != null)
+            {
+                NotificationHeader notification = (NotificationHeader)Marshal.PtrToStructure(message.LParam, typeof(NotificationHeader));
+                if (notification.Code == -300 || notification.Code == -320 || notification.Code == -306 || notification.Code == -326)
+                {
+                    HeaderNotification header = (HeaderNotification)Marshal.PtrToStructure(message.LParam, typeof(HeaderNotification));
+                    if (header.HeaderItem != IntPtr.Zero && header.Item >= 0 && header.Item < Columns.Count
+                        && (Marshal.ReadInt32(header.HeaderItem) & 1) != 0)
+                    {
+                        int proposed = Marshal.ReadInt32(header.HeaderItem, 4);
+                        Marshal.WriteInt32(header.HeaderItem, 4, Math.Max(MinimumColumnWidth(header.Item), proposed));
+                    }
+                }
+            }
             if (message.Msg == ContextMenuMessage && message.LParam != new IntPtr(-1))
             {
                 long coordinates = message.LParam.ToInt64();
