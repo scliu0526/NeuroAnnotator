@@ -130,6 +130,11 @@ namespace Neurocle.WinForms
             if (index >= 0) list.SelectedIndices.Add(index);
         }
 
+        internal void ResetSearch()
+        {
+            if (search.TextLength > 0) search.Clear();
+        }
+
         /// <summary>
         /// 清除搜尋並取代目前選取，選取仍存在的指定圖片且確保第一張可見。
         /// </summary>
@@ -340,7 +345,7 @@ namespace Neurocle.WinForms
         private void RefreshList()
         {
             int[] previousSelection = list.SelectedIndices.Cast<int>().ToArray();
-            var selectedIds = new HashSet<string>(previousSelection.Select(index => visible[index].Image.Id), StringComparer.Ordinal);
+            var selectedIds = new HashSet<string>(previousSelection.Where(index => index >= 0 && index < visible.Count).Select(index => visible[index].Image.Id), StringComparer.Ordinal);
             visible = ImageListProjection.FilterAndSort(source, search.Text, column, direction);
             list.VirtualListSize = visible.Count;
             int[] nextSelection = visible.Select((row, index) => new { row, index }).Where(item => selectedIds.Contains(item.row.Image.Id)).Select(item => item.index).ToArray();

@@ -1660,7 +1660,8 @@ namespace Neurocle.WinForms
                 bool showClass = showWorkflowSummary;
                 bool showCount = showClass && selected.Type != AnnotationSetType.Cla;
                 bool showDataset = showWorkflowSummary;
-                DatasetAssignment assignment = assignments[image.Id];
+                DatasetAssignment assignment;
+                if (!assignments.TryGetValue(image.Id, out assignment)) assignment = new DatasetAssignment(selected.Id, image.Id, DatasetAssignmentStatus.Unassigned, false);
                 return new ImageListRow(image, classNames, summary == null ? 0 : summary.AnnotationCount, showClass, showCount,
                     assignment.Status, assignment.Retest, showDataset, showDataset);
             });
@@ -2732,6 +2733,7 @@ namespace Neurocle.WinForms
             previous?.Dispose();
             ImageDecodeCache.Clear();
             InitializeImageImportQueue(replacement);
+            imageBrowser.ResetSearch();
             ResetAnnotationOpacity();
             SetAnnotationsVisible(true);
             canvas.DiscardUnfinishedShape();
