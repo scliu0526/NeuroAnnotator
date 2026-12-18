@@ -2687,7 +2687,7 @@ namespace Neurocle.WinForms
         /// <returns>包含命中控制點種類及其所屬 SEG 區域的結果。</returns>
         private static SaveFileDialog CreateProjectDialog()
         {
-            return new SaveFileDialog { DefaultExt = "neurocle", AddExtension = true, Filter = Strings.ProjectFileFilter };
+            return new SaveFileDialog { DefaultExt = "na", AddExtension = true, Filter = Strings.ProjectFileFilter };
         }
 
         /// <summary>

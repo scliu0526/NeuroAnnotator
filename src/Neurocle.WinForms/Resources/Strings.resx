@@ -37,7 +37,7 @@
   <data name="OpenProject" xml:space="preserve"><value>開啟</value></data>
   <data name="SaveProject" xml:space="preserve"><value>儲存</value></data>
   <data name="SaveProjectAs" xml:space="preserve"><value>另存新檔</value></data>
-  <data name="ProjectFileFilter" xml:space="preserve"><value>NeuroAnnotator Project (*.neurocle)|*.neurocle</value></data>
+  <data name="ProjectFileFilter" xml:space="preserve"><value>NeuroAnnotator Project (*.na;*.neurocle)|*.na;*.neurocle</value></data>
   <data name="ProjectOperationFailed" xml:space="preserve"><value>專案操作失敗。請確認專案位置與檔案狀態後再試一次。</value></data>
   <data name="ImportImages" xml:space="preserve"><value>匯入圖片</value></data>
   <data name="ImportAnnotationJson" xml:space="preserve"><value>匯入標註 JSON</value></data>

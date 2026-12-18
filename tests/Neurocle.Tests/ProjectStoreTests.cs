@@ -77,6 +77,43 @@ namespace Neurocle.Tests
         }
 
         [TestMethod]
+        public void Na_project_can_be_created_saved_as_and_reopened_with_managed_images()
+        {
+            string path = Path.Combine(Path.GetDirectoryName(TemporaryProjectPath()), "project.na");
+            string copyPath = Path.Combine(Path.GetDirectoryName(path), "project-copy.na");
+            string sourcePath = Path.Combine(Path.GetDirectoryName(path), "source.png");
+            try
+            {
+                CreateBitmap(sourcePath, Color.Red);
+                using (ProjectStore store = ProjectStore.Create(path))
+                {
+                    ProjectImage image = store.ImportFiles(new[] { sourcePath }).Single();
+                    AnnotationSet set = store.CreateAnnotationSet("labels", AnnotationSetType.Cla);
+                AnnotationClass annotationClass = store.GetClasses(set.Id).Single();
+                store.SetClaClass(set.Id, image.Id, annotationClass.Id);
+                    store.SetDatasetAssignments(set.Id, new[] { image.Id }, DatasetAssignmentStatus.Test);
+                    store.SaveAs(copyPath).Dispose();
+                }
+
+                using (ProjectStore reopened = ProjectStore.Open(copyPath))
+                {
+                    Assert.AreEqual(".na", Path.GetExtension(reopened.ProjectPath));
+                    Assert.AreEqual(1, reopened.GetImages().Count);
+                  AnnotationSet reopenedSet = reopened.GetAnnotationSets().Single();
+                  Assert.AreEqual(1, reopened.GetClaAnnotations(reopenedSet.Id, reopened.GetImages().Single().Id).Count);
+                  Assert.AreEqual(DatasetAssignmentStatus.Test, reopened.GetDatasetAssignments(reopenedSet.Id).Single().Status);
+                    Assert.IsTrue(File.Exists(Path.Combine(reopened.ImagesDirectory, reopened.GetImages().Single().ManagedFileName)));
+                }
+            }
+            finally
+            {
+                DeleteTemporaryProject(path);
+                DeleteTemporaryProject(copyPath);
+                if (File.Exists(sourcePath)) File.Delete(sourcePath);
+            }
+        }
+
+        [TestMethod]
         public void Failed_completed_operation_rolls_back()
         {
             string path = TemporaryProjectPath();

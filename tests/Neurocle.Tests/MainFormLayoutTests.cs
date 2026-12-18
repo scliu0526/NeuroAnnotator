@@ -245,6 +245,18 @@ namespace Neurocle.Tests
             }
         }
 
+        [TestMethod]
+        public void Project_dialog_defaults_to_na_and_lists_legacy_projects()
+        {
+            MethodInfo method = typeof(MainForm).GetMethod("CreateProjectDialog", BindingFlags.Static | BindingFlags.NonPublic);
+            using (var dialog = (SaveFileDialog)method.Invoke(null, null))
+            {
+                Assert.AreEqual("na", dialog.DefaultExt);
+                StringAssert.Contains(dialog.Filter, "*.na");
+                StringAssert.Contains(dialog.Filter, "*.neurocle");
+            }
+        }
+
         [STATestMethod]
         public void Closing_waits_for_the_seg_operation_to_commit_and_refresh()
         {
