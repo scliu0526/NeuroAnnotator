@@ -152,6 +152,11 @@ namespace Neurocle.WinForms
 
         protected override void WndProc(ref Message message)
         {
+            if (message.Msg == 0x0086)
+            {
+                message.Result = new IntPtr(1);
+                return;
+            }
             if (message.Msg == WorkspaceCaption.CalculateNonClientSize)
             {
                 message.Result = IntPtr.Zero;
