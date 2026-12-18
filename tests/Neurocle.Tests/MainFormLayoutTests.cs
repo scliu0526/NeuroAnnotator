@@ -66,8 +66,11 @@ namespace Neurocle.Tests
             {
                 form.Controls.Add(browser);
                 form.Show();
+                var image = new ProjectImage("image", "image.png", "image.png", "sha", 10, 10, 1);
+                browser.LoadRows(new[] { new ImageListRow(image, new[] { "class1" }, 1, true, true) }, Path.GetTempPath(), true);
                 browser.ApplyAppearance(UiTheme.GraphiteBlue);
                 ListView list = Field<ListView>(browser, "list");
+                Assert.AreEqual(6, list.Columns.Count);
                 IntPtr item = Marshal.AllocHGlobal(72);
                 IntPtr notification = Marshal.AllocHGlobal(64);
                 try
@@ -101,6 +104,8 @@ namespace Neurocle.Tests
             {
                 form.Controls.Add(browser);
                 form.Show();
+                var image = new ProjectImage("image", "image.png", "image.png", "sha", 10, 10, 1);
+                browser.LoadRows(new[] { new ImageListRow(image, new[] { "class1" }, 1, true, true) }, Path.GetTempPath(), true);
                 browser.ApplyAppearance(UiTheme.GraphiteBlue);
                 ListView list = Field<ListView>(browser, "list");
                 int last = list.Columns.Count - 1;
