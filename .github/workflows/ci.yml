@@ -41,7 +41,7 @@ jobs:
           $packageDirectory = Join-Path $env:RUNNER_TEMP 'neurocle-package'
           Expand-Archive -Path artifacts\Neurocle-win-x64.zip -DestinationPath $packageDirectory -Force
           @(
-            'Neurocle.WinForms.exe',
+            'NeuroAnnotator.exe',
             'Microsoft.Data.Sqlite.dll',
             'SQLitePCLRaw.batteries_v2.dll',
             'SQLitePCLRaw.core.dll',
@@ -52,6 +52,9 @@ jobs:
             if (-not (Test-Path (Join-Path $packageDirectory $_))) {
               throw "Missing packaged runtime dependency: $_"
             }
+          }
+          if (Test-Path (Join-Path $packageDirectory 'Neurocle.WinForms.exe')) {
+            throw 'Legacy application executable must not be packaged.'
           }
       - uses: actions/upload-artifact@v4
         with:
