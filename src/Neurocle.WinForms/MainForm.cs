@@ -2730,12 +2730,13 @@ namespace Neurocle.WinForms
         private void ReplaceProject(IProjectSession replacement)
         {
             IProjectSession previous = project;
+            bool projectPathChanged = previous == null || !string.Equals(previous.ProjectPath, replacement.ProjectPath, StringComparison.OrdinalIgnoreCase);
             pendingImageSelection = null;
             project = replacement;
             previous?.Dispose();
             ImageDecodeCache.Clear();
             InitializeImageImportQueue(replacement);
-            imageBrowser.ResetSearch();
+            if (projectPathChanged) imageBrowser.ResetSearch();
             ResetAnnotationOpacity();
             SetAnnotationsVisible(true);
             canvas.DiscardUnfinishedShape();
