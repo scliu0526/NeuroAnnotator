@@ -311,7 +311,10 @@ namespace Neurocle.Tests
                     string[] backupNames = opened.GetBackups().Select(item => Path.GetFileName(item.Path)).ToArray();
                     CollectionAssert.Contains(backupNames, "content.na");
                     CollectionAssert.Contains(backupNames, "legacy.neurocle");
-                    foreach (string backupPath in new[] { naBackup, legacyBackup })
+                }
+                foreach (string backupPath in new[] { naBackup, legacyBackup })
+                {
+                    using (ProjectStore opened = ProjectStore.Open(path))
                     {
                         using (IProjectSession restored = opened.RestoreBackup(backupPath))
                         {
