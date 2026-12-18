@@ -16,10 +16,9 @@ namespace Neurocle.WinForms
 
         internal UiTheme Load()
         {
-            string key;
-            try { key = File.ReadAllText(GetPath()).Trim(); }
-            catch (FileNotFoundException) { return null; }
-            catch (DirectoryNotFoundException) { return null; }
+            string key = ReadKey(GetPath());
+            if (key == null) key = ReadKey(GetLegacyPath());
+            if (key == null) return null;
             return UiTheme.Choices.SingleOrDefault(theme => theme.Key == key);
         }
 
@@ -44,7 +43,19 @@ namespace Neurocle.WinForms
         {
             if (!Path.IsPathRooted(localApplicationData))
                 throw new IOException("Windows 使用者設定目錄無法使用。");
+            return Path.Combine(localApplicationData, "NeuroAnnotator", "appearance.txt");
+        }
+
+        private string GetLegacyPath()
+        {
             return Path.Combine(localApplicationData, "Neurocle", "appearance.txt");
+        }
+
+        private static string ReadKey(string path)
+        {
+            try { return File.ReadAllText(path).Trim(); }
+            catch (FileNotFoundException) { return null; }
+            catch (DirectoryNotFoundException) { return null; }
         }
     }
 }

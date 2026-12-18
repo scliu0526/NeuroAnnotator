@@ -227,8 +227,17 @@ namespace Neurocle.Tests
                 first.Save(UiTheme.MistWhiteBlue);
                 Assert.AreSame(UiTheme.MistWhiteBlue, first.Load());
                 Assert.AreSame(UiTheme.GraphiteBlue, second.Load());
-                File.WriteAllText(Path.Combine(firstProfile, "Neurocle", "appearance.txt"), "unknown");
+                File.WriteAllText(Path.Combine(firstProfile, "NeuroAnnotator", "appearance.txt"), "unknown");
                 Assert.IsNull(first.Load());
+
+                string legacyDirectory = Path.Combine(directory, "legacy-profile");
+                Directory.CreateDirectory(Path.Combine(legacyDirectory, "Neurocle"));
+                File.WriteAllText(Path.Combine(legacyDirectory, "Neurocle", "appearance.txt"), UiTheme.HighContrast.Key);
+                var migrated = new AppearancePreference(legacyDirectory);
+                Assert.AreSame(UiTheme.HighContrast, migrated.Load());
+                migrated.Save(UiTheme.MistWhiteBlue);
+                Assert.IsTrue(File.Exists(Path.Combine(legacyDirectory, "NeuroAnnotator", "appearance.txt")));
+                Assert.AreSame(UiTheme.MistWhiteBlue, migrated.Load());
             }
             finally
             {
