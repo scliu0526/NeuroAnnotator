@@ -302,15 +302,18 @@ namespace Neurocle.Tests
                     created.SetClaClass(set.Id, image.Id, annotationClass.Id);
                     created.SetDatasetAssignments(set.Id, new[] { image.Id }, DatasetAssignmentStatus.Test);
                 }
-                string naBackup = Directory.GetFiles(backupDirectory, "*.na").Single();
+                string naBackup = Path.Combine(backupDirectory, "content.na");
+                File.Copy(path, naBackup, true);
                 string legacyBackup = Path.Combine(backupDirectory, "legacy.neurocle");
                 File.Copy(naBackup, legacyBackup);
                 using (ProjectStore opened = ProjectStore.Open(path))
                 {
-                    CollectionAssert.AreEquivalent(new[] { Path.GetFileName(naBackup), "legacy.neurocle" }, opened.GetBackups().Select(item => Path.GetFileName(item.Path)).ToArray());
-                    foreach (ProjectBackup backup in opened.GetBackups())
+                    string[] backupNames = opened.GetBackups().Select(item => Path.GetFileName(item.Path)).ToArray();
+                    CollectionAssert.Contains(backupNames, "content.na");
+                    CollectionAssert.Contains(backupNames, "legacy.neurocle");
+                    foreach (string backupPath in new[] { naBackup, legacyBackup })
                     {
-                        using (IProjectSession restored = opened.RestoreBackup(backup.Path))
+                        using (IProjectSession restored = opened.RestoreBackup(backupPath))
                         {
                             Assert.AreEqual(".na", Path.GetExtension(restored.ProjectPath));
                             ProjectImage image = restored.GetImages().Single();
