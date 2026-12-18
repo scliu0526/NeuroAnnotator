@@ -2862,10 +2862,11 @@ namespace Neurocle.Infrastructure.Persistence
             Execute(db, null, "PRAGMA wal_checkpoint(FULL);");
             string directory = Path.Combine(Path.GetDirectoryName(projectPath), Path.GetFileNameWithoutExtension(projectPath) + ".backups");
             Directory.CreateDirectory(directory);
-            string name = "before-migration-v" + version + ".neurocle";
+            string extension = GetProjectExtension(projectPath);
+            string name = "before-migration-v" + version + extension;
             string backupPath = Path.Combine(directory, name);
             int suffix = 1;
-            while (File.Exists(backupPath)) backupPath = Path.Combine(directory, "before-migration-v" + version + " (" + suffix++ + ").neurocle");
+            while (File.Exists(backupPath)) backupPath = Path.Combine(directory, "before-migration-v" + version + " (" + suffix++ + ")" + extension);
             File.Copy(projectPath, backupPath);
             File.SetLastWriteTimeUtc(backupPath, UtcNow());
             TrimBackups(directory);
@@ -2882,7 +2883,7 @@ namespace Neurocle.Infrastructure.Persistence
         /// </summary>
         private void CreateDailyBackup()
         {
-            string name = "daily-" + UtcNow().ToString("yyyy-MM-dd") + ".neurocle";
+            string name = "daily-" + UtcNow().ToString("yyyy-MM-dd") + GetProjectExtension(ProjectPath);
             if (File.Exists(Path.Combine(BackupDirectory, name))) return;
             Save();
             Directory.CreateDirectory(BackupDirectory);
@@ -2910,9 +2911,10 @@ namespace Neurocle.Infrastructure.Persistence
         {
             string directory = GetBackupDirectory(projectPath);
             Directory.CreateDirectory(directory);
-            string path = Path.Combine(directory, name + ".neurocle");
+            string extension = GetProjectExtension(projectPath);
+            string path = Path.Combine(directory, name + extension);
             int suffix = 1;
-            while (File.Exists(path)) path = Path.Combine(directory, name + " (" + suffix++ + ").neurocle");
+            while (File.Exists(path)) path = Path.Combine(directory, name + " (" + suffix++ + ")" + extension);
             File.Copy(projectPath, path);
             File.SetLastWriteTimeUtc(path, UtcNow());
             TrimBackups(directory);
@@ -2927,7 +2929,8 @@ namespace Neurocle.Infrastructure.Persistence
         {
             string directory = GetBackupDirectory(projectPath);
             if (!Directory.Exists(directory)) return new List<ProjectBackup>();
-            return Directory.GetFiles(directory, "*.neurocle")
+            return Directory.GetFiles(directory)
+                .Where(path => string.Equals(Path.GetExtension(path), ".na", StringComparison.OrdinalIgnoreCase) || string.Equals(Path.GetExtension(path), ".neurocle", StringComparison.OrdinalIgnoreCase))
                 .Select(path => new ProjectBackup(path, File.GetLastWriteTimeUtc(path)))
                 .OrderByDescending(backup => backup.CreatedUtc).ThenByDescending(backup => backup.Path, StringComparer.OrdinalIgnoreCase).ToList();
         }
@@ -2948,7 +2951,14 @@ namespace Neurocle.Infrastructure.Persistence
         /// <param name="directory">要掃描的目錄路徑。</param>
         private static void TrimBackups(string directory)
         {
-            foreach (string oldBackup in Directory.GetFiles(directory, "*.neurocle").OrderByDescending(File.GetLastWriteTimeUtc).ThenByDescending(file => file, StringComparer.OrdinalIgnoreCase).Skip(MaximumBackupCount)) File.Delete(oldBackup);
+            foreach (string oldBackup in Directory.GetFiles(directory)
+                .Where(path => string.Equals(Path.GetExtension(path), ".na", StringComparison.OrdinalIgnoreCase) || string.Equals(Path.GetExtension(path), ".neurocle", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(File.GetLastWriteTimeUtc).ThenByDescending(file => file, StringComparer.OrdinalIgnoreCase).Skip(MaximumBackupCount)) File.Delete(oldBackup);
+
+        private static string GetProjectExtension(string projectPath)
+        {
+            return string.Equals(Path.GetExtension(projectPath), ".na", StringComparison.OrdinalIgnoreCase) ? ".na" : ".neurocle";
+        }
         }
 
         /// <summary>

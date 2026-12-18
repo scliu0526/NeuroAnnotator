@@ -286,6 +286,45 @@ namespace Neurocle.Tests
         }
 
         [TestMethod]
+        public void Na_projects_create_and_restore_mixed_extension_backups()
+        {
+            string path = Path.Combine(Path.GetDirectoryName(TemporaryProjectPath()), "project.na");
+            string backupDirectory = Path.Combine(Path.GetDirectoryName(path), "project.backups");
+            string sourcePath = Path.Combine(Path.GetDirectoryName(path), "source.png");
+            try
+            {
+                CreateBitmap(sourcePath, Color.Red);
+                using (ProjectStore created = ProjectStore.Create(path))
+                {
+                    ProjectImage image = created.ImportFiles(new[] { sourcePath }).Single();
+                    AnnotationSet set = created.CreateAnnotationSet("labels", AnnotationSetType.Cla);
+                    AnnotationClass annotationClass = created.GetClasses(set.Id).Single();
+                    created.SetClaClass(set.Id, image.Id, annotationClass.Id);
+                    created.SetDatasetAssignments(set.Id, new[] { image.Id }, DatasetAssignmentStatus.Test);
+                }
+                string naBackup = Directory.GetFiles(backupDirectory, "*.na").Single();
+                string legacyBackup = Path.Combine(backupDirectory, "legacy.neurocle");
+                File.Copy(naBackup, legacyBackup);
+                using (ProjectStore opened = ProjectStore.Open(path))
+                {
+                    CollectionAssert.AreEquivalent(new[] { Path.GetFileName(naBackup), "legacy.neurocle" }, opened.GetBackups().Select(item => Path.GetFileName(item.Path)).ToArray());
+                    foreach (ProjectBackup backup in opened.GetBackups())
+                    {
+                        using (IProjectSession restored = opened.RestoreBackup(backup.Path))
+                        {
+                            Assert.AreEqual(".na", Path.GetExtension(restored.ProjectPath));
+                            ProjectImage image = restored.GetImages().Single();
+                            AnnotationSet set = restored.GetAnnotationSets().Single();
+                            Assert.AreEqual(1, restored.GetClaAnnotations(set.Id, image.Id).Count);
+                            Assert.AreEqual(DatasetAssignmentStatus.Test, restored.GetDatasetAssignments(set.Id).Single().Status);
+                        }
+                    }
+                }
+            }
+            finally { DeleteTemporaryProject(path); if (File.Exists(sourcePath)) File.Delete(sourcePath); }
+        }
+
+        [TestMethod]
         public void Opening_a_version_one_project_migrates_image_storage_before_import()
         {
             string path = TemporaryProjectPath();
